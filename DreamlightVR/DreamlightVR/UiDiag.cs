@@ -152,13 +152,14 @@ internal static class UiDiag
 		}
 		W("backpack: Size=" + inv.Size + " SizeWithoutExtras=" + inv.SizeWithoutExtras + " ExtraSize=" + inv.ExtraSize
 			+ " Unlocked=" + Safe(() => bc.GetNbOfUnlockedSlots().ToString()) + " Items=" + inv.NumberOfItems);
+		Try("companion", () => Companion(bc, inv));
 		ItemDatabase db = ItemDatabase.Instance;
 		for (int i = 0; i < inv.Size; i++)
 		{
 			ContainerInventory.Types.Slot s = inv.GetSlot(i);
 			if (s == null || s.Amount <= 0)
 			{
-				W("slot " + i + ": empty");
+				W("slot " + i + ": empty" + (i >= inv.SizeWithoutExtras ? " [companion]" : ""));
 				continue;
 			}
 			Item item = s.Item;
@@ -171,13 +172,51 @@ internal static class UiDiag
 			{
 			}
 			string sub = Safe(() => item.GetSubTypeEnum()?.ToString());
-			W("slot " + i + ": id=" + item.ItemID + " x" + s.Amount + " type=" + item.Type + "/" + sub
+			W("slot " + i + (i >= inv.SizeWithoutExtras ? " [companion]" : "") + ": id=" + item.ItemID + " x" + s.Amount + " type=" + item.Type + "/" + sub
 				+ " name=" + (d != null ? d.Name : "?") + " shown=" + (d != null ? Safe(() => d.DisplayName) : "?")
 				+ " prefab=" + (d != null ? Safe(() => d.PrefabAddress) : "?") + " icon=" + (d != null ? Safe(() => d.IconAddress) : "?"));
 			if (d != null)
 			{
 				Load(d.PrefabAddress);
 			}
+		}
+	}
+
+	// v3: the companion slots (the backpack's extra slots) and the pets that grant them
+	private static void Companion(BackpackContent bc, ContainerInventory inv)
+	{
+		W("companion: firstSlot=" + inv.SizeWithoutExtras + " lastSlot=" + (inv.Size - 1) + " ExtraSize=" + inv.ExtraSize
+			+ " FirstCompanionGrantedSlots=" + Safe(() => bc.GetFirstCompanionGrantedSlotsCount().ToString()));
+		ProfilePlayer pp = BackpackContent.PlayerProfile;
+		if (pp == null)
+		{
+			W("companion: no player profile");
+			return;
+		}
+		ItemDatabase db = ItemDatabase.Instance;
+		var assigned = pp.AssignedPetsItems;
+		W("companion: assigned pet items=" + (assigned != null ? assigned.Count : -1) + " NumAssignedPets=" + Safe(() => pp.NumAssignedPets.ToString()));
+		var pets = pp.Pets;
+		int n = pets != null ? pets.Count : 0;
+		for (int i = 0; i < n; i++)
+		{
+			Pet pet = pets[i];
+			if (pet == null || !pet.IsAssigned)
+			{
+				continue;
+			}
+			IItemData d = null;
+			try
+			{
+				d = db.GetItemData(pet.PetItem);
+			}
+			catch
+			{
+			}
+			W("companion pet: id=" + pet.PetItemID + " name=" + (d != null ? d.Name : "?") + " custom=" + Safe(() => pet.CustomName)
+				+ " granted=" + Safe(() => pet.GrantedInventorySlots.ToString()) + " maxBonus=" + Safe(() => pet.MaxInventorySlotsBonus.ToString())
+				+ " avatarIcon=" + Safe(() => pet.AvatarIconAddress) + " icon=" + (d != null ? Safe(() => d.IconAddress) : "?")
+				+ " prefab=" + (d != null ? Safe(() => d.PrefabAddress) : "?"));
 		}
 	}
 
