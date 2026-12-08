@@ -110,8 +110,27 @@ internal static class UiDiag
 			if (sub == "AccBack" || sub == "AccWrist" || watchName)
 			{
 				shown++;
-				W("clothing " + sub + " id=" + item.ItemID + " name=" + name + " shown=" + Safe(() => d.DisplayName) + " prefab=" + Safe(() => d.PrefabAddress));
-				Load(d.PrefabAddress);
+				ClothingItemData cd = null;
+				try
+				{
+					cd = d.TryCast<ClothingItemData>();
+				}
+				catch
+				{
+				}
+				string male = cd != null ? Safe(() => cd.MalePrefabAddress) : "?";
+				W("clothing " + sub + " id=" + item.ItemID + " name=" + name + " shown=" + Safe(() => d.DisplayName) + " prefab=" + Safe(() => d.PrefabAddress)
+					+ " malePrefab=" + male + " icon=" + Safe(() => d.IconAddress) + " maleIcon=" + (cd != null ? Safe(() => cd.MaleIconAddress) : "?"));
+				// v2: load only bags / backpacks and wrist items, female and male prefabs
+				bool bag = name.IndexOf("Backpack", StringComparison.OrdinalIgnoreCase) >= 0 || name.IndexOf("Bag", StringComparison.OrdinalIgnoreCase) >= 0;
+				if (sub == "AccWrist" || (sub == "AccBack" && bag))
+				{
+					Load(d.PrefabAddress);
+					if (cd != null)
+					{
+						Load(male);
+					}
+				}
 			}
 		}
 		W("clothing: " + shown + " back / wrist items of " + total + " items");
@@ -191,13 +210,13 @@ internal static class UiDiag
 
 	private static void Load(string addr)
 	{
-		if (string.IsNullOrEmpty(addr) || !loaded.Add(addr))
+		if (string.IsNullOrEmpty(addr) || addr == "?" || !loaded.Add(addr))
 		{
 			return;
 		}
 		try
 		{
-			loads.Add((addr, Addressables.LoadAssetAsync<GameObject>((Il2CppSystem.Object)(Il2CppSystem.String)addr)));
+			loads.Add((addr, Mdl.Utils.MdlAddressables.LoadAssetAsync<GameObject>((Il2CppSystem.Object)(Il2CppSystem.String)addr)));
 		}
 		catch (Exception ex)
 		{
@@ -251,9 +270,19 @@ internal static class UiDiag
 							names += r.name + "(" + r.GetIl2CppType().Name + (m != null ? ":" + m.name : "") + ") ";
 						}
 					}
-					W("prefab " + addr + ": root=" + go.name + " renderers=" + rs.Length + " meshSize=" + (any ? b.size.ToString("F3") : "-") + " " + names);
+					string skinned = "";
+					foreach (Renderer r in rs)
+					{
+						SkinnedMeshRenderer smr = r.TryCast<SkinnedMeshRenderer>();
+						if (smr != null)
+						{
+							skinned += r.name + ":" + (smr.bones != null ? smr.bones.Length : 0) + " ";
+						}
+					}
+					W("prefab " + addr + ": root=" + go.name + " children=" + go.transform.childCount + " renderers=" + rs.Length + " meshSize=" + (any ? b.size.ToString("F3") : "-")
+						+ " skinned=" + (skinned.Length > 0 ? "yes bones " + skinned : "no ") + names);
 				}
-				Addressables.Release(h);
+				Mdl.Utils.MdlAddressables.Release(h);
 			}
 			catch (Exception ex)
 			{
