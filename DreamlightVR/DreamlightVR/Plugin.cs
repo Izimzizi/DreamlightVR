@@ -71,6 +71,7 @@ public partial class Plugin : BasePlugin
 		KeepOnReset.ApplyPatches(h);
 		RenderFix.ApplyPatches(h);
 		EyeMatch.ApplyPatches(h);
+		UiDiag.ApplyPatches(h);
 		TemporalAA.ApplyPatches(h);
 		Dlss.ApplyPatches(h);
 		EyeCameras.ApplyPatches(h);

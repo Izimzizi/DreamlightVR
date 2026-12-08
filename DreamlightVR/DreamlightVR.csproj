@@ -81,6 +81,12 @@
     <Reference Include="AK.Wwise.Unity.API">
       <HintPath>$(GameDir)\BepInEx\interop\AK.Wwise.Unity.API.dll</HintPath>
     </Reference>
+    <Reference Include="Unity.Addressables">
+      <HintPath>$(GameDir)\BepInEx\interop\Unity.Addressables.dll</HintPath>
+    </Reference>
+    <Reference Include="Unity.ResourceManager">
+      <HintPath>$(GameDir)\BepInEx\interop\Unity.ResourceManager.dll</HintPath>
+    </Reference>
     <Reference Include="Meta.Definitions">
       <HintPath>$(GameDir)\BepInEx\interop\Meta.Definitions.dll</HintPath>
     </Reference>

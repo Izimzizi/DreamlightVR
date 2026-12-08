@@ -56,6 +56,7 @@ public class VrHost(IntPtr ptr) : MonoBehaviour(ptr)
 		new Step("tick: MenuFallback", PerfDiag.MenuFallback, () => { if (VRRig.Ready) MenuFallback.Tick(); }),
 		new Step("tick: UI screen", PerfDiag.UIPanelTick, VrScreen.Tick),
 		new Step("tick: FingerTouch", PerfDiag.OtherTicks, FingerTouch.Tick),
+		new Step("tick: UiDiag", -1, UiDiag.Tick),
 		new Step("tick: turning / diorama", -1, () =>
 		{
 			VRRig rig = VRRig.I;
