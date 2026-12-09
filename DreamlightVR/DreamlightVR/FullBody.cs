@@ -227,12 +227,14 @@ internal static class FullBody
 		return true;
 	}
 
-	/// <summary>The drawn hand bone on that side, with the hand's long axis (wrist to knuckles) and its thumb side in
-	/// the bone's own space (from where the finger bases sit); false when the hands aren't drawn or not measured.</summary>
-	public static bool DrawnHand(bool left, out Transform hand, out Vector3 knuckles, out Vector3 thumb)
+	/// <summary>The drawn hand bone on that side and its forearm's twist bone (the forearm if it has none), with the
+	/// hand's long axis (wrist to knuckles) and its thumb side in the hand bone's own space (from where the finger
+	/// bases sit); false when the hands aren't drawn or not measured.</summary>
+	public static bool DrawnHand(bool left, out Transform hand, out Transform twist, out Vector3 knuckles, out Vector3 thumb)
 	{
 		Arm a = left ? armL : armR;
 		hand = HandsOn && a != null && a.Hand != null && !a.Hand.WasCollected ? a.Hand : null;
+		twist = a == null ? null : a.Twist.Count > 0 && a.Twist[0] != null ? a.Twist[0] : a.Lower;
 		knuckles = a != null ? a.Knuckles : Vector3.left;
 		thumb = a != null ? a.Thumb : Vector3.up;
 		return hand != null && a.HasThumb;
