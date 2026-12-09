@@ -48,6 +48,7 @@ public class VrHost(IntPtr ptr) : MonoBehaviour(ptr)
 		new Step("tick: WorldPrompts", PerfDiag.WorldIcons, WorldPrompts.Tick),
 		new Step("tick: ToolRing", PerfDiag.HandHud, ToolRing.Tick),
 		new Step("tick: Backpack", PerfDiag.HandHud, Backpack.Tick),
+		new Step("tick: WatchProbe", PerfDiag.HandHud, WatchProbe.Tick),
 		new Step("tick: HeldItem", PerfDiag.HeldItem, HeldItem.Tick),
 		new Step("tick: FullBody", PerfDiag.Body, () => { BodyCalibration.Tick(); FullBody.Tick(); }),
 		new Step("tick: tools", PerfDiag.ToolSwing, () => { ToolSwing.Tick(); ToolPour.Tick(); }),
