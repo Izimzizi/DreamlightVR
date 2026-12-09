@@ -114,7 +114,6 @@ internal static partial class Backpack
 	private static readonly Spot[] dropAt = new Spot[2];
 	private static readonly bool[] tabArmed = { true, true };
 	private static Material discMat;
-	private static TMP_FontAsset font;
 	private static IntPtr dispatcherHooked;
 
 	// spacing of the spots, in item sizes
@@ -1379,43 +1378,5 @@ internal static partial class Backpack
 		}
 	}
 
-	private static TextMeshPro Text(Transform parent, string s, float fontSize, Vector2 box, Vector3 at)
-	{
-		GameObject g = new GameObject("Text");
-		g.layer = UiPass.Layer;
-		g.transform.SetParent(parent, false);
-		g.transform.localPosition = at;
-		TextMeshPro t = g.AddComponent<TextMeshPro>();
-		t.rectTransform.sizeDelta = box;
-		t.text = s;
-		t.fontSize = fontSize;
-		t.alignment = TextAlignmentOptions.Center;
-		t.color = Color.white;
-		t.enableWordWrapping = false;
-		t.overflowMode = TextOverflowModes.Overflow;
-		TMP_FontAsset f = Font();
-		if (f != null)
-		{
-			t.font = f;
-		}
-		return t;
-	}
-
-	// the game's own font (a new text has none)
-	private static TMP_FontAsset Font()
-	{
-		if (font != null && !font.WasCollected)
-		{
-			return font;
-		}
-		foreach (TMP_Text t in UnityEngine.Object.FindObjectsByType<TMP_Text>(FindObjectsSortMode.None))
-		{
-			if (t != null && t.font != null)
-			{
-				font = t.font;
-				break;
-			}
-		}
-		return font;
-	}
+	private static TextMeshPro Text(Transform parent, string s, float fontSize, Vector2 box, Vector3 at) => UiLook.Text(parent, s, fontSize, box, at);
 }

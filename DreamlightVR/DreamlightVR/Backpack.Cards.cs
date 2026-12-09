@@ -32,7 +32,6 @@ internal static partial class Backpack
 		public float Alpha;
 	}
 
-	private static Shader uiShader;
 	private static bool cloudLogged;
 
 	// the box the texts cover (their rendered text, in the parent's space), with a margin
@@ -64,25 +63,10 @@ internal static partial class Backpack
 		return Rect.MinMaxRect(r.xMin - pad, r.yMin - pad, r.xMax + pad, r.yMax + pad);
 	}
 
-	private static Material OnTopMaterial(int queue, Color color)
-	{
-		uiShader ??= Shader.Find("UI/Default");
-		if (uiShader == null)
-		{
-			return null;
-		}
-		Material m = new Material(uiShader) { renderQueue = queue, color = color };
-		m.SetFloat("unity_GUIZTestMode", (float)CompareFunction.Always);
-		return m;
-	}
+	// the shared look (UiLook)
+	private static Material OnTopMaterial(int queue, Color color) => UiLook.OnTopMaterial(queue, color);
 
-	// a text drawn over everything (TextMeshPro reads unity_GUIZTestMode)
-	private static void OnTop(TextMeshPro t, int queue)
-	{
-		Material tm = t.fontMaterial;
-		tm.SetFloat("unity_GUIZTestMode", (float)CompareFunction.Always);
-		tm.renderQueue = queue;
-	}
+	private static void OnTop(TextMeshPro t, int queue) => UiLook.OnTop(t, queue);
 
 	private static void SetLayer(Transform t, int layer)
 	{
@@ -595,22 +579,5 @@ internal static partial class Backpack
 
 	// ---- the item card ----
 
-	// one rounded part of a card, of that size and colour, its middle at "at"
-	private static void CardPart(Transform parent, string name, Vector2 size, Vector3 at, Color color, int queue)
-	{
-		GameObject g = new GameObject(name);
-		g.layer = UiPass.Layer;
-		g.transform.SetParent(parent, false);
-		g.transform.localPosition = at;
-		SpriteRenderer r = g.AddComponent<SpriteRenderer>();
-		r.sprite = Shapes.RoundRect;
-		r.drawMode = SpriteDrawMode.Sliced;
-		r.size = size;
-		Material m = OnTopMaterial(queue, Color.white);
-		if (m != null)
-		{
-			r.sharedMaterial = m;
-		}
-		r.color = color;
-	}
+	private static void CardPart(Transform parent, string name, Vector2 size, Vector3 at, Color color, int queue) => UiLook.CardPart(parent, name, size, at, color, queue);
 }

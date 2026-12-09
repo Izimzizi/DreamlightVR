@@ -188,11 +188,11 @@ internal static partial class Backpack
 		if (spot.Slot.Quest)
 		{
 			// bottom right, as in the inventory (the top right has the amount)
-			Marker(spot.T, questParts, "!", new Color(1f, 0.85f, 0.25f), new Vector3(size * 0.45f, -size * 0.35f, z), size * 0.35f);
+			Marker(spot.T, questParts, "!", UiLook.QuestMark, new Vector3(size * 0.45f, -size * 0.35f, z), size * 0.35f);
 		}
 		if (spot.Slot.Gift)
 		{
-			Marker(spot.T, giftParts, "♥", new Color(1f, 0.45f, 0.6f), new Vector3(-size * 0.45f, size * 0.35f, z), size * 0.35f);
+			Marker(spot.T, giftParts, "♥", UiLook.GiftMark, new Vector3(-size * 0.45f, size * 0.35f, z), size * 0.35f);
 		}
 	}
 
@@ -255,7 +255,7 @@ internal static partial class Backpack
 	// ---- the amount badge ----
 
 	private static Sprite counterSprite;
-	private static Color counterColor = new Color(0.2f, 0.15f, 0.35f, 0.9f), counterInk = Color.white;
+	private static Color counterColor = UiLook.NumberBack, counterInk = UiLook.Ink;
 	private static bool counterRead;
 
 	// the inventory slot's counter look, once its slot has been loaded
@@ -359,11 +359,7 @@ internal static partial class Backpack
 	// the card: a lavender frame with a band on top (the item's kind), a deep blue face with the name, a thin line,
 	// the values (with the inventory's own energy and coin icons) and the description
 	// a playing card's shape: 0.1 m wide, at least 1.4 times as tall (taller only for a long description)
-	private const float CardWidth = 0.1f, CardAspect = 1.4f, CardPad = 0.007f, CardBand = 0.013f, CardFrame = 0.003f;
-	private static readonly Color CardFrameColor = new Color(0.72f, 0.64f, 0.95f, 1f);
-	private static readonly Color CardFaceColor = new Color(0.13f, 0.11f, 0.24f, 1f);
-	private static readonly Color CardBandInk = new Color(0.23f, 0.18f, 0.42f, 1f);
-	private static readonly Color CardDescInk = new Color(0.85f, 0.82f, 0.96f, 1f);
+	private const float CardWidth = UiLook.CardWidth, CardPad = UiLook.CardPad, CardArt = UiLook.CardArt;
 
 	// the inventory's energy and coin icons (from its item info, once it has shown them)
 	private static Texture energyIcon, coinIcon;
@@ -784,7 +780,7 @@ internal static partial class Backpack
 		if (infoStyle == "Art")
 		{
 			// a window on top with the item's inventory picture
-			CardPart(infoBody, "Window", new Vector2(CardWidth, CardArt), new Vector3(0f, -CardArt * 0.5f, 0.001f), Faded(CardArtColor, Mathf.Clamp01(Plugin.BackpackCardOpacity.Value)), 4401);
+			faceTop = UiLook.Window(infoBody, out _);
 			artMat = null;
 			GameObject q = GameObject.CreatePrimitive(PrimitiveType.Quad);
 			UnityEngine.Object.Destroy(q.GetComponent<Collider>());
@@ -799,35 +795,25 @@ internal static partial class Backpack
 				q.GetComponent<MeshRenderer>().sharedMaterial = artMat;
 			}
 			LoadArt(t.Icon);
-			faceTop = -CardArt - 0.003f;
 		}
 		else
 		{
-			// the band
-			TextMeshPro band = Text(infoBody, kind, 0.045f, new Vector2(CardWidth, CardBand), new Vector3(0f, -CardBand * 0.5f, 0f));
-			band.fontStyle = FontStyles.Bold;
-			band.characterSpacing = 8f;
-			band.color = CardBandInk;
-			OnTop(band, 4403);
-			faceTop = -CardBand;
+			faceTop = UiLook.Band(infoBody, kind);
 		}
 		y = faceTop - CardPad;
 		// the name
-		y = Block(t.Name, 0.085f, Color.white, true, inner, y);
-		// a thin line
-		y -= 0.004f;
-		Quad(infoBody, new Vector2(0.05f, 0.0007f), new Vector3(0f, y, 0f), CardFrameColor, 4403);
-		y -= 0.005f;
+		y = UiLook.Block(infoBody, t.Name, 0.085f, UiLook.Ink, true, inner, y);
+		y = UiLook.Line(infoBody, y);
 		// the values
 		List<(Texture tex, Rect uv, string text, Color color)> vals = new List<(Texture, Rect, string, Color)>();
 		if (t.Energy > 0)
 		{
 			string e = energyIcon != null ? t.Energy.ToString() : energyGlyph != null ? energyGlyph + " " + t.Energy : t.Energy + " energy";
-			vals.Add((energyIcon, energyUv, e, new Color(0.62f, 0.92f, 0.5f)));
+			vals.Add((energyIcon, energyUv, e, UiLook.EnergyInk));
 		}
 		if (t.Price > 0)
 		{
-			vals.Add((coinIcon, coinUv, coinIcon != null ? t.Price.ToString() : t.Price + " coins", new Color(1f, 0.88f, 0.55f)));
+			vals.Add((coinIcon, coinUv, coinIcon != null ? t.Price.ToString() : t.Price + " coins", UiLook.CoinInk));
 		}
 		if (vals.Count > 0)
 		{
@@ -837,7 +823,7 @@ internal static partial class Backpack
 		if (t.Stars > 0)
 		{
 			List<(Texture tex, Rect uv, string text, Color color)> stars = new List<(Texture, Rect, string, Color)>();
-			Color gold = new Color(1f, 0.85f, 0.3f);
+			Color gold = UiLook.StarInk;
 			if (starIcon != null)
 			{
 				for (int i = 0; i < t.Stars; i++)
@@ -855,34 +841,10 @@ internal static partial class Backpack
 		if (!string.IsNullOrEmpty(t.Description))
 		{
 			y -= 0.003f;
-			y = Block(t.Description, 0.055f, CardDescInk, false, inner, y);
+			y = UiLook.Block(infoBody, t.Description, 0.055f, UiLook.DescInk, false, inner, y);
 		}
-		y -= CardPad;
-		// at least a card's height: the face grows at the bottom, the content stays at the top
-		y = Mathf.Min(y, -CardWidth * CardAspect);
-		float height = -y;
-		// the face, the frame around all of it (the band is frame)
-		// [UI] BackpackCardOpacity on the card itself; the texts and pictures stay solid
-		float op = Mathf.Clamp01(Plugin.BackpackCardOpacity.Value);
-		CardPart(infoBody, "Face", new Vector2(CardWidth, faceTop - y), new Vector3(0f, (faceTop + y) * 0.5f, 0.001f), Faded(CardFaceColor, op), 4401);
-		CardPart(infoBody, "Frame", new Vector2(CardWidth + 2f * CardFrame, height + 2f * CardFrame), new Vector3(0f, -height * 0.5f, 0.002f), Faded(CardFrameColor, op), 4400);
-		infoBody.localPosition = new Vector3(0f, height + CardFrame, 0f);
-	}
-
-	private static Color Faded(Color c, float a) => new Color(c.r, c.g, c.b, c.a * a);
-
-	// a wrapped text block of the card's inner width, its top at y; the new y under it
-	private static float Block(string s, float size, Color color, bool bold, float width, float y)
-	{
-		TextMeshPro t = Text(infoBody, s, size, new Vector2(width, 0.01f), Vector3.zero);
-		t.enableWordWrapping = true;
-		t.fontStyle = bold ? FontStyles.Bold : FontStyles.Normal;
-		t.color = color;
-		float h = t.GetPreferredValues(s, width, 0f).y;
-		t.rectTransform.sizeDelta = new Vector2(width, h);
-		t.transform.localPosition = new Vector3(0f, y - h * 0.5f, 0f);
-		OnTop(t, 4403);
-		return y - h;
+		// the face (at least a card's height: it grows at the bottom) and the frame, at [UI] BackpackCardOpacity
+		UiLook.Finish(infoBody, faceTop, y);
 	}
 
 	// icon + amount pairs in one centred row, its top at y, shrunk to fit the card's inner width; a pair without a text is
@@ -958,9 +920,6 @@ internal static partial class Backpack
 	// ---- the art window's picture: the item's inventory icon, loaded as the inventory loads it (an AsyncRawImage on
 	// a RawImage of our own, outside any canvas so it draws nothing itself) ----
 
-	private const float CardArt = 0.055f;
-	// the most the card tips up or down towards your eyes (degrees)
-	private static readonly Color CardArtColor = new Color(0.24f, 0.33f, 0.6f, 1f);
 	private static Material artMat;
 	private static Gameloft.UI.AsyncRawImage artLoader;
 	private static string artWanted;
@@ -1025,8 +984,4 @@ internal static partial class Backpack
 		}
 	}
 
-	private static void Quad(Transform parent, Vector2 size, Vector3 at, Color color, int queue)
-	{
-		CardPart(parent, "Line", size, at, color, queue);
-	}
 }
