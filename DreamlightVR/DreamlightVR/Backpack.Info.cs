@@ -714,7 +714,10 @@ internal static partial class Backpack
 
 	private static void InfoPlace()
 	{
-		Spot over = Plugin.BackpackItemCard.Value == "AboveItem" && hovered != null && hovered.Slot.Id != 0 ? hovered : null;
+		// [UI] BackpackItemCard: over the item, or over the watch's face (when the watch is there)
+		bool onWatch = UiLook.ItemCard == "Watch" && Watch.Shown;
+		Spot over = (UiLook.ItemCard == "AboveItem" || onWatch) && hovered != null && hovered.Slot.Id != 0 ? hovered : null;
+		Watch.ItemCardUp = over != null && onWatch;
 		if (over == null)
 		{
 			if (infoCard != null && !infoCard.WasCollected && infoCard.gameObject.activeSelf)
@@ -748,17 +751,22 @@ internal static partial class Backpack
 		float sc = VRRig.S;
 		Vector3 head = VRRig.I.Head.position;
 		// its bottom just over the item (CardHeight item sizes), a little towards you and to the right
-		Vector3 p = over.T.position + Vector3.up * (Plugin.BackpackItemSize.Value * CardHeight * sc);
-		Vector3 toYou = Vector3.ProjectOnPlane(head - p, Vector3.up).normalized;
-		p += toYou * (CardToward * sc);
-		p += Vector3.Cross(Vector3.up, -toYou).normalized * (CardSide * sc);
+		Vector3 p;
+		if (onWatch)
+		{
+			p = Watch.CardBase;
+		}
+		else
+		{
+			p = over.T.position + Vector3.up * (Plugin.BackpackItemSize.Value * CardHeight * sc);
+			Vector3 toYou = Vector3.ProjectOnPlane(head - p, Vector3.up).normalized;
+			p += toYou * (CardToward * sc);
+			p += Vector3.Cross(Vector3.up, -toYou).normalized * (CardSide * sc);
+		}
 		infoCard.position = p;
 		// turned to face you, sideways too; tipped towards your eyes by at most CardTilt (down when the bag is high,
 		// up when low)
-		Vector3 flat = Vector3.ProjectOnPlane(p - head, Vector3.up);
-		Quaternion yaw = Quaternion.LookRotation(flat.sqrMagnitude > 1e-6f ? flat : VRRig.I.Head.forward, Vector3.up);
-		float pitch = Mathf.Clamp(Mathf.Atan2(head.y - p.y, Mathf.Max(1e-4f, flat.magnitude)) * Mathf.Rad2Deg, -CardTilt, CardTilt);
-		infoCard.rotation = yaw * Quaternion.Euler(pitch, 0f, 0f);
+		infoCard.rotation = UiLook.FacingYou(p, head, VRRig.I.Head.forward, CardTilt);
 		float k = sc * CardScale;
 		infoCard.localScale = new Vector3(k, k, k);
 	}

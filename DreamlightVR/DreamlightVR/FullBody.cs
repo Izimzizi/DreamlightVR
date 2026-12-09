@@ -227,6 +227,17 @@ internal static class FullBody
 		return true;
 	}
 
+	/// <summary>The drawn hand bone on that side, with the hand's long axis (wrist to knuckles) and its thumb side in
+	/// the bone's own space (from where the finger bases sit); false when the hands aren't drawn or not measured.</summary>
+	public static bool DrawnHand(bool left, out Transform hand, out Vector3 knuckles, out Vector3 thumb)
+	{
+		Arm a = left ? armL : armR;
+		hand = HandsOn && a != null && a.Hand != null && !a.Hand.WasCollected ? a.Hand : null;
+		knuckles = a != null ? a.Knuckles : Vector3.left;
+		thumb = a != null ? a.Thumb : Vector3.up;
+		return hand != null && a.HasThumb;
+	}
+
 	private static Arm Nearest(Vector3 controller) =>
 		(armL.Hand.position - controller).sqrMagnitude <= (armR.Hand.position - controller).sqrMagnitude ? armL : armR;
 

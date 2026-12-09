@@ -983,6 +983,7 @@ internal static partial class Backpack
 	// the bag is put away: anything held goes back
 	private static void UseClose()
 	{
+		Watch.ItemCardUp = false;
 		if (infoCard != null && !infoCard.WasCollected)
 		{
 			infoCard.gameObject.SetActive(false);

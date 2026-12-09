@@ -11,6 +11,16 @@ becomes that version's section, and the release notes on GitHub are taken from i
 
 ### Added
 
+- **A watch on your left wrist** ([UI] `Watch`, on): the wrist accessory your character wears (the game's own watch on
+  the drawn hand), else a plain one (the Gray Watch). On its face: the valley's time, your energy (the number and a
+  bar, as the game's energy bar counts it) and a quest mark while you track a quest; dim until you look at your
+  wrist, bright while you do. Touch the bright face with your right index finger: the tracked quest's card (its
+  title and current objectives, done ones struck through) rises over the watch; it closes when you lower the wrist
+  or touch again. The backpack's item card can show over the watch instead of over the item (`[UI] BackpackItemCard`
+  Watch).
+- **One look for every VR UI:** the colours, cards and their settings are shared (the backpack, the tool wheel and the
+  watch use the same ones). The settings menu has a "UI look" page with the item card, card look and opacity,
+  hovered item, markers and slot settings (the same keys as before, so your choices stay).
 - **One setting for the VR UI's anti-aliasing** ([Camera] `UiAntiAliasing2`, Off by default): Off draws the UI (the
   backpack, the tool wheel, the UI screen) after the world in every anti-aliasing mode, sharp and in its own colours
   (the game's tonemapping and colour grading no longer darken it), against the world's depth, so your hands and the

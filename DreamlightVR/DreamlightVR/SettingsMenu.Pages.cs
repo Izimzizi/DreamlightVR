@@ -142,9 +142,6 @@ internal static partial class SettingsMenu
 		NewPage("Backpack");
 		Toggle("Backpack over your shoulder", Plugin.Backpack, "Reach over a shoulder + grip: the backpack comes into your hand, your items float above it.");
 		Slider("  item size (m)", Plugin.BackpackItemSize, 0.01f, 0.02f, 0.2f, "0.00");
-		Options("  item card", Plugin.BackpackItemCard, "AboveItem: name, values and description over the item your hand is at in the bag.");
-		Slider("  card opacity", Plugin.BackpackCardOpacity, 0.05f, 0.2f, 1f, "0.00");
-		Options("  card look", Plugin.BackpackCardStyle, "Collectible: the item's kind on a band. Art: the item's picture in a window.");
 		Options("  companion", Plugin.BackpackCompanionPlace, "Lower: under the items, a gap to grab the handle. Handle: at the handle. Left / Right: beside the items.");
 		Slider("    companion right (cm)", Plugin.BackpackCompanionX, 1f, -40f, 40f, "0");
 		Slider("    companion up (cm)", Plugin.BackpackCompanionY, 1f, -40f, 40f, "0");
@@ -153,16 +150,6 @@ internal static partial class SettingsMenu
 		Slider("    companion tilt (degrees)", Plugin.BackpackCompanionTilt, 5f, -60f, 60f, "0");
 		Options("  fly back", Plugin.BackpackFlyBack, "Ball: shrinks to a ball and flies over your shoulder. Bag: the whole bag flies back.");
 		Slider("  split: pull for all but one (m)", Plugin.BackpackSplitPull, 0.05f, 0.15f, 0.8f, "0.00");
-		Options("  hovered item", Plugin.BackpackHoverMotion, "Sway: rocks and bobs gently. Spin: turns slowly. Off: still.");
-		Options("  markers", Plugin.BackpackMarkerPlace, "Front: a little in front of each item's middle. Clear: further, clear of the item. Beside: at its middle.");
-		Options("  slots", Plugin.BackpackSlotLook, "Ring: a faint disc. Cloud: a ring of the tool wheel's cloud circling it.");
-		Slider("    cloud ring size", Plugin.BackpackCloudRadius, 0.02f, 0.2f, 0.8f, "0.00");
-		Slider("    cloud band width", Plugin.BackpackCloudBand, 0.01f, 0f, 0.4f, "0.00");
-		Slider("    cloud puff size", Plugin.BackpackCloudPuff, 0.01f, 0.05f, 1.2f, "0.00");
-		Slider("    cloud puffs", Plugin.BackpackCloudCount, 1f, 4f, 60f, "0");
-		Slider("    cloud speed", Plugin.BackpackCloudSpeed, 0.1f, 0f, 5f, "0.0");
-		Slider("    cloud puff life pace", Plugin.BackpackCloudLife, 0.05f, 0.05f, 1.5f, "0.00");
-		Slider("    cloud update every (frames)", Plugin.BackpackCloudEvery, 1f, 1f, 4f, "0");
 		Options("  items", Plugin.BackpackItemsPlace, "Front: in front of the bag. Above: over its opening.");
 		Slider("  items in front of the bag (m)", Plugin.BackpackPanelGap, 0.01f, 0.02f, 0.5f, "0.00");
 		Options("  layout", Plugin.BackpackLayout, "Blocks: the game's sets of 7 as blocks of 4 over 3. Rows: rows of slots.");
@@ -173,6 +160,25 @@ internal static partial class SettingsMenu
 		Slider("  at the mouth to eat (s)", Plugin.BackpackEatHold, 0.1f, 0.2f, 1f, "0.0");
 		Slider("  hold trigger to use (s)", Plugin.BackpackUseHold, 0.1f, 0.5f, 1.5f, "0.0");
 		Slider("  throw to drop: speed (m/s)", Plugin.BackpackThrowSpeed, 0.1f, 0.5f, 5f, "0.0");
+
+		NewPage("UI look");
+		// one look for every VR UI (backpack, tool wheel, watch...): UiLook
+		Options("Item card", Plugin.BackpackItemCard, "Where an item's card shows. AboveItem: over the item your hand is at. Watch: over your watch's face. Off: none.");
+		Slider("Card opacity", Plugin.BackpackCardOpacity, 0.05f, 0.2f, 1f, "0.00");
+		Options("Card look", Plugin.BackpackCardStyle, "Collectible: the item's kind on a band. Art: the item's picture in a window.");
+		Options("Hovered item", Plugin.BackpackHoverMotion, "Sway: rocks and bobs gently. Spin: turns slowly. Off: still.");
+		Options("Markers", Plugin.BackpackMarkerPlace, "Front: a little in front of each item's middle. Clear: further, clear of the item. Beside: at its middle.");
+		Options("Slots", Plugin.BackpackSlotLook, "Ring: a faint disc. Cloud: a ring of the tool wheel's cloud circling it.");
+		Slider("  cloud ring size", Plugin.BackpackCloudRadius, 0.02f, 0.2f, 0.8f, "0.00");
+		Slider("  cloud band width", Plugin.BackpackCloudBand, 0.01f, 0f, 0.4f, "0.00");
+		Slider("  cloud puff size", Plugin.BackpackCloudPuff, 0.01f, 0.05f, 1.2f, "0.00");
+		Slider("  cloud puffs", Plugin.BackpackCloudCount, 1f, 4f, 60f, "0");
+		Slider("  cloud speed", Plugin.BackpackCloudSpeed, 0.1f, 0f, 5f, "0.0");
+		Slider("  cloud puff life pace", Plugin.BackpackCloudLife, 0.05f, 0.05f, 1.5f, "0.00");
+		Slider("  cloud update every (frames)", Plugin.BackpackCloudEvery, 1f, 1f, 4f, "0");
+
+		NewPage("Watch");
+		Toggle("Watch on your left wrist", Plugin.Watch, "Time, energy and a quest mark; bright while you look at it. Touch it with your right index finger for the quest you track.");
 
 		NewPage("Tool wheel");
 		Toggle("Real tools in a ring", Plugin.ToolRing, "Hold the tool button: your tools float around your hand; reach into one to pick it.");
