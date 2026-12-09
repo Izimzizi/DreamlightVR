@@ -178,7 +178,26 @@ internal static partial class SettingsMenu
 		Slider("  cloud update every (frames)", Plugin.BackpackCloudEvery, 1f, 1f, 4f, "0");
 
 		NewPage("Watch");
-		Toggle("Watch on your left wrist", Plugin.Watch, "Time, energy and a quest mark; bright while you look at it. Touch it with your right index finger for the quest you track.");
+		Toggle("Watch on your left wrist", Plugin.Watch, "Time, energy and a quest mark; bright while you look at it. Tap it with your right index finger for the quest you track; slide across it for the active effects.");
+		Heading("The watch on your forearm");
+		Slider("  follows the forearm's twist (%)", Plugin.WatchTwistFollow, 5f, 0f, 200f, "0");
+		Slider("  turn round the forearm (degrees)", Plugin.WatchRoll, 2f, -90f, 90f, "0");
+		Slider("  tip to hand / elbow (degrees)", Plugin.WatchTilt, 2f, -45f, 45f, "0");
+		Slider("  turn on its face (degrees)", Plugin.WatchSpin, 2f, -90f, 90f, "0");
+		Slider("  along the forearm (cm)", Plugin.WatchAlong, 0.2f, -6f, 6f, "0.0");
+		Slider("  out from the skin (cm)", Plugin.WatchOut, 0.1f, -2f, 3f, "0.0");
+		Slider("  round the forearm (cm)", Plugin.WatchRound, 0.2f, -4f, 4f, "0.0");
+		Heading("The display on the face");
+		Slider("  towards 3 o'clock (mm)", Plugin.WatchFaceX, 0.5f, -15f, 15f, "0.0");
+		Slider("  towards 12 o'clock (mm)", Plugin.WatchFaceY, 0.5f, -15f, 15f, "0.0");
+		Slider("  lift (mm)", Plugin.WatchFaceLift, 0.5f, 0f, 10f, "0.0");
+		Slider("  turn (degrees)", Plugin.WatchFaceTurn, 2f, -180f, 180f, "0");
+		Slider("  size (%)", Plugin.WatchFaceSize, 5f, 40f, 200f, "0");
+		Toggle("  show the measured face (temp)", Plugin.WatchFaceMarker, "A ring of the measured face's size and its axes: red out, green 12 o'clock, blue along the forearm.");
+		Heading("Touch");
+		Slider("  slide to turn the page (cm)", Plugin.WatchSwipe, 0.25f, 1f, 6f, "0.00");
+		Slider("  a tap moves at most (cm)", Plugin.WatchTapTravel, 0.1f, 0.2f, 2f, "0.0");
+		Slider("  a tap lasts at most (s)", Plugin.WatchTapTime, 0.05f, 0.15f, 1f, "0.00");
 
 		NewPage("Tool wheel");
 		Toggle("Real tools in a ring", Plugin.ToolRing, "Hold the tool button: your tools float around your hand; reach into one to pick it.");

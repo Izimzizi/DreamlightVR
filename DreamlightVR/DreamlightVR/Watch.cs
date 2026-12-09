@@ -37,6 +37,12 @@ namespace DreamlightVR;
 // fingertip across the face to turn the page. They hide when you lower the wrist. The pieces go back to the HUD
 // when the watch is off or not drawn. With [UI] BackpackItemCard Watch the backpack's item card shows over the watch
 // instead (Backpack.InfoPlace). Colours: UiLook.
+//
+// A tap and a slide are told apart by time and travel (Touch). The watch follows [UI] WatchTwistFollow of the drawn
+// forearm's twist (a real forearm turns less than the drawn twist bone may) and can be turned and moved on the forearm
+// (WatchRoll / Tilt / Spin, WatchAlong / Out / Round); the display on the face has its own moves (WatchFace*), and
+// WatchFaceMarker (temporary) shows the face as measured. Temporary: what became of the game's pieces on the watch is
+// recorded in the log (Dump) to learn why the energy bar and the effects list don't show.
 internal static class Watch
 {
 	private const int DefaultWatch = 51100006;
@@ -86,10 +92,10 @@ internal static class Watch
 	private static bool open;
 	private static int page;
 	private static float lowSince = -1f;
+	private static float buffSince = -1f;
 
 	// the finger on the face: where it came in (along the face's left-right), whether it slid
 	private static bool touching, slid;
-	private static float touchX;
 
 	// the game's pieces moved onto the watch
 	private sealed class Piece
@@ -408,9 +414,19 @@ internal static class Watch
 
 	// ---- where it is ----
 
+	// the watch's own frame: on the forearm, turned with [UI] WatchTwistFollow of the drawn twist bone's twist (its
+	// turn round the forearm's line relative to the forearm bone); at 100 % it is the twist bone itself
+	private static Transform frame;
+	private static float twistLogAt;
+
 	private static bool Place(Transform hand, Transform twist, Vector3 thumb)
 	{
 		if (!shaped || model == null)
+		{
+			return false;
+		}
+		Transform lower = hand.parent;
+		if (lower == null)
 		{
 			return false;
 		}
@@ -423,6 +439,32 @@ internal static class Watch
 			faceUp = Vector3.Dot(round, -thumbHere) >= 0f ? round : -round;
 			Plugin.L.LogInfo("Watch: face up " + faceUp.ToString("F2") + " (the thumb " + thumbHere.ToString("F2") + " in the twist bone's space)");
 		}
+		if (frame == null || frame.WasCollected)
+		{
+			frame = new GameObject("VR_WatchFrame").transform;
+		}
+		if (frame.parent == null || frame.parent.Pointer != lower.Pointer)
+		{
+			frame.SetParent(lower, false);
+		}
+		bool own = twist != lower;
+		frame.localPosition = own ? twist.localPosition : Vector3.zero;
+		frame.localScale = own ? twist.localScale : Vector3.one;
+		frame.localRotation = own ? FollowTwist(twist.localRotation, hand.localPosition, Plugin.WatchTwistFollow.Value / 100f) : Quaternion.identity;
+		if (own && Time.unscaledTime >= twistLogAt)
+		{
+			twistLogAt = Time.unscaledTime + 30f;
+			Plugin.L.LogInfo("Watch: the twist bone turned " + TwistAngle(twist.localRotation, hand.localPosition).ToString("F0")
+				+ " degrees round the forearm (the watch follows " + Plugin.WatchTwistFollow.Value.ToString("F0") + " % of it)");
+		}
+		// [UI] WatchRoll / Tilt / Spin and Along / Out / Round, round the face's middle
+		Vector3 three = Vector3.Cross(faceUp, -faceOut).normalized;
+		Quaternion turn = Quaternion.AngleAxis(Plugin.WatchRoll.Value, axis)
+			* Quaternion.AngleAxis(Plugin.WatchTilt.Value, Vector3.Cross(faceOut, axis).normalized)
+			* Quaternion.AngleAxis(Plugin.WatchSpin.Value, -faceOut);
+		Vector3 pivot = axis * Vector3.Dot(faceAt, axis);
+		Vector3 move = (axis * Plugin.WatchAlong.Value + faceOut * Plugin.WatchOut.Value + faceUp * Plugin.WatchRound.Value) * 0.01f;
+		Vector3 Moved(Vector3 v) => pivot + move + turn * (v - pivot);
 		if (drawn == null || drawn.WasCollected)
 		{
 			GameObject g = new GameObject("VR_WatchModel");
@@ -430,17 +472,112 @@ internal static class Watch
 			g.AddComponent<MeshFilter>().sharedMesh = model;
 			g.AddComponent<MeshRenderer>().sharedMaterials = modelMats;
 		}
-		Attach(drawn, twist, Vector3.zero, Quaternion.identity, Vector3.one);
+		Attach(drawn, frame, Moved(Vector3.zero), turn, Vector3.one);
 		drawn.gameObject.layer = twist.gameObject.layer;
 		if (face == null || face.WasCollected)
 		{
 			BuildFace();
 		}
-		float k = faceRadius * 2f / FaceWidth;
-		Attach(face.transform, twist, faceAt + faceOut * 0.001f, Quaternion.LookRotation(-faceOut, faceUp), new Vector3(k, k, k));
+		// the display: on the measured face, moved by [UI] WatchFace*
+		Vector3 at = faceAt + faceOut * (Plugin.WatchFaceLift.Value * 0.001f) + (three * Plugin.WatchFaceX.Value + faceUp * Plugin.WatchFaceY.Value) * 0.001f;
+		float k = faceRadius * 2f / FaceWidth * Mathf.Max(0.1f, Plugin.WatchFaceSize.Value / 100f);
+		Attach(face.transform, frame, Moved(at), turn * Quaternion.LookRotation(-faceOut, faceUp) * Quaternion.AngleAxis(-Plugin.WatchFaceTurn.Value, Vector3.forward), new Vector3(k, k, k));
 		Show(face, true);
+		Marker(Moved(faceAt), turn);
 		Shown = true;
 		return true;
+	}
+
+	// a turn split into its twist round the forearm's line (toHand: the hand's way from the forearm bone) and the rest;
+	// the twist scaled by f
+	private static Quaternion FollowTwist(Quaternion q, Vector3 toHand, float f)
+	{
+		Vector3 a = toHand.normalized;
+		Vector3 p = a * Vector3.Dot(new Vector3(q.x, q.y, q.z), a);
+		float m = Mathf.Sqrt(p.sqrMagnitude + q.w * q.w);
+		if (m < 1e-6f)
+		{
+			return q;
+		}
+		Quaternion tw = new Quaternion(p.x / m, p.y / m, p.z / m, q.w / m);
+		Quaternion swing = q * Quaternion.Inverse(tw);
+		return swing * Quaternion.AngleAxis(TwistAngle(q, toHand) * f, a);
+	}
+
+	private static float TwistAngle(Quaternion q, Vector3 toHand)
+	{
+		Vector3 a = toHand.normalized;
+		float ang = 2f * Mathf.Atan2(Vector3.Dot(new Vector3(q.x, q.y, q.z), a), q.w) * Mathf.Rad2Deg;
+		return ang > 180f ? ang - 360f : ang < -180f ? ang + 360f : ang;
+	}
+
+	// TEMPORARY [UI] WatchFaceMarker: the measured face (with the watch's moves, before the display's own): a ring of
+	// its size and its axes, red out, green 12 o'clock, blue along the forearm towards the hand
+	private static Transform marker;
+
+	private static void Marker(Vector3 at, Quaternion turn)
+	{
+		if (!Plugin.WatchFaceMarker.Value)
+		{
+			if (marker != null && !marker.WasCollected && marker.gameObject.activeSelf)
+			{
+				marker.gameObject.SetActive(false);
+			}
+			return;
+		}
+		if (marker == null || marker.WasCollected)
+		{
+			marker = new GameObject("VR_WatchMarker").transform;
+			GameObject ring = new GameObject("Ring");
+			ring.transform.SetParent(marker, false);
+			SpriteRenderer sr = ring.AddComponent<SpriteRenderer>();
+			sr.sprite = Shapes.Circle;
+			sr.sharedMaterial = Util.MakeUnlitMaterial(new Color(1f, 1f, 1f, 0.35f), 3100);
+			sr.color = new Color(1f, 1f, 1f, 0.35f);
+			Bar(marker, "Out", new Color(1f, 0.2f, 0.2f));
+			Bar(marker, "Up", new Color(0.2f, 1f, 0.2f));
+			Bar(marker, "Along", new Color(0.3f, 0.5f, 1f));
+		}
+		if (marker.parent == null || marker.parent.Pointer != frame.Pointer)
+		{
+			marker.SetParent(frame, false);
+		}
+		marker.localPosition = at;
+		marker.localRotation = Quaternion.identity;
+		marker.localScale = Vector3.one;
+		Quaternion faceTurn = turn * Quaternion.LookRotation(faceOut, faceUp);
+		Transform ring2 = marker.Find("Ring");
+		ring2.localRotation = faceTurn;
+		float d = faceRadius * 2f / 1.28f;
+		ring2.localScale = new Vector3(d, d, d);
+		Point(marker.Find("Out"), turn * faceOut);
+		Point(marker.Find("Up"), turn * faceUp);
+		Point(marker.Find("Along"), turn * axis);
+		if (!marker.gameObject.activeSelf)
+		{
+			marker.gameObject.SetActive(true);
+		}
+	}
+
+	// a thin bar 3 cm long from the marker's middle
+	private static void Bar(Transform parent, string name, Color c)
+	{
+		GameObject pivot = new GameObject(name);
+		pivot.transform.SetParent(parent, false);
+		GameObject g = GameObject.CreatePrimitive(PrimitiveType.Cube);
+		Object.Destroy(g.GetComponent<Collider>());
+		g.transform.SetParent(pivot.transform, false);
+		g.transform.localPosition = new Vector3(0f, 0f, 0.015f);
+		g.transform.localScale = new Vector3(0.001f, 0.001f, 0.03f);
+		g.GetComponent<MeshRenderer>().sharedMaterial = Util.MakeUnlitMaterial(c, 3101);
+	}
+
+	private static void Point(Transform bar, Vector3 dir)
+	{
+		if (bar != null && dir.sqrMagnitude > 1e-8f)
+		{
+			bar.localRotation = Quaternion.LookRotation(dir, Mathf.Abs(Vector3.Dot(dir.normalized, Vector3.up)) > 0.9f ? Vector3.right : Vector3.up);
+		}
 	}
 
 	private static void Attach(Transform t, Transform parent, Vector3 pos, Quaternion rot, Vector3 scale)
@@ -587,6 +724,10 @@ internal static class Watch
 		timeText.color = UiLook.Faded(UiLook.Ink, ink);
 		questMark.color = UiLook.Faded(UiLook.QuestMark, ink);
 		energyGroup.alpha = ink;
+		if (bright > 0.9f)
+		{
+			Dump("energy", energyHolder);
+		}
 	}
 
 	// ---- the game's HUD pieces ----
@@ -691,36 +832,136 @@ internal static class Watch
 
 	// ---- the finger on the face: a tap shows or hides the pages, a slide across turns the page ----
 
+	// the finger on the face: when it came in and where (world), the most it has moved on the face's plane, its slide
+	// sideways now (the face's 9 to 3 o'clock way; the pages follow it)
+	private static float touchAt, travel, drag;
+	private static Vector3 touchFrom;
+
+	// A tap: the fingertip comes onto the face and leaves within [UI] WatchTapTime, having moved at most WatchTapTravel;
+	// it shows or hides the pages. A slide: while on the face the fingertip goes WatchSwipe sideways; it turns the page
+	// at once (a stronger tick), and lifting after it is never a tap. Anything else does nothing.
 	private static void Touch()
 	{
 		Transform f = face.transform;
 		Vector3 tip = FingerPoint.Of(Hand.Main);
-		Vector3 local = f.InverseTransformPoint(tip);
-		// on the face: within its round (and a little more) and less than 1.5 cm off its surface
-		float off = Vector3.Dot(tip - f.position, -f.forward);
-		bool on = new Vector2(local.x, local.y).magnitude < FaceWidth * 0.6f && Mathf.Abs(off) < 0.015f * VRRig.S;
+		Vector3 normal = -f.forward;
+		Vector3 rel = tip - f.position;
+		float off = Vector3.Dot(rel, normal);
+		float planar = Vector3.ProjectOnPlane(rel, normal).magnitude;
+		float radius = f.lossyScale.x * FaceWidth * 0.5f;
+		float s = VRRig.S;
+		float swipe = Mathf.Max(0.005f, Plugin.WatchSwipe.Value * 0.01f) * s;
+		// on the face: over it (a little past its edge) and within 1.5 cm of its surface; once on, a slide may go its
+		// length past the edge and 2.5 cm off the surface before it counts as lifted
+		bool on = touching
+			? planar < radius + swipe + 0.01f * s && Mathf.Abs(off) < 0.025f * s
+			: planar < radius + 0.008f * s && Mathf.Abs(off) < 0.015f * s;
 		if (on && !touching)
 		{
-			touchX = local.x;
+			touchAt = Time.unscaledTime;
+			touchFrom = tip;
+			travel = 0f;
+			drag = 0f;
 			slid = false;
 		}
-		else if (on && touching && !slid && Mathf.Abs(local.x - touchX) > FaceWidth * 0.5f && open)
+		else if (on)
 		{
-			// slid across: the other page
-			slid = true;
-			page = 1 - page;
-			Controls.Haptic(Hand.Main, 0.25f, 0.02f);
-			Plugin.L.LogInfo("Watch: slid to " + (page == 0 ? "the tracked quest" : "the active effects"));
+			Vector3 moved = Vector3.ProjectOnPlane(tip - touchFrom, normal);
+			travel = Mathf.Max(travel, moved.magnitude);
+			drag = Vector3.Dot(moved, f.right);
+			if (!slid && open && Mathf.Abs(drag) >= swipe)
+			{
+				slid = true;
+				page = 1 - page;
+				Controls.Haptic(Hand.Main, 0.5f, 0.05f);
+				Plugin.L.LogInfo("Watch: slid " + (drag * 100f / s).ToString("F1") + " cm: " + (page == 0 ? "the tracked quest" : "the active effects"));
+			}
 		}
-		else if (!on && touching && !slid && bright > 0.9f)
+		else if (touching)
 		{
-			// a tap (in and out without sliding)
-			open = !open;
-			Controls.Haptic(Hand.Main, 0.3f, 0.03f);
-			Controls.Haptic(Hand.Off, 0.2f, 0.03f);
-			Plugin.L.LogInfo("Watch: tapped, pages " + (open ? "shown" : "hidden"));
+			float held = Time.unscaledTime - touchAt;
+			bool tap = !slid && held <= Plugin.WatchTapTime.Value && travel <= Plugin.WatchTapTravel.Value * 0.01f * s && bright > 0.9f;
+			if (tap)
+			{
+				open = !open;
+				Controls.Haptic(Hand.Main, 0.3f, 0.03f);
+				Controls.Haptic(Hand.Off, 0.2f, 0.03f);
+			}
+			Plugin.L.LogInfo("Watch: finger off after " + held.ToString("F2") + " s, moved " + (travel * 100f / s).ToString("F1") + " cm: "
+				+ (slid ? "a slide" : tap ? "a tap, pages " + (open ? "shown" : "hidden") : "neither (too long, moved too far or the face dim)"));
+			drag = 0f;
 		}
 		touching = on;
+	}
+
+	// TEMPORARY: what became of a piece of the game's HUD on the watch (energy bar, effects list): each part's active
+	// state, place and size in our holder's pixels, scale, layer, alpha, shader and any canvas of its own
+	private static readonly Dictionary<string, int> dumped = new Dictionary<string, int>();
+	private static readonly Dictionary<string, float> dumpAt = new Dictionary<string, float>();
+
+	private static void Dump(string key, RectTransform holder)
+	{
+		if (!pieces.TryGetValue(key, out Piece p) || p.T == null || p.T.WasCollected || holder == null)
+		{
+			return;
+		}
+		dumped.TryGetValue(key, out int n);
+		if (n >= 3 || (dumpAt.TryGetValue(key, out float at) && Time.unscaledTime < at))
+		{
+			return;
+		}
+		dumped[key] = n + 1;
+		dumpAt[key] = Time.unscaledTime + 5f;
+		var sb = new StringBuilder("Watch: (record) " + key + ": holder active " + holder.gameObject.activeInHierarchy + ", holder scale "
+			+ holder.lossyScale.x.ToString("G3") + ", canvas " + (face != null && holder.IsChildOf(face.transform) ? "face" : "pages"));
+		int count = 0;
+		foreach (RectTransform t in p.T.GetComponentsInChildren<RectTransform>(true))
+		{
+			if (++count > 40)
+			{
+				sb.Append("\n    ...");
+				break;
+			}
+			Vector3 lp = holder.InverseTransformPoint(t.position);
+			sb.Append("\n    " + Path(t, p.T) + ": " + (t.gameObject.activeSelf ? "on" : "OFF") + (t.gameObject.activeInHierarchy ? "" : " (hidden)")
+				+ ", at " + ((Vector2)lp).ToString("F0") + " z " + lp.z.ToString("F1") + ", size " + t.rect.size.ToString("F0")
+				+ ", scale " + (t.lossyScale.x / Mathf.Max(1e-9f, holder.lossyScale.x)).ToString("G3") + ", layer " + t.gameObject.layer);
+			CanvasGroup g = t.GetComponent<CanvasGroup>();
+			if (g != null)
+			{
+				sb.Append(", group alpha " + g.alpha.ToString("F2"));
+			}
+			Canvas c = t.GetComponent<Canvas>();
+			if (c != null)
+			{
+				sb.Append(", CANVAS " + c.renderMode + " override " + c.overrideSorting + " order " + c.sortingOrder + (c.enabled ? "" : " off"));
+			}
+			Graphic gr = t.GetComponent<Graphic>();
+			if (gr != null)
+			{
+				CanvasRenderer cr = gr.canvasRenderer;
+				Material m = gr.materialForRendering;
+				sb.Append(", " + gr.GetIl2CppType().Name + (gr.enabled ? "" : " off") + " a " + gr.color.a.ToString("F2")
+					+ (cr != null ? " cr a " + cr.GetAlpha().ToString("F2") + (cr.cull ? " CULLED" : "") : "")
+					+ ", " + (m != null && m.shader != null ? m.shader.name : "no material"));
+			}
+			if (t.GetComponent<Mask>() != null || t.GetComponent<RectMask2D>() != null)
+			{
+				sb.Append(", MASK");
+			}
+		}
+		Plugin.L.LogInfo(sb.ToString());
+	}
+
+	private static string Path(Transform t, Transform top)
+	{
+		string s = t.name;
+		while (t != top && t.parent != null)
+		{
+			t = t.parent;
+			s = t.name + "/" + s;
+		}
+		return s;
 	}
 
 	// ---- the pages over the watch ----
@@ -771,6 +1012,7 @@ internal static class Watch
 		Show(pages, show);
 		if (!show)
 		{
+			buffSince = -1f;
 			CloseBuffs();
 			return;
 		}
@@ -781,7 +1023,9 @@ internal static class Watch
 		string empty = null;
 		if (page == 0)
 		{
+			buffSince = -1f;
 			CloseBuffs();
+			Dump("quest", questHolder);
 			Profile prof = BackpackContent.FullProfile;
 			bool any = pieces.TryGetValue("quest", out Piece q) && q.T != null && !q.T.WasCollected && q.T.gameObject.activeInHierarchy;
 			if (prof == null || !prof.HasTrackedMission || !any)
@@ -792,6 +1036,11 @@ internal static class Watch
 		else
 		{
 			OpenBuffs();
+			buffSince = buffSince < 0f ? Time.unscaledTime : buffSince;
+			if (Time.unscaledTime - buffSince > 1f)
+			{
+				Dump("buffs", buffHolder);
+			}
 			if (!pieces.ContainsKey("buffs"))
 			{
 				empty = "No active effects";
@@ -804,9 +1053,11 @@ internal static class Watch
 		}
 		Vector3 p = CardBase + Vector3.up * (PageMetres * 0.5f * VRRig.S);
 		Transform t = pages.transform;
-		t.position = p;
 		Vector3 look = p - VRRig.I.Head.position;
 		t.rotation = Quaternion.LookRotation(look.sqrMagnitude > 1e-6f ? look : VRRig.I.Head.forward, Vector3.up);
+		// while a slide is under way (not turned yet) the pages follow the finger sideways, up to a third of their width
+		float follow = touching && !slid ? Mathf.Clamp(drag * 2f, -PageMetres * VRRig.S / 3f, PageMetres * VRRig.S / 3f) : 0f;
+		t.position = p + t.right * follow;
 		float k = PageMetres * VRRig.S / PageWidth;
 		t.localScale = new Vector3(k, k, k);
 	}
