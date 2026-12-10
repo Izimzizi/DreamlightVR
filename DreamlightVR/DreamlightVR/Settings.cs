@@ -343,15 +343,15 @@ public partial class Plugin
 		BackpackItemCard = ui.Choice("BackpackItemCard", "AboveItem", "The card with the name, values and description of the item your hand is at in the bag: AboveItem = over the item, Watch = over your watch's face, Off = none.", "AboveItem", "Watch", "Off");
 		Watch = ui.Flag("Watch", true,
 			"A watch on your left wrist (the one you wear in game, else a plain one): the time, your energy and a quest mark on its face, bright while you look at it; tap it with your right index finger for the quest you track, slide across it for the active effects.");
-		WatchModel = ui.Text("WatchModel", "Worn", "(Testing) The watch drawn on your wrist: Worn (the one you wear, else the Gray Watch) or a wrist item's ID, any the game has, worn or not.");
+		WatchModel = ui.Text("WatchModel2", "51100000", "(Testing) The watch drawn on your wrist: a wrist item's ID, any the game has, worn or not (51100000: the red fitness watch, the one the display is made for), or Worn (the one you wear, else the Gray Watch).");
 		WatchNoFace = ui.Choice("WatchNoFace", "Floating", "A wrist item without a face (a bracelet): Floating (the display floats just over it) or GrayWatch (the plain watch drawn instead).", "Floating", "GrayWatch");
 		WatchTwistFollow = ui.Number("WatchTwistFollow", 100f, "How much of the forearm's twist the watch turns with (%: 0 = none, 100 = as the drawn forearm, up to 200 = more).");
-		WatchAlong = ui.Number("WatchAlong", 0f, "The watch moved along the forearm (cm; + towards the hand).");
+		WatchAlong = ui.Number("WatchAlong2", 1f, "The watch moved along the forearm (cm; + towards the hand).");
 		WatchOut = ui.Number("WatchOut", 0f, "The watch moved out from the forearm (cm; + away from the skin).");
 		WatchRound = ui.Number("WatchRound", 0f, "The watch moved round the forearm (cm; + towards its 12 o'clock).");
 		WatchRoll = ui.Number("WatchRoll", 0f, "The watch turned round the forearm (degrees), to bring its face towards you.");
-		WatchTilt = ui.Number("WatchTilt", 0f, "The watch tipped towards the hand or the elbow (degrees; + the face towards the hand).");
-		WatchSpin = ui.Number("WatchSpin", 0f, "The watch turned on its face (degrees; + clockwise).");
+		WatchTilt = ui.Number("WatchTilt2", 4f, "The watch tipped towards the hand or the elbow (degrees; + the face towards the hand).");
+		WatchSpin = ui.Number("WatchSpin2", -4f, "The watch turned on its face (degrees; + clockwise).");
 		WatchFaceX = ui.Number("WatchFaceX", 0f, "The display moved on the watch's face towards 3 o'clock (mm; - towards 9).");
 		WatchFaceY = ui.Number("WatchFaceY", 0f, "The display moved on the watch's face towards 12 o'clock (mm; - towards 6).");
 		WatchFaceLift = ui.Number("WatchFaceLift", 1f, "The display lifted off the watch's face (mm).");

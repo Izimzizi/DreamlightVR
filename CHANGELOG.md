@@ -22,7 +22,8 @@ becomes that version's section, and the release notes on GitHub are taken from i
   forearm, the display's place, turn and size on the face, and how far a slide goes and how short a tap is. The
   display lies on the watch's own dial, found in its mesh, in the dial's own shape (round, oval, eight-sided, curved);
   a bracelet without a dial gets a floating display over it, or the Gray Watch instead (`[UI] WatchNoFace`). Any of
-  the game's wrist items can be tried on (Watch model).
+  the game's wrist items can be tried on (Watch model). For now the watch is the red fitness watch, its display made
+  for its tall face: the quest mark at the top and the game's energy bar standing up along it, no time.
 - **One look for every VR UI:** the colours, cards and their settings are shared (the backpack, the tool wheel and the
   watch use the same ones). The settings menu has a "UI look" page with the item card, card look and opacity,
   hovered item, markers and slot settings (the same keys as before, so your choices stay).

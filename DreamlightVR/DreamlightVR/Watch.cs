@@ -147,6 +147,8 @@ internal static class Watch
 	private static Vector3 faceOut = Vector3.forward;
 	private static Vector3 faceUp = Vector3.up;
 	private static float faceRadius = 0.015f;
+	// the display's size on the face (metres): across it (3 to 9 o'clock) and along the strap (12 to 6)
+	private static float faceWide = 0.03f, faceTall = 0.03f;
 	private static bool upChosen;
 
 	// the face
@@ -703,6 +705,7 @@ internal static class Watch
 			faceAt = mid + outward * (outTop + 0.01f - Vector3.Dot(mid, outward));
 			faceOut = outward;
 			faceRadius = 0.016f;
+			faceWide = faceTall = 0.032f;
 			floating = true;
 			FaceMeshes(null, v, faceAt, outward);
 			Plugin.L.LogInfo("Watch: the " + what + ": nothing flat faces out on it: a floating display over it");
@@ -854,6 +857,9 @@ internal static class Watch
 		faceAt = centre;
 		faceOut = n;
 		faceRadius = Mathf.Clamp(r, 0.004f, 0.03f);
+		// the display fills the face's outline inside its edge: as wide as it is across, as tall as it is along the strap
+		faceWide = floating ? r * 2f : Mathf.Clamp((maxA - minA) * 0.85f, 0.008f, 0.06f);
+		faceTall = floating ? r * 2f : Mathf.Clamp((maxU - minU) * 0.85f, 0.008f, 0.06f);
 		how += "; " + shape;
 		FaceMeshes(floating ? null : cap, v, centre, n);
 		Plugin.L.LogInfo("Watch: the " + what + ": the face is " + how + ": " + cap.Count + " triangles (" + (area * 1e4f).ToString("F2") + " cm2), " + used.Count
@@ -1141,7 +1147,7 @@ internal static class Watch
 		}
 		// the display: on the measured face, moved by [UI] WatchFace*
 		Vector3 at = faceAt + faceOut * ((Plugin.WatchFaceLift.Value + 0.5f) * 0.001f) + (three * Plugin.WatchFaceX.Value + faceUp * Plugin.WatchFaceY.Value) * 0.001f;
-		float k = faceRadius * 2f / FaceWidth * Mathf.Max(0.1f, Plugin.WatchFaceSize.Value / 100f);
+		float k = faceWide / FaceWidth * Mathf.Max(0.1f, Plugin.WatchFaceSize.Value / 100f);
 		Attach(face.transform, frame, Moved(at), turn * Quaternion.LookRotation(-faceOut, faceUp) * Quaternion.AngleAxis(-Plugin.WatchFaceTurn.Value, Vector3.forward), new Vector3(k, k, k));
 		Show(face, true);
 		DrawFaceMeshes(Moved(Vector3.zero) + turn * (faceOut * (Plugin.WatchFaceLift.Value * 0.001f)), turn);
@@ -1355,6 +1361,7 @@ internal static class Watch
 		rim = Round(faceRoot, "Rim", FaceWidth, UiLook.Frame);
 		disc = Round(faceRoot, "Disc", FaceWidth * 0.9f, UiLook.Face);
 		timeText = Label(faceRoot, "Time", new Vector2(0f, 45f), 110f, UiLook.Ink);
+		timeText.gameObject.SetActive(false);
 		questMark = Label(faceRoot, "Quest", new Vector2(0f, 150f), 70f, UiLook.QuestMark);
 		questMark.text = "!";
 		energyHolder = Child("Energy", faceRoot, new Vector2(0f, -85f), new Vector2(FaceWidth * 0.7f, 80f));
@@ -1397,10 +1404,31 @@ internal static class Watch
 		timeText.color = UiLook.Faded(UiLook.Ink, ink);
 		questMark.color = UiLook.Faded(UiLook.QuestMark, ink);
 		energyGroup.alpha = ink;
+		Layout();
 		Centre("energy", energyHolder, "Progress", "Icon");
 		if (bright > 0.9f)
 		{
 			Dump("energy", energyHolder);
+		}
+	}
+
+	// The display in the face's own proportions (a portrait face: taller than wide): the quest mark at the top; the
+	// game's energy bar standing up along the face, its energy icon at the bottom, filling upwards; no time.
+	private static void Layout()
+	{
+		float h = FaceWidth * faceTall / Mathf.Max(1e-4f, faceWide);
+		faceRoot.sizeDelta = new Vector2(FaceWidth, h);
+		questMark.rectTransform.anchoredPosition = new Vector2(0f, h * 0.5f - 55f);
+		float length = Mathf.Max(100f, h - 150f);
+		energyHolder.anchoredPosition = new Vector2(0f, -30f);
+		energyHolder.sizeDelta = new Vector2(length, 80f);
+		energyHolder.localRotation = Quaternion.Euler(0f, 0f, 90f);
+		if (pieces.TryGetValue("energy", out Piece e) && e.T != null && !e.T.WasCollected)
+		{
+			// scaled so the bar runs the holder's length (its own size, 240 px, without the icon's overhang)
+			float w = e.T.rect.width;
+			float s = w > 1f ? length / w : 1f;
+			e.T.localScale = new Vector3(s, s, s);
 		}
 	}
 
