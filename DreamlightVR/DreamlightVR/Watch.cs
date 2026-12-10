@@ -583,6 +583,7 @@ internal static class Watch
 				model.normals = n;
 			}
 			model.uv = src.uv;
+			shapeUv = src.uv;
 			model.subMeshCount = src.subMeshCount;
 			for (int s = 0; s < src.subMeshCount; s++)
 			{
@@ -689,6 +690,11 @@ internal static class Watch
 			}
 		}
 		Plugin.L.LogInfo(sb.ToString());
+		if (cap == null)
+		{
+			cap = Screen(v, outward);
+			how = "the dark screen its texture paints on its outer side";
+		}
 		if (cap == null)
 		{
 			cap = Regions(v, outward);
@@ -858,8 +864,8 @@ internal static class Watch
 		faceOut = n;
 		faceRadius = Mathf.Clamp(r, 0.004f, 0.03f);
 		// the display fills the face's outline inside its edge: as wide as it is across, as tall as it is along the strap
-		faceWide = floating ? r * 2f : Mathf.Clamp((maxA - minA) * 0.85f, 0.008f, 0.06f);
-		faceTall = floating ? r * 2f : Mathf.Clamp((maxU - minU) * 0.85f, 0.008f, 0.06f);
+		faceWide = floating ? r * 2f : Mathf.Clamp((maxA - minA) * 0.9f, 0.008f, 0.06f);
+		faceTall = floating ? r * 2f : Mathf.Clamp((maxU - minU) * 0.9f, 0.008f, 0.06f);
 		how += "; " + shape;
 		FaceMeshes(floating ? null : cap, v, centre, n);
 		Plugin.L.LogInfo("Watch: the " + what + ": the face is " + how + ": " + cap.Count + " triangles (" + (area * 1e4f).ToString("F2") + " cm2), " + used.Count
@@ -951,6 +957,152 @@ internal static class Watch
 		}
 		Part(ref rimR, "VR_WatchFaceRim", rimMesh, UiLook.Frame, 3050);
 		Part(ref discR, "VR_WatchFaceDisc", discMesh, UiLook.Face, 3051);
+	}
+
+	// The watch's screen as its texture paints it: the dark part of its outer side. The texture is read through the GPU
+	// (it isn't readable), 256 px square; each triangle in the watch's top 12 mm is dark if its texture under its
+	// middle (by its UVs) is (brightness under 0.2); the screen is the largest joined area of dark triangles. Null when
+	// the watch has no texture or no dark area of 1 cm2.
+	private static Vector2[] shapeUv;
+
+	private static List<int> Screen(Vector3[] v, Vector3 outward)
+	{
+		if (shapeUv == null || shapeUv.Length != v.Length || modelMats == null || modelMats.Length == 0 || modelMats[0] == null)
+		{
+			return null;
+		}
+		Material m = modelMats[0];
+		Texture tex = null;
+		string prop = null;
+		foreach (string p in new[] { "_BaseMap", "_MainTex", "_BaseColorMap", "_Albedo", "_Diffuse" })
+		{
+			if (m.HasProperty(p) && m.GetTexture(p) != null)
+			{
+				tex = m.GetTexture(p);
+				prop = p;
+				break;
+			}
+		}
+		if (tex == null)
+		{
+			var names = new StringBuilder();
+			foreach (string p in m.GetTexturePropertyNames())
+			{
+				names.Append(" " + p + (m.GetTexture(p) != null ? "" : " (none)"));
+			}
+			Plugin.L.LogInfo("Watch: (record) " + m.name + ": no colour texture found; its textures:" + names);
+			return null;
+		}
+		const int Size = 256;
+		RenderTexture rt = RenderTexture.GetTemporary(Size, Size, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+		RenderTexture was = RenderTexture.active;
+		Texture2D read = new Texture2D(Size, Size, TextureFormat.RGBA32, false);
+		Color[] px;
+		try
+		{
+			Graphics.Blit(tex, rt);
+			RenderTexture.active = rt;
+			read.ReadPixels(new Rect(0, 0, Size, Size), 0, 0);
+			read.Apply();
+			px = read.GetPixels();
+		}
+		finally
+		{
+			RenderTexture.active = was;
+			RenderTexture.ReleaseTemporary(rt);
+			Object.Destroy(read);
+		}
+		float Bright(Vector2 uv)
+		{
+			int x = Mathf.Clamp((int)((uv.x - Mathf.Floor(uv.x)) * Size), 0, Size - 1);
+			int y = Mathf.Clamp((int)((uv.y - Mathf.Floor(uv.y)) * Size), 0, Size - 1);
+			Color c = px[y * Size + x];
+			return c.r * 0.3f + c.g * 0.59f + c.b * 0.11f;
+		}
+		float top = float.MinValue;
+		foreach (Vector3 p in v)
+		{
+			top = Mathf.Max(top, Vector3.Dot(p, outward));
+		}
+		// the dark triangles and which share places
+		var dark = new List<int>();
+		var areas = new List<float>();
+		var byPlace = new Dictionary<Vector3Int, List<int>>();
+		Vector3Int Key(Vector3 p) => new Vector3Int(Mathf.RoundToInt(p.x * 20000f), Mathf.RoundToInt(p.y * 20000f), Mathf.RoundToInt(p.z * 20000f));
+		int seen = 0;
+		for (int s = 0; s < shapeTris.Length; s++)
+		{
+			int[] t = shapeTris[s];
+			for (int k = 0; k + 2 < t.Length; k += 3)
+			{
+				Vector3 a = v[t[k]], b = v[t[k + 1]], c = v[t[k + 2]];
+				if (Vector3.Dot((a + b + c) / 3f, outward) < top - 0.012f)
+				{
+					continue;
+				}
+				seen++;
+				Vector2 uv = (shapeUv[t[k]] + shapeUv[t[k + 1]] + shapeUv[t[k + 2]]) / 3f;
+				if (Bright(uv) >= 0.2f)
+				{
+					continue;
+				}
+				int me = dark.Count;
+				dark.Add(s << 24 | k);
+				areas.Add(Vector3.Cross(b - a, c - a).magnitude * 0.5f);
+				for (int j = 0; j < 3; j++)
+				{
+					Vector3Int key = Key(v[t[k + j]]);
+					if (!byPlace.TryGetValue(key, out List<int> l))
+					{
+						byPlace[key] = l = new List<int>();
+					}
+					l.Add(me);
+				}
+			}
+		}
+		var taken = new bool[dark.Count];
+		List<int> best = null;
+		float bestArea = 0f;
+		var sb = new StringBuilder();
+		for (int i = 0; i < dark.Count; i++)
+		{
+			if (taken[i])
+			{
+				continue;
+			}
+			var region = new List<int>();
+			float area = 0f;
+			var todo = new Queue<int>();
+			taken[i] = true;
+			todo.Enqueue(i);
+			while (todo.Count > 0)
+			{
+				int me = todo.Dequeue();
+				region.Add(dark[me]);
+				area += areas[me];
+				int s = dark[me] >> 24, k = dark[me] & 0xFFFFFF;
+				for (int j = 0; j < 3; j++)
+				{
+					foreach (int o in byPlace[Key(v[shapeTris[s][k + j]])])
+					{
+						if (!taken[o])
+						{
+							taken[o] = true;
+							todo.Enqueue(o);
+						}
+					}
+				}
+			}
+			sb.Append(" " + region.Count + " (" + (area * 1e4f).ToString("F2") + " cm2)");
+			if (area > bestArea)
+			{
+				bestArea = area;
+				best = region;
+			}
+		}
+		Plugin.L.LogInfo("Watch: (record) the screen in " + m.name + "'s " + prop + " (" + tex.name + ", " + tex.width + " x " + tex.height + "): "
+			+ dark.Count + " of " + seen + " triangles in its top 12 mm dark; joined areas:" + sb);
+		return bestArea >= 1e-4f ? best : null;
 	}
 
 	// a triangle by its id (part << 24 | first index)
@@ -1418,18 +1570,63 @@ internal static class Watch
 	{
 		float h = FaceWidth * faceTall / Mathf.Max(1e-4f, faceWide);
 		faceRoot.sizeDelta = new Vector2(FaceWidth, h);
-		questMark.rectTransform.anchoredPosition = new Vector2(0f, h * 0.5f - 55f);
-		float length = Mathf.Max(100f, h - 150f);
-		energyHolder.anchoredPosition = new Vector2(0f, -30f);
-		energyHolder.sizeDelta = new Vector2(length, 80f);
+		questMark.fontSize = FaceWidth * 0.3f;
+		questMark.rectTransform.sizeDelta = new Vector2(FaceWidth, FaceWidth * 0.36f);
+		questMark.rectTransform.anchoredPosition = new Vector2(0f, h * 0.5f - FaceWidth * 0.2f);
+		// the bar: from just over the face's bottom to under the quest mark
+		float top = h * 0.5f - FaceWidth * 0.4f, bottom = -h * 0.5f + FaceWidth * 0.05f;
+		float length = Mathf.Max(100f, top - bottom);
+		energyHolder.anchoredPosition = new Vector2(0f, (top + bottom) * 0.5f);
+		energyHolder.sizeDelta = new Vector2(length, FaceWidth);
 		energyHolder.localRotation = Quaternion.Euler(0f, 0f, 90f);
-		if (pieces.TryGetValue("energy", out Piece e) && e.T != null && !e.T.WasCollected)
+		if (!pieces.TryGetValue("energy", out Piece e) || e.T == null || e.T.WasCollected)
 		{
-			// scaled so the bar runs the holder's length (its own size, 240 px, without the icon's overhang)
-			float w = e.T.rect.width;
-			float s = w > 1f ? length / w : 1f;
-			e.T.localScale = new Vector3(s, s, s);
+			return;
 		}
+		// scaled so the bar runs the face's length; then its bar made thick (half the face's width) and its icon large
+		// (the game's own parts, given back as they were)
+		float w = e.T.rect.width;
+		float s = w > 1f ? length / w : 1f;
+		e.T.localScale = new Vector3(s, s, s);
+		Thick(e.T, "Progress", 1f, FaceWidth * 0.5f / s);
+		Thick(e.T, "Icon", FaceWidth * 0.45f / s, FaceWidth * 0.45f / s);
+	}
+
+	// a part's scale so it is that many pixels long (along the bar) and thick (across it), from its own size; its scale
+	// before kept to give back
+	private static readonly Dictionary<IntPtr, Vector3> partScales = new Dictionary<IntPtr, Vector3>();
+	private static readonly List<Transform> partsScaled = new List<Transform>();
+
+	private static void Thick(Transform piece, string name, float along, float across)
+	{
+		Transform t = piece.Find(name);
+		RectTransform r = t != null ? t.GetComponent<RectTransform>() : null;
+		if (r == null)
+		{
+			return;
+		}
+		if (!partScales.ContainsKey(r.Pointer))
+		{
+			partScales[r.Pointer] = r.localScale;
+			partsScaled.Add(r);
+		}
+		Vector2 size = r.rect.size;
+		float x = name == "Progress" ? 1f : size.x > 1f ? along / size.x : 1f;
+		float y = size.y > 1f ? across / size.y : 1f;
+		r.localScale = new Vector3(x, y, 1f);
+	}
+
+	private static void UnThick()
+	{
+		foreach (Transform t in partsScaled)
+		{
+			if (t != null && !t.WasCollected && partScales.TryGetValue(t.Pointer, out Vector3 was))
+			{
+				t.localScale = was;
+			}
+		}
+		partsScaled.Clear();
+		partScales.Clear();
 	}
 
 	// ---- the game's HUD pieces ----
@@ -1505,6 +1702,7 @@ internal static class Watch
 
 	private static void GiveBackAll()
 	{
+		UnThick();
 		foreach (Piece p in pieces.Values)
 		{
 			try
