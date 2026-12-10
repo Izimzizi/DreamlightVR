@@ -62,7 +62,7 @@ public partial class Plugin
 	internal static ConfigEntry<string> BackpackHold, BackpackHoldTurn, BackpackItemsPlace /* BackpackItemsPlace2 */, BackpackItemCard, BackpackCardStyle, BackpackCompanionPlace, BackpackFlyBack, BackpackHoverMotion, BackpackMarkerPlace, BackpackSlotLook /* BackpackSlotLook2 */, BackpackLayout /* BackpackLayout2 */;
 	internal static ConfigEntry<float> BackpackSlotsPerPage /* BackpackSlotsPerPage4 */, BackpackSlotsPerRow /* BackpackSlotsPerRow3 */, BackpackPanelGap;
 	internal static ConfigEntry<bool> ToolRing, WorldPrompts, VRButtonPictures, TouchMenus, MenuTheater, Watch, WatchFaceMarker;
-	internal static ConfigEntry<string> WatchModel;
+	internal static ConfigEntry<string> WatchModel, WatchNoFace;
 	internal static ConfigEntry<float> WatchAlong, WatchOut, WatchRound, WatchRoll, WatchTilt, WatchSpin, WatchTwistFollow;
 	internal static ConfigEntry<float> WatchFaceX, WatchFaceY, WatchFaceLift, WatchFaceTurn, WatchFaceSize, WatchSwipe, WatchTapTravel, WatchTapTime;
 	internal static ConfigEntry<bool> MenusInFirstPerson, HudOnScreen;
@@ -344,6 +344,7 @@ public partial class Plugin
 		Watch = ui.Flag("Watch", true,
 			"A watch on your left wrist (the one you wear in game, else a plain one): the time, your energy and a quest mark on its face, bright while you look at it; tap it with your right index finger for the quest you track, slide across it for the active effects.");
 		WatchModel = ui.Text("WatchModel", "Worn", "(Testing) The watch drawn on your wrist: Worn (the one you wear, else the Gray Watch) or a wrist item's ID, any the game has, worn or not.");
+		WatchNoFace = ui.Choice("WatchNoFace", "Floating", "A wrist item without a face (a bracelet): Floating (the display floats just over it) or GrayWatch (the plain watch drawn instead).", "Floating", "GrayWatch");
 		WatchTwistFollow = ui.Number("WatchTwistFollow", 100f, "How much of the forearm's twist the watch turns with (%: 0 = none, 100 = as the drawn forearm, up to 200 = more).");
 		WatchAlong = ui.Number("WatchAlong", 0f, "The watch moved along the forearm (cm; + towards the hand).");
 		WatchOut = ui.Number("WatchOut", 0f, "The watch moved out from the forearm (cm; + away from the skin).");

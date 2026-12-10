@@ -20,7 +20,9 @@ becomes that version's section, and the release notes on GitHub are taken from i
   over the item (`[UI] BackpackItemCard` Watch).
   The Watch settings page fine-tunes it: how much of the forearm's twist it follows, its turn and place on the
   forearm, the display's place, turn and size on the face, and how far a slide goes and how short a tap is. The
-  display lies on the watch's own dial, found in its mesh; any of the game's wrist items can be tried on (Watch model).
+  display lies on the watch's own dial, found in its mesh, in the dial's own shape (round, oval, eight-sided, curved);
+  a bracelet without a dial gets a floating display over it, or the Gray Watch instead (`[UI] WatchNoFace`). Any of
+  the game's wrist items can be tried on (Watch model).
 - **One look for every VR UI:** the colours, cards and their settings are shared (the backpack, the tool wheel and the
   watch use the same ones). The settings menu has a "UI look" page with the item card, card look and opacity,
   hovered item, markers and slot settings (the same keys as before, so your choices stay).

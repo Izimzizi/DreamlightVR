@@ -73,6 +73,7 @@ public partial class Plugin : BasePlugin
 		EyeMatch.ApplyPatches(h);
 		TemporalAA.ApplyPatches(h);
 		Dlss.ApplyPatches(h);
+		global::DreamlightVR.Watch.ApplyPatches(h);
 		EyeCameras.ApplyPatches(h);
 		FrameSubmit.ApplyPatches(h);
 		HeadAudio.ApplyPatches(h);

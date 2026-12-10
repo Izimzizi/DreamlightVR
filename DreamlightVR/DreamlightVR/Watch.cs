@@ -2,7 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Text;
 using Definitions.Items;
+using HarmonyLib;
 using Il2CppInterop.Runtime;
+using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using Mdl.Avatar;
 using Mdl.Systems;
 using Mdl.Ui;
@@ -26,8 +28,9 @@ namespace DreamlightVR;
 // game's skinned watch follows the hand: the drawn body's copy of it is hidden). Rebuilt when the avatar changes
 // (AvatarAppearance.OnAvatarChanged), not polled.
 //
-// The face is the watch's glass, found in its mesh (FaceFromShape: a part named as the glass, else the flat cap on its
-// outer side), and our display lies on it: the valley's time (SystemRoot.Client.MetaClient.LocalTime, what the
+// The face is the watch's dial, found in its mesh (FaceFromShape: a part named as the glass, else the largest flat or
+// gently curved region on its outer side, checked against the case), drawn in its own outline in the shared look; a
+// bracelet without one gets a floating display over it ([UI] WatchNoFace). Our display lies on it: the valley's time (SystemRoot.Client.MetaClient.LocalTime, what the
 // game's clocks show), the
 // game's own energy bar (the HUD's ManaBar, moved onto the face) and a quest mark (!) while you track a quest. It is
 // dim until you look at your wrist (Gestures.WristLook) and bright while you do.
@@ -58,6 +61,76 @@ internal static class Watch
 	private static bool loading;
 	private static AsyncOperationHandle<GameObject> handle;
 	private static bool handleSet;
+	// the prefab of the model drawn now (kept loaded while drawn)
+	private static AsyncOperationHandle<GameObject> held;
+	private static bool heldSet;
+	private static string handName = "Bip001 L Hand", twistName = "bn_foreArm_twist_L_01";
+	private static readonly Dictionary<string, Matrix4x4> bodyBinds = new Dictionary<string, Matrix4x4>();
+
+	private static void Release(AsyncOperationHandle<GameObject> h)
+	{
+		try
+		{
+			MdlAddressables.Release(h);
+		}
+		catch
+		{
+		}
+	}
+
+	// a bone's bind pose in the character's own skin (its rest pose), by name
+	private static bool BodyBind(string name, out Matrix4x4 m)
+	{
+		m = Matrix4x4.identity;
+		if (string.IsNullOrEmpty(name))
+		{
+			return false;
+		}
+		if (bodyBinds.TryGetValue(name, out m))
+		{
+			return true;
+		}
+		PlayerAvatar pl = Game.LocalPlayer;
+		if (pl == null || pl.WasCollected)
+		{
+			return false;
+		}
+		foreach (SkinnedMeshRenderer r in pl.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+		{
+			if (r == null || r.sharedMesh == null || Ours(r.transform))
+			{
+				continue;
+			}
+			Il2CppReferenceArray<Transform> bones = r.bones;
+			Il2CppStructArray<Matrix4x4> bp = r.sharedMesh.bindposes;
+			if (bones == null || bp == null)
+			{
+				continue;
+			}
+			for (int i = 0; i < Math.Min(bones.Length, bp.Length); i++)
+			{
+				if (bones[i] != null && bones[i].name == name)
+				{
+					m = bp[i];
+					bodyBinds[name] = m;
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
+	private static bool Ours(Transform t)
+	{
+		for (; t != null; t = t.parent)
+		{
+			if (FullBody.IsOurs(t))
+			{
+				return true;
+			}
+		}
+		return false;
+	}
 	private static bool worn;
 	private static string what = "";
 	private static string wornMesh;
@@ -131,6 +204,8 @@ internal static class Watch
 		}
 		try
 		{
+			handName = hand.name;
+			twistName = twist.name;
 			Hook();
 			Load();
 			if (!Place(hand, twist, thumb))
@@ -160,9 +235,12 @@ internal static class Watch
 		Shown = false;
 		Show(face, false);
 		Show(pages, false);
-		if (drawn != null && !drawn.WasCollected && drawn.gameObject.activeSelf)
+		foreach (Component c in new Component[] { drawn, rimR, discR, marker })
 		{
-			drawn.gameObject.SetActive(false);
+			if (c != null && !c.WasCollected && c.gameObject.activeSelf)
+			{
+				c.gameObject.SetActive(false);
+			}
 		}
 		open = false;
 		CloseBuffs();
@@ -189,7 +267,13 @@ internal static class Watch
 		if (!modelHooked)
 		{
 			modelHooked = true;
-			Plugin.WatchModel.SettingChanged += (object s, EventArgs e) => dirty = true;
+			EventHandler again = (object s, EventArgs e) =>
+			{
+				dirty = true;
+				noFaceDefault = false;
+			};
+			Plugin.WatchModel.SettingChanged += again;
+			Plugin.WatchNoFace.SettingChanged += again;
 		}
 		return int.TryParse(Plugin.WatchModel.Value, out int id) && id > 0 ? id : 0;
 	}
@@ -325,7 +409,13 @@ internal static class Watch
 		{
 		}
 		int test = TestModel();
-		if (test != 0)
+		if (noFaceDefault)
+		{
+			// the watch before had no face ([UI] WatchNoFace GrayWatch)
+			item = Item.New(DefaultWatch);
+			worn = false;
+		}
+		else if (test != 0)
 		{
 			item = Item.New(test);
 			worn = false;
@@ -344,13 +434,7 @@ internal static class Watch
 		}
 		if (handleSet)
 		{
-			try
-			{
-				MdlAddressables.Release(handle);
-			}
-			catch
-			{
-			}
+			Release(handle);
 		}
 		handle = MdlAddressables.LoadAssetAsync<GameObject>((Il2CppSystem.Object)(Il2CppSystem.String)addr);
 		handleSet = true;
@@ -361,6 +445,7 @@ internal static class Watch
 	// the watch's mesh in the twist bone's space, from the mesh's bind poses
 	private static void Shape(GameObject prefab)
 	{
+		bool ok = false;
 		GameObject hide = new GameObject("VR_WatchTemp");
 		hide.SetActive(false);
 		try
@@ -370,30 +455,56 @@ internal static class Watch
 			Mesh src = smr != null ? smr.sharedMesh : null;
 			if (src == null)
 			{
-				Plugin.L.LogWarning("Watch: " + prefab.name + " has no skinned mesh");
+				Plugin.L.LogWarning("Watch: " + prefab.name + " has no skinned mesh: not drawn");
 				return;
 			}
 			wornMesh = worn ? src.name : null;
 			Matrix4x4[] binds = src.bindposes;
 			Vector3[] v = src.vertices;
-			if (v == null || v.Length == 0 || binds == null || binds.Length < 2)
+			if (v == null || v.Length == 0 || binds == null || binds.Length < 1)
 			{
 				Plugin.L.LogWarning("Watch: " + prefab.name + ": " + (v?.Length ?? 0) + " vertices, " + (binds?.Length ?? 0) + " bind poses: no shape");
 				return;
 			}
-			// the hand's bind pose is the one the watch sits nearest; the twist bone's the farthest
-			int handK = 0, twistK = 0;
-			float near = float.MaxValue, far = 0f;
-			var sb = new StringBuilder();
+			// Into the twist bone's space. Each bind pose's bone by name (the prefab's own bones); the bone that moves most
+			// of the vertices is the watch's; from its bind pose to the twist bone's by the body's skin's bind poses (the
+			// same rest pose: twist <- body's bone). Without names: the nearest bind pose is the hand's, the farthest
+			// the twist bone's (one bind pose: the hand's if the watch sits within 12 cm of its bone).
+			Il2CppReferenceArray<Transform> bones = smr.bones;
+			string[] names = new string[binds.Length];
 			for (int k = 0; k < binds.Length; k++)
 			{
+				names[k] = bones != null && k < bones.Length && bones[k] != null ? bones[k].name : null;
+			}
+			int[] moves = new int[binds.Length];
+			BoneWeight[] w = src.boneWeights;
+			if (w != null && w.Length == v.Length)
+			{
+				foreach (BoneWeight bw in w)
+				{
+					if (bw.boneIndex0 >= 0 && bw.boneIndex0 < moves.Length)
+					{
+						moves[bw.boneIndex0]++;
+					}
+				}
+			}
+			int main = 0;
+			var sb = new StringBuilder();
+			int handK = 0, twistK = 0;
+			float near = float.MaxValue, far = -1f;
+			for (int k = 0; k < binds.Length; k++)
+			{
+				if (moves[k] > moves[main])
+				{
+					main = k;
+				}
 				Vector3 c = Vector3.zero;
 				foreach (Vector3 p in v)
 				{
 					c += binds[k].MultiplyPoint3x4(p);
 				}
 				float d = (c / v.Length).magnitude;
-				sb.Append(" " + k + ": " + d.ToString("F3") + " m");
+				sb.Append(" " + k + ": " + (names[k] ?? "?") + " " + d.ToString("F3") + " m, moves " + moves[k]);
 				if (d < near)
 				{
 					near = d;
@@ -405,17 +516,51 @@ internal static class Watch
 					twistK = k;
 				}
 			}
-			Matrix4x4 b = binds[twistK];
+			Matrix4x4 b;
+			string how;
+			bool haveTwist = BodyBind(twistName, out Matrix4x4 bodyTwist);
+			bool haveHand = BodyBind(handName, out Matrix4x4 bodyHand);
+			if (names[main] != null && names[main] == twistName)
+			{
+				b = binds[main];
+				how = "its bone is the twist bone";
+			}
+			else if (names[main] != null && haveTwist && BodyBind(names[main], out Matrix4x4 bodyBone))
+			{
+				b = bodyTwist * bodyBone.inverse * binds[main];
+				how = "its bone " + names[main] + " to the twist bone by the body's rest pose";
+			}
+			else if (binds.Length >= 2)
+			{
+				b = binds[twistK];
+				how = "no bone names: the farthest bind pose (" + twistK + ") as the twist bone's";
+			}
+			else if (near < 0.12f && haveTwist && haveHand)
+			{
+				b = bodyTwist * bodyHand.inverse * binds[0];
+				how = "no bone names, one bind pose " + near.ToString("F3") + " m from its bone: the hand's, to the twist bone by the body's rest pose";
+			}
+			else
+			{
+				b = binds[0];
+				how = "no bone names, one bind pose: taken as the twist bone's";
+			}
+			// the forearm's line: from the twist bone to the wrist (the hand bone at rest)
+			Vector3 wrist = haveTwist && haveHand ? (bodyTwist * bodyHand.inverse).MultiplyPoint3x4(Vector3.zero)
+				: b.MultiplyPoint3x4(binds[handK].inverse.MultiplyPoint3x4(Vector3.zero));
+			axis = wrist.normalized;
+			var mats = new StringBuilder();
+			foreach (Material m in smr.sharedMaterials)
+			{
+				mats.Append(" " + (m != null ? m.name + " (" + (m.shader != null ? m.shader.name + (m.shader.isSupported ? "" : ", NOT SUPPORTED") : "no shader") + ")" : "none"));
+			}
+			Plugin.L.LogInfo("Watch: " + prefab.name + ", " + v.Length + " vertices; bind poses:" + sb + "; " + how + "; wrist "
+				+ wrist.ToString("F3") + " from the twist bone; materials:" + mats);
 			Vector3[] tv = new Vector3[v.Length];
 			for (int i = 0; i < v.Length; i++)
 			{
 				tv[i] = b.MultiplyPoint3x4(v[i]);
 			}
-			// the forearm's line: from the twist bone to the wrist (the hand bone at bind)
-			Vector3 wrist = b.MultiplyPoint3x4(binds[handK].inverse.MultiplyPoint3x4(Vector3.zero));
-			axis = wrist.normalized;
-			Plugin.L.LogInfo("Watch: " + prefab.name + ", " + v.Length + " vertices; the watch's middle from each bind pose's bone:" + sb
-				+ "; hand " + handK + ", twist bone " + twistK + ", wrist " + wrist.ToString("F3") + " from the twist bone");
 			shapeVerts = tv;
 			shapeTris = new int[src.subMeshCount][];
 			for (int sm = 0; sm < src.subMeshCount; sm++)
@@ -449,6 +594,7 @@ internal static class Watch
 				drawn = null;
 			}
 			FaceFromShape();
+			ok = true;
 		}
 		catch (Exception ex)
 		{
@@ -457,6 +603,34 @@ internal static class Watch
 		finally
 		{
 			Object.Destroy(hide);
+			// the model drawn keeps its prefab loaded (its materials and textures): the one before is let go only now; a
+			// watch that can't be drawn shows nothing (not the one before)
+			if (ok)
+			{
+				if (heldSet)
+				{
+					Release(held);
+				}
+				held = handle;
+				heldSet = true;
+			}
+			else
+			{
+				Release(handle);
+				model = null;
+				shaped = false;
+				if (drawn != null && !drawn.WasCollected)
+				{
+					Object.Destroy(drawn.gameObject);
+					drawn = null;
+				}
+				if (heldSet)
+				{
+					Release(held);
+					heldSet = false;
+				}
+			}
+			handleSet = false;
 		}
 	}
 
@@ -520,7 +694,23 @@ internal static class Watch
 		}
 		if (cap == null || cap.Count == 0)
 		{
-			Plugin.L.LogWarning("Watch: no face found on the watch's mesh");
+			// nothing flat facing out: a floating display (as for a face that fails the check below)
+			float outTop = float.MinValue;
+			foreach (Vector3 p in v)
+			{
+				outTop = Mathf.Max(outTop, Vector3.Dot(p, outward));
+			}
+			faceAt = mid + outward * (outTop + 0.01f - Vector3.Dot(mid, outward));
+			faceOut = outward;
+			faceRadius = 0.016f;
+			floating = true;
+			FaceMeshes(null, v, faceAt, outward);
+			Plugin.L.LogInfo("Watch: the " + what + ": nothing flat faces out on it: a floating display over it");
+			if (Plugin.WatchNoFace.Value == "GrayWatch" && !noFaceDefault)
+			{
+				noFaceDefault = true;
+				dirty = true;
+			}
 			return;
 		}
 		// the plane
@@ -571,7 +761,38 @@ internal static class Watch
 		{
 			reach = Mathf.Max(reach, Vector3.ProjectOnPlane(v[i] - centre, n).magnitude);
 		}
-		float r = Mathf.Min(reach, Mathf.Sqrt(area / Mathf.PI));
+		// its radius: the largest circle inside its outline (round, oval, eight-sided...): the nearest of its outline's
+		// edges (those of one triangle only) to its middle; the display fits inside it
+		var edges = new Dictionary<long, int>();
+		foreach (int id in cap)
+		{
+			int s0 = id >> 24, k0 = id & 0xFFFFFF;
+			for (int j = 0; j < 3; j++)
+			{
+				int i0 = PlaceId(v[shapeTris[s0][k0 + j]]), i1 = PlaceId(v[shapeTris[s0][k0 + (j + 1) % 3]]);
+				long e = i0 < i1 ? (long)i0 << 32 | (uint)i1 : (long)i1 << 32 | (uint)i0;
+				edges[e] = edges.TryGetValue(e, out int c) ? c + 1 : 1;
+			}
+		}
+		float inner = float.MaxValue;
+		int outline = 0;
+		foreach (KeyValuePair<long, int> e in edges)
+		{
+			if (e.Value != 1)
+			{
+				continue;
+			}
+			outline++;
+			Vector3 a = Vector3.ProjectOnPlane(places[(int)(e.Key >> 32)] - centre, n), b = Vector3.ProjectOnPlane(places[(int)(e.Key & 0xFFFFFFFF)] - centre, n);
+			Vector3 ab = b - a;
+			float t = ab.sqrMagnitude > 1e-12f ? Mathf.Clamp01(-Vector3.Dot(a, ab) / ab.sqrMagnitude) : 0f;
+			inner = Mathf.Min(inner, (a + ab * t).magnitude);
+		}
+		places.Clear();
+		placeIds.Clear();
+		float r = outline > 0 ? Mathf.Min(inner, reach) : Mathf.Min(reach, Mathf.Sqrt(area / Mathf.PI));
+		string shape = outline > 0 ? "its outline " + outline + " edges, " + ((maxU - minU) * 1000f).ToString("F1") + " x " + ((maxA - minA) * 1000f).ToString("F1")
+			+ " mm, the circle inside it " + (inner * 2000f).ToString("F1") + " mm" : "no outline";
 		// the check: the case's outline across the forearm's way (3 to 9 o'clock; the strap runs the other way), from
 		// the watch's vertices in its top 12 mm; the face's middle within a quarter of the case's width of the case's,
 		// its radius at least 0.6 of the case's half-width; else the case's middle and 0.8 of its half-width
@@ -592,7 +813,8 @@ internal static class Watch
 		float caseHalf = (hi - lo) * 0.5f, caseMid = (hi + lo) * 0.5f;
 		float off = Mathf.Abs(Vector3.Dot(centre, across) - caseMid);
 		string check = "the case " + (caseHalf * 2000f).ToString("F1") + " mm across, the face's middle " + (off * 1000f).ToString("F1") + " mm off the case's";
-		if (caseHalf > 0.003f && (off > caseHalf * 0.5f || r < caseHalf * 0.6f))
+		floating = false;
+		if (caseHalf > 0.003f && (off > caseHalf * 0.5f || r < caseHalf * 0.35f))
 		{
 			// the case's middle across, and along the strap the middle of the case's top 4 mm near that line
 			float uLo = float.MaxValue, uHi = float.MinValue;
@@ -605,10 +827,25 @@ internal static class Watch
 				}
 			}
 			float u = uLo <= uHi ? (uLo + uHi) * 0.5f : Vector3.Dot(centre, up);
-			centre = across * caseMid + up * u + n * caseTop;
-			r = caseHalf * 0.8f;
+			// no face: [UI] WatchNoFace Floating: a round display 1 cm over the top of it, straight out from the forearm;
+			// Gray Watch: the plain watch drawn instead
+			n = outward;
+			float outTop = float.MinValue;
+			foreach (Vector3 p in v)
+			{
+				outTop = Mathf.Max(outTop, Vector3.Dot(p, outward));
+			}
+			centre = across * caseMid + up * u;
+			centre += outward * (outTop + 0.01f - Vector3.Dot(centre, outward));
+			r = 0.016f;
+			floating = true;
 			how += "; FAILED the check (" + check + ", radius " + (Mathf.Min(reach, Mathf.Sqrt(area / Mathf.PI)) * 1000f).ToString("F1")
-				+ " mm): the case's middle and 0.8 of its half-width used instead";
+				+ " mm): no face, " + (Plugin.WatchNoFace.Value == "GrayWatch" ? "the Gray Watch drawn instead" : "a floating display over it");
+			if (Plugin.WatchNoFace.Value == "GrayWatch" && !noFaceDefault)
+			{
+				noFaceDefault = true;
+				dirty = true;
+			}
 		}
 		else
 		{
@@ -617,10 +854,97 @@ internal static class Watch
 		faceAt = centre;
 		faceOut = n;
 		faceRadius = Mathf.Clamp(r, 0.004f, 0.03f);
+		how += "; " + shape;
+		FaceMeshes(floating ? null : cap, v, centre, n);
 		Plugin.L.LogInfo("Watch: the " + what + ": the face is " + how + ": " + cap.Count + " triangles (" + (area * 1e4f).ToString("F2") + " cm2), " + used.Count
 			+ " vertices; at " + centre.ToString("F4") + " from the twist bone, its normal " + n.ToString("F3") + " ("
 			+ Vector3.Angle(n, outward).ToString("F0") + " degrees from straight out of the forearm), " + ((maxU - minU) * 1000f).ToString("F1") + " x "
 			+ ((maxA - minA) * 1000f).ToString("F1") + " mm, radius " + (r * 1000f).ToString("F1") + " mm");
+	}
+
+	// the face's own shape, drawn on it in the shared look: its triangles in the frame's lavender and, over them, the
+	// same drawn 0.92 the size round its middle in the face's deep colour (a curved glass keeps its curve)
+	private static Mesh rimMesh, discMesh;
+	private static bool floating, noFaceDefault;
+	private static readonly List<Vector3> places = new List<Vector3>();
+	private static readonly Dictionary<Vector3Int, int> placeIds = new Dictionary<Vector3Int, int>();
+
+	// one id for each place (a mesh splits a vertex where its normals or UVs part)
+	private static int PlaceId(Vector3 p)
+	{
+		Vector3Int key = new Vector3Int(Mathf.RoundToInt(p.x * 20000f), Mathf.RoundToInt(p.y * 20000f), Mathf.RoundToInt(p.z * 20000f));
+		if (!placeIds.TryGetValue(key, out int id))
+		{
+			id = places.Count;
+			places.Add(p);
+			placeIds[key] = id;
+		}
+		return id;
+	}
+
+	private static void FaceMeshes(List<int> cap, Vector3[] v, Vector3 centre, Vector3 n)
+	{
+		rimMesh = discMesh = null;
+		if (cap == null)
+		{
+			return;
+		}
+		Mesh Make(float scale, float lift)
+		{
+			var pts = new List<Vector3>();
+			var tris = new List<int>();
+			foreach (int id in cap)
+			{
+				int s0 = id >> 24, k0 = id & 0xFFFFFF;
+				for (int j = 0; j < 3; j++)
+				{
+					Vector3 p = v[shapeTris[s0][k0 + j]];
+					Vector3 flat = Vector3.ProjectOnPlane(p - centre, n);
+					pts.Add(p - flat * (1f - scale) + n * lift);
+					tris.Add(tris.Count);
+				}
+			}
+			var m = new Mesh { name = "VR_WatchFace" };
+			m.vertices = pts.ToArray();
+			m.triangles = tris.ToArray();
+			m.RecalculateBounds();
+			return m;
+		}
+		rimMesh = Make(1f, 0.0003f);
+		discMesh = Make(0.92f, 0.0006f);
+	}
+
+	private static MeshRenderer rimR, discR;
+
+	private static void DrawFaceMeshes(Vector3 at, Quaternion turn)
+	{
+		MeshRenderer Part(ref MeshRenderer r, string name, Mesh m, Color c, int queue)
+		{
+			if (r == null || r.WasCollected)
+			{
+				GameObject g = new GameObject(name);
+				g.AddComponent<MeshFilter>();
+				r = g.AddComponent<MeshRenderer>();
+				r.sharedMaterial = Util.MakeUnlitMaterial(c, queue);
+			}
+			if (r.GetComponent<MeshFilter>().sharedMesh != m)
+			{
+				r.GetComponent<MeshFilter>().sharedMesh = m;
+			}
+			if (m == null)
+			{
+				if (r.gameObject.activeSelf)
+				{
+					r.gameObject.SetActive(false);
+				}
+				return r;
+			}
+			Attach(r.transform, frame, at, turn, Vector3.one);
+			r.gameObject.layer = drawn != null ? drawn.gameObject.layer : 0;
+			return r;
+		}
+		Part(ref rimR, "VR_WatchFaceRim", rimMesh, UiLook.Frame, 3050);
+		Part(ref discR, "VR_WatchFaceDisc", discMesh, UiLook.Face, 3051);
 	}
 
 	// a triangle by its id (part << 24 | first index)
@@ -692,7 +1016,8 @@ internal static class Watch
 		}
 		order.Sort((x, y) => areas[y].CompareTo(areas[x]));
 		var taken = new bool[ids.Count];
-		float cos = Mathf.Cos(20f * Mathf.Deg2Rad);
+		// a curved glass: each step within 10 degrees, all within 35 of where it began
+		float cos = Mathf.Cos(35f * Mathf.Deg2Rad), cosStep = Mathf.Cos(10f * Mathf.Deg2Rad);
 		List<int> best = null;
 		float bestArea = 0f;
 		var sb = new StringBuilder("Watch: the flat regions on the watch's outer side (top 12 mm, " + ids.Count + " triangles):");
@@ -722,7 +1047,7 @@ internal static class Watch
 				{
 					foreach (int o in byVert[Key(v[shapeTris[s][k + j]])])
 					{
-						if (!taken[o] && Vector3.Dot(normals[o], sn) >= cos)
+						if (!taken[o] && Vector3.Dot(normals[o], normals[me]) >= cosStep && Vector3.Dot(normals[o], sn) >= cos)
 						{
 							taken[o] = true;
 							todo.Enqueue(o);
@@ -815,10 +1140,11 @@ internal static class Watch
 			BuildFace();
 		}
 		// the display: on the measured face, moved by [UI] WatchFace*
-		Vector3 at = faceAt + faceOut * (Plugin.WatchFaceLift.Value * 0.001f) + (three * Plugin.WatchFaceX.Value + faceUp * Plugin.WatchFaceY.Value) * 0.001f;
+		Vector3 at = faceAt + faceOut * ((Plugin.WatchFaceLift.Value + 0.5f) * 0.001f) + (three * Plugin.WatchFaceX.Value + faceUp * Plugin.WatchFaceY.Value) * 0.001f;
 		float k = faceRadius * 2f / FaceWidth * Mathf.Max(0.1f, Plugin.WatchFaceSize.Value / 100f);
 		Attach(face.transform, frame, Moved(at), turn * Quaternion.LookRotation(-faceOut, faceUp) * Quaternion.AngleAxis(-Plugin.WatchFaceTurn.Value, Vector3.forward), new Vector3(k, k, k));
 		Show(face, true);
+		DrawFaceMeshes(Moved(Vector3.zero) + turn * (faceOut * (Plugin.WatchFaceLift.Value * 0.001f)), turn);
 		Marker(Moved(faceAt), turn);
 		Shown = true;
 		return true;
@@ -1045,8 +1371,19 @@ internal static class Watch
 		// dim: the face nearly dark, what is on it faint; bright: all of it
 		faceGroup.alpha = 1f;
 		float a = Mathf.Lerp(0.15f, 1f, bright);
-		disc.color = new Color(UiLook.Face.r * a, UiLook.Face.g * a, UiLook.Face.b * a, 1f);
-		rim.color = new Color(UiLook.Frame.r * Mathf.Lerp(0.3f, 1f, bright), UiLook.Frame.g * Mathf.Lerp(0.3f, 1f, bright), UiLook.Frame.b * Mathf.Lerp(0.3f, 1f, bright), 1f);
+		Color faceC = new Color(UiLook.Face.r * a, UiLook.Face.g * a, UiLook.Face.b * a, 1f);
+		float fa = Mathf.Lerp(0.3f, 1f, bright);
+		Color rimC = new Color(UiLook.Frame.r * fa, UiLook.Frame.g * fa, UiLook.Frame.b * fa, 1f);
+		// the face's own shape when it has one; the round discs when it floats
+		bool shaped2 = discMesh != null;
+		disc.enabled = rim.enabled = !shaped2;
+		disc.color = faceC;
+		rim.color = rimC;
+		if (shaped2 && discR != null && rimR != null && discR.sharedMaterial != null && rimR.sharedMaterial != null)
+		{
+			discR.sharedMaterial.color = faceC;
+			rimR.sharedMaterial.color = rimC;
+		}
 		float ink = Mathf.Lerp(0.06f, 1f, bright);
 		Il2CppSystem.DateTime now = SystemRoot.Instance.Client.MetaClient.LocalTime;
 		int minute = now.Hour * 60 + now.Minute;
@@ -1060,7 +1397,7 @@ internal static class Watch
 		timeText.color = UiLook.Faded(UiLook.Ink, ink);
 		questMark.color = UiLook.Faded(UiLook.QuestMark, ink);
 		energyGroup.alpha = ink;
-		Centre("energy", energyHolder);
+		Centre("energy", energyHolder, "Progress", "Icon");
 		if (bright > 0.9f)
 		{
 			Dump("energy", energyHolder);
@@ -1382,7 +1719,7 @@ internal static class Watch
 		else
 		{
 			OpenBuffs();
-			Centre("buffs", buffHolder);
+			Centre("buffs", buffHolder, "BuffDetailList");
 			buffSince = buffSince < 0f ? Time.unscaledTime : buffSince;
 			if (Time.unscaledTime - buffSince > 1f)
 			{
@@ -1421,36 +1758,65 @@ internal static class Watch
 		buffOpenedByUs = true;
 	}
 
-	// a piece of the game's kept at its holder's middle: what it shows (its graphics that are on) is laid out beside its
-	// own middle (the energy bar's to the left of it; the effects list where the game's effects button is)
-	private static readonly Vector3[] corners = new Vector3[4];
-
-	private static void Centre(string key, RectTransform holder)
+	// a piece of the game's kept at its holder's middle by the parts it shows (named; their rects, not every graphic
+	// under them: some, like the effects list's background and the energy bar's sparkles, are laid out far away)
+	private static void Centre(string key, RectTransform holder, params string[] parts)
 	{
 		if (!pieces.TryGetValue(key, out Piece p) || p.T == null || p.T.WasCollected || holder == null || p.T.parent == null || p.T.parent.Pointer != holder.Pointer)
 		{
 			return;
 		}
 		float x0 = float.MaxValue, x1 = float.MinValue, y0 = float.MaxValue, y1 = float.MinValue;
-		foreach (Graphic g in p.T.GetComponentsInChildren<Graphic>(false))
+		foreach (string name in parts)
 		{
-			if (!g.enabled || g.rectTransform.rect.width < 1f)
+			Transform t = p.T.Find(name);
+			RectTransform r = t != null ? t.GetComponent<RectTransform>() : null;
+			if (r == null || !r.gameObject.activeInHierarchy)
 			{
 				continue;
 			}
-			g.rectTransform.GetWorldCorners(corners);
-			foreach (Vector3 c in corners)
+			Rect rect = r.rect;
+			foreach (Vector2 c in new[] { rect.min, rect.max })
 			{
-				Vector3 l = holder.InverseTransformPoint(c);
+				Vector3 l = holder.InverseTransformPoint(r.TransformPoint(c));
 				x0 = Mathf.Min(x0, l.x);
 				x1 = Mathf.Max(x1, l.x);
 				y0 = Mathf.Min(y0, l.y);
 				y1 = Mathf.Max(y1, l.y);
 			}
 		}
-		if (x0 <= x1)
+		Vector2 off = new Vector2((x0 + x1) * 0.5f, (y0 + y1) * 0.5f);
+		if (x0 <= x1 && off.magnitude < 2000f)
 		{
-			p.T.anchoredPosition -= new Vector2((x0 + x1) * 0.5f, (y0 + y1) * 0.5f) / Mathf.Max(1e-6f, p.T.localScale.x) * p.T.localScale.x;
+			p.T.anchoredPosition -= off;
+		}
+	}
+
+	// While the effects list is on the watch it stays open: the game closes it when you move or press anything (its
+	// Update) and stops you walking while it is open (StopMovementTask, from its OnEnable); neither on the watch.
+	public static void ApplyPatches(Harmony h)
+	{
+		try
+		{
+			h.Patch(AccessTools.Method(typeof(BuffTip), "Update"), prefix: new HarmonyMethod(typeof(Watch), nameof(BuffTipPre)));
+			h.Patch(AccessTools.Method(typeof(BuffTip), "StopMovementTask"), prefix: new HarmonyMethod(typeof(Watch), nameof(BuffTipPre)));
+		}
+		catch (Exception ex)
+		{
+			Plugin.L.LogWarning("Watch: the effects list's patches not installed: " + ex.Message);
+		}
+	}
+
+	private static bool BuffTipPre(BuffTip __instance)
+	{
+		try
+		{
+			Transform p = __instance != null ? __instance.transform.parent : null;
+			return p == null || buffHolder == null || buffHolder.WasCollected || p.Pointer != buffHolder.Pointer;
+		}
+		catch
+		{
+			return true;
 		}
 	}
 

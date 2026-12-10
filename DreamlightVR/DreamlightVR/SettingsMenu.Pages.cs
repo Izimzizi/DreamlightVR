@@ -187,6 +187,7 @@ internal static partial class SettingsMenu
 			Step = dir => Apply(() => Watch.NextModel(dir)),
 			Press = () => Apply(() => Watch.NextModel(1)),
 		});
+		Options("  no face (bracelets)", Plugin.WatchNoFace, "Floating: the display floats just over a bracelet. GrayWatch: the plain watch is drawn instead.");
 		Heading("The watch on your forearm");
 		Slider("  follows the forearm's twist (%)", Plugin.WatchTwistFollow, 5f, 0f, 200f, "0");
 		Slider("  turn round the forearm (degrees)", Plugin.WatchRoll, 2f, -90f, 90f, "0");
