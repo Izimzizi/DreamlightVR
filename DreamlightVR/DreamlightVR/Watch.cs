@@ -26,8 +26,9 @@ namespace DreamlightVR;
 // game's skinned watch follows the hand: the drawn body's copy of it is hidden). Rebuilt when the avatar changes
 // (AvatarAppearance.OnAvatarChanged), not polled.
 //
-// The face is where the watch stands furthest out from the forearm's line (wrist to elbow, from the bind poses); our
-// display lies on it: the valley's time (SystemRoot.Client.MetaClient.LocalTime, what the game's clocks show), the
+// The face is the watch's glass, found in its mesh (FaceFromShape: a part named as the glass, else the flat cap on its
+// outer side), and our display lies on it: the valley's time (SystemRoot.Client.MetaClient.LocalTime, what the
+// game's clocks show), the
 // game's own energy bar (the HUD's ManaBar, moved onto the face) and a quest mark (!) while you track a quest. It is
 // dim until you look at your wrist (Gestures.WristLook) and bright while you do.
 //
@@ -66,6 +67,7 @@ internal static class Watch
 	private static Material[] modelMats;
 	private static Transform drawn;
 	private static Vector3[] shapeVerts;
+	private static int[][] shapeTris;
 	private static Vector3 axis = Vector3.right;
 	private static bool shaped;
 	private static Vector3 faceAt;
@@ -321,6 +323,11 @@ internal static class Watch
 			Plugin.L.LogInfo("Watch: " + prefab.name + ", " + v.Length + " vertices; the watch's middle from each bind pose's bone:" + sb
 				+ "; hand " + handK + ", twist bone " + twistK + ", wrist " + wrist.ToString("F3") + " from the twist bone");
 			shapeVerts = tv;
+			shapeTris = new int[src.subMeshCount][];
+			for (int sm = 0; sm < src.subMeshCount; sm++)
+			{
+				shapeTris[sm] = src.GetTriangles(sm);
+			}
 			shaped = false;
 			upChosen = false;
 			model = new Mesh { name = "VR_Watch_" + src.name };
@@ -359,20 +366,25 @@ internal static class Watch
 		}
 	}
 
-	// the face: where the watch stands furthest out from the forearm's line
+	// The face: the watch's glass, taken from its mesh. First the part (submesh) whose material is named as glass, a
+	// face, a dial, a screen, a crystal or a lens; else the flat cap on the watch's outer side: from the triangle that
+	// stands furthest out from the forearm's line, every triangle joined to it (by shared vertices) that faces within
+	// 12 degrees of it. Its plane: the area-weighted normal of its triangles; its middle: the middle of its extent on
+	// that plane; its radius: its furthest point from that middle.
 	private static void FaceFromShape()
 	{
 		shaped = true;
-		if (shapeVerts == null)
+		if (shapeVerts == null || shapeTris == null)
 		{
 			return;
 		}
+		Vector3[] v = shapeVerts;
 		Vector3 mid = Vector3.zero;
-		foreach (Vector3 p in shapeVerts)
+		foreach (Vector3 p in v)
 		{
 			mid += p;
 		}
-		mid /= shapeVerts.Length;
+		mid /= v.Length;
 		Vector3 outward = Vector3.ProjectOnPlane(mid, axis);
 		if (outward.sqrMagnitude < 1e-8f)
 		{
@@ -380,36 +392,173 @@ internal static class Watch
 			return;
 		}
 		outward.Normalize();
-		float top = float.MinValue;
-		foreach (Vector3 p in shapeVerts)
+		// the parts, for the log; a part named as the glass is the face
+		var sb = new StringBuilder("Watch: the watch's parts:");
+		List<int> cap = null;
+		string how = null;
+		for (int s = 0; s < shapeTris.Length; s++)
 		{
-			top = Mathf.Max(top, Vector3.Dot(p, outward));
-		}
-		Vector3 c = Vector3.zero;
-		int n = 0;
-		foreach (Vector3 p in shapeVerts)
-		{
-			if (Vector3.Dot(p, outward) > top - 0.002f)
+			string mat = modelMats != null && s < modelMats.Length && modelMats[s] != null ? modelMats[s].name : "?";
+			int[] t = shapeTris[s];
+			Vector3 c = Vector3.zero;
+			foreach (int i in t)
 			{
-				c += p;
-				n++;
+				c += v[i];
+			}
+			c /= Mathf.Max(1, t.Length);
+			sb.Append("\n    " + s + ": " + mat + ", " + t.Length / 3 + " triangles, middle " + c.ToString("F3") + ", out " + Vector3.Dot(c, outward).ToString("F3") + " m");
+			string low = mat.ToLowerInvariant();
+			if (cap == null && (low.Contains("glass") || low.Contains("face") || low.Contains("dial") || low.Contains("screen") || low.Contains("crystal") || low.Contains("lens")))
+			{
+				cap = new List<int>();
+				for (int k = 0; k < t.Length; k += 3)
+				{
+					cap.Add(s << 24 | k);
+				}
+				how = "the part " + s + " (" + mat + ")";
 			}
 		}
-		c /= Mathf.Max(1, n);
-		// the face's radius: the watch's reach round the face's middle a little below its top (the glass and bezel)
+		Plugin.L.LogInfo(sb.ToString());
+		if (cap == null)
+		{
+			cap = FlatCap(v, outward);
+			how = "the flat cap on its outer side (no part is named as the glass)";
+		}
+		if (cap == null || cap.Count == 0)
+		{
+			Plugin.L.LogWarning("Watch: no face found on the watch's mesh");
+			return;
+		}
+		// the plane
+		Vector3 n = Vector3.zero;
+		float area = 0f;
+		foreach (int id in cap)
+		{
+			Tri(v, id, out Vector3 a, out Vector3 b, out Vector3 c);
+			Vector3 cr = Vector3.Cross(b - a, c - a);
+			n += Vector3.Dot(cr, outward) >= 0f ? cr : -cr;
+			area += cr.magnitude * 0.5f;
+		}
+		n.Normalize();
+		// 12 o'clock: round the wrist (as before, the side away from the thumb is chosen in Place); 3 o'clock: across
+		Vector3 up = Vector3.ProjectOnPlane(Vector3.Cross(outward, axis), n).normalized;
+		Vector3 across = Vector3.Cross(n, up);
+		float minU = float.MaxValue, maxU = float.MinValue, minA = float.MaxValue, maxA = float.MinValue, top = float.MinValue;
+		var used = new HashSet<int>();
+		foreach (int id in cap)
+		{
+			int s = id >> 24, k = id & 0xFFFFFF;
+			for (int j = 0; j < 3; j++)
+			{
+				int i = shapeTris[s][k + j];
+				if (!used.Add(i))
+				{
+					continue;
+				}
+				Vector3 p = v[i];
+				minU = Mathf.Min(minU, Vector3.Dot(p, up));
+				maxU = Mathf.Max(maxU, Vector3.Dot(p, up));
+				minA = Mathf.Min(minA, Vector3.Dot(p, across));
+				maxA = Mathf.Max(maxA, Vector3.Dot(p, across));
+				top = Mathf.Max(top, Vector3.Dot(p, n));
+			}
+		}
+		Vector3 centre = up * ((minU + maxU) * 0.5f) + across * ((minA + maxA) * 0.5f) + n * top;
 		float r = 0f;
-		foreach (Vector3 p in shapeVerts)
+		foreach (int i in used)
 		{
-			if (Vector3.Dot(p, outward) > top - 0.004f)
+			r = Mathf.Max(r, Vector3.ProjectOnPlane(v[i] - centre, n).magnitude);
+		}
+		faceAt = centre;
+		faceOut = n;
+		faceRadius = Mathf.Clamp(r, 0.004f, 0.03f);
+		Plugin.L.LogInfo("Watch: the face is " + how + ": " + cap.Count + " triangles (" + (area * 1e4f).ToString("F2") + " cm2), " + used.Count
+			+ " vertices; at " + centre.ToString("F4") + " from the twist bone, its normal " + n.ToString("F3") + " ("
+			+ Vector3.Angle(n, outward).ToString("F0") + " degrees from straight out of the forearm), " + ((maxU - minU) * 1000f).ToString("F1") + " x "
+			+ ((maxA - minA) * 1000f).ToString("F1") + " mm, radius " + (r * 1000f).ToString("F1") + " mm");
+	}
+
+	// a triangle by its id (part << 24 | first index)
+	private static void Tri(Vector3[] v, int id, out Vector3 a, out Vector3 b, out Vector3 c)
+	{
+		int[] t = shapeTris[id >> 24];
+		int k = id & 0xFFFFFF;
+		a = v[t[k]];
+		b = v[t[k + 1]];
+		c = v[t[k + 2]];
+	}
+
+	private static List<int> FlatCap(Vector3[] v, Vector3 outward)
+	{
+		// every triangle, its normal (turned outward) and which triangles use each vertex (by place: a mesh splits a
+		// vertex where its normals or UVs part, so vertices 0.05 mm apart count as one)
+		var ids = new List<int>();
+		var normals = new List<Vector3>();
+		var byVert = new Dictionary<Vector3Int, List<int>>();
+		Vector3Int Key(Vector3 p) => new Vector3Int(Mathf.RoundToInt(p.x * 20000f), Mathf.RoundToInt(p.y * 20000f), Mathf.RoundToInt(p.z * 20000f));
+		int seed = -1;
+		float best = float.MinValue;
+		for (int s = 0; s < shapeTris.Length; s++)
+		{
+			int[] t = shapeTris[s];
+			for (int k = 0; k + 2 < t.Length; k += 3)
 			{
-				r = Mathf.Max(r, Vector3.ProjectOnPlane(p - c, outward).magnitude);
+				Vector3 a = v[t[k]], b = v[t[k + 1]], c = v[t[k + 2]];
+				Vector3 cr = Vector3.Cross(b - a, c - a);
+				if (cr.sqrMagnitude < 1e-14f)
+				{
+					continue;
+				}
+				Vector3 nn = cr.normalized;
+				int me = ids.Count;
+				ids.Add(s << 24 | k);
+				normals.Add(nn);
+				for (int j = 0; j < 3; j++)
+				{
+					Vector3Int key = Key(v[t[k + j]]);
+					if (!byVert.TryGetValue(key, out List<int> l))
+					{
+						byVert[key] = l = new List<int>();
+					}
+					l.Add(me);
+				}
+				// the seed: the furthest out, facing outward
+				float o = Vector3.Dot((a + b + c) / 3f, outward);
+				if (Mathf.Abs(Vector3.Dot(nn, outward)) > 0.5f && o > best)
+				{
+					best = o;
+					seed = me;
+				}
 			}
 		}
-		faceAt = c;
-		faceOut = outward;
-		faceRadius = Mathf.Clamp(r, 0.008f, 0.025f);
-		Plugin.L.LogInfo("Watch: face at " + c.ToString("F3") + " from the twist bone, out " + outward.ToString("F2") + ", radius " + r.ToString("F3")
-			+ " m (used " + faceRadius.ToString("F3") + "), " + n + " vertices on top");
+		if (seed < 0)
+		{
+			return null;
+		}
+		Vector3 sn = normals[seed];
+		float cos = Mathf.Cos(12f * Mathf.Deg2Rad);
+		var cap = new List<int>();
+		var seen = new HashSet<int> { seed };
+		var todo = new Queue<int>();
+		todo.Enqueue(seed);
+		while (todo.Count > 0)
+		{
+			int me = todo.Dequeue();
+			cap.Add(ids[me]);
+			int s = ids[me] >> 24, k = ids[me] & 0xFFFFFF;
+			for (int j = 0; j < 3; j++)
+			{
+				foreach (int o in byVert[Key(v[shapeTris[s][k + j]])])
+				{
+					// the same way or exactly the other (a mesh's winding may differ): flat with the seed
+					if (seen.Add(o) && Mathf.Abs(Vector3.Dot(normals[o], sn)) >= cos)
+					{
+						todo.Enqueue(o);
+					}
+				}
+			}
+		}
+		return cap;
 	}
 
 	// ---- where it is ----
@@ -898,11 +1047,17 @@ internal static class Watch
 	// state, place and size in our holder's pixels, scale, layer, alpha, shader and any canvas of its own
 	private static readonly Dictionary<string, int> dumped = new Dictionary<string, int>();
 	private static readonly Dictionary<string, float> dumpAt = new Dictionary<string, float>();
+	private static readonly HashSet<string> dumpMissed = new HashSet<string>();
 
 	private static void Dump(string key, RectTransform holder)
 	{
 		if (!pieces.TryGetValue(key, out Piece p) || p.T == null || p.T.WasCollected || holder == null)
 		{
+			if (dumpMissed.Add(key))
+			{
+				Plugin.L.LogInfo("Watch: (record) " + key + ": not on the watch (" + (pieces.ContainsKey(key) ? "gone" : "never taken") + ", holder "
+					+ (holder == null ? "missing" : "there") + ")");
+			}
 			return;
 		}
 		dumped.TryGetValue(key, out int n);
@@ -977,7 +1132,9 @@ internal static class Watch
 		pagesGroup.interactable = false;
 		pagesGroup.blocksRaycasts = false;
 		questHolder = Child("Quest", pagesRoot, new Vector2(0f, 40f), new Vector2(PageWidth, PageWidth));
-		buffHolder = Child("Effects", pagesRoot, new Vector2(0f, 40f), new Vector2(PageWidth, PageWidth));
+		// (named as a safe area: the effects list sizes itself by the nearest one above it, BuffTip.SetSafeArea, and
+		// without one it fails and stays see-through)
+		buffHolder = Child("Effects_SafeArea", pagesRoot, new Vector2(0f, 40f), new Vector2(PageWidth, PageWidth));
 		emptyText = Label(pagesRoot, "Empty", new Vector2(0f, 40f), 34f, UiLook.DescInk);
 		emptyText.rectTransform.sizeDelta = new Vector2(PageWidth, 60f);
 		// which page: two dots under them, the lit one in the frame's lavender
@@ -1016,6 +1173,7 @@ internal static class Watch
 			CloseBuffs();
 			return;
 		}
+		Dump("energy", energyHolder);
 		questHolder.gameObject.SetActive(page == 0);
 		buffHolder.gameObject.SetActive(page == 1);
 		dot0.color = UiLook.Faded(UiLook.Frame, page == 0 ? 1f : 0.3f);
@@ -1036,6 +1194,7 @@ internal static class Watch
 		else
 		{
 			OpenBuffs();
+			CentreBuffs();
 			buffSince = buffSince < 0f ? Time.unscaledTime : buffSince;
 			if (Time.unscaledTime - buffSince > 1f)
 			{
@@ -1072,6 +1231,20 @@ internal static class Watch
 		}
 		bc.ToggleBuffTip();
 		buffOpenedByUs = true;
+	}
+
+	// the game places the list beside its effects button: kept at our page's middle instead
+	private static void CentreBuffs()
+	{
+		BuffContent bc = hud != null && !hud.WasCollected ? hud._buffContent : null;
+		RectTransform tip = bc != null && bc.BuffTip != null ? bc.BuffTip.GetComponent<RectTransform>() : null;
+		RectTransform list = tip != null && tip.childCount > 0 ? tip.GetChild(0).GetComponent<RectTransform>() : null;
+		if (list == null || tip.parent == null || tip.parent.Pointer != buffHolder.Pointer)
+		{
+			return;
+		}
+		Vector3 at = buffHolder.InverseTransformPoint(list.TransformPoint(list.rect.center));
+		tip.anchoredPosition -= new Vector2(at.x, at.y);
 	}
 
 	private static void CloseBuffs()
