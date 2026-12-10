@@ -179,6 +179,14 @@ internal static partial class SettingsMenu
 
 		NewPage("Watch");
 		Toggle("Watch on your left wrist", Plugin.Watch, "Time, energy and a quest mark; bright while you look at it. Tap it with your right index finger for the quest you track; slide across it for the active effects.");
+		Add(new Row
+		{
+			Label = "  watch model (test)",
+			Help = "Any of the game's wrist items, worn or not, to check the watch on each; Worn: the one you wear.",
+			Shows = () => Watch.ModelName,
+			Step = dir => Apply(() => Watch.NextModel(dir)),
+			Press = () => Apply(() => Watch.NextModel(1)),
+		});
 		Heading("The watch on your forearm");
 		Slider("  follows the forearm's twist (%)", Plugin.WatchTwistFollow, 5f, 0f, 200f, "0");
 		Slider("  turn round the forearm (degrees)", Plugin.WatchRoll, 2f, -90f, 90f, "0");

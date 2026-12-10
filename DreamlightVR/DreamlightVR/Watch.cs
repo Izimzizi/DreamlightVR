@@ -179,6 +179,94 @@ internal static class Watch
 
 	// ---- the watch's model and shape ----
 
+	// [UI] WatchModel (testing): every wrist item the game has (ItemType Clothing 5, ClothingItemType AccWrist 11: IDs
+	// 511xxxxx), by ID; NextModel goes round them and Worn
+	private static List<int> wristItems;
+	private static bool modelHooked;
+
+	private static int TestModel()
+	{
+		if (!modelHooked)
+		{
+			modelHooked = true;
+			Plugin.WatchModel.SettingChanged += (object s, EventArgs e) => dirty = true;
+		}
+		return int.TryParse(Plugin.WatchModel.Value, out int id) && id > 0 ? id : 0;
+	}
+
+	private static List<int> WristItems()
+	{
+		if (wristItems != null)
+		{
+			return wristItems;
+		}
+		var list = new List<int>();
+		try
+		{
+			Il2CppSystem.Collections.IEnumerator e = ItemDatabase.Instance.GetAllByType(ItemType.Clothing).Cast<Il2CppSystem.Collections.IEnumerable>().GetEnumerator();
+			while (e.MoveNext())
+			{
+				ClothingItemData d = e.Current?.TryCast<ClothingItemData>();
+				if (d != null && d.ID / 100000 == 511 && !string.IsNullOrEmpty(d.PrefabAddress))
+				{
+					list.Add(d.ID);
+				}
+			}
+		}
+		catch (Exception ex)
+		{
+			Plugin.L.LogWarning("Watch: the game's wrist items: " + ex.Message);
+			return list;
+		}
+		list.Sort();
+		wristItems = list;
+		Plugin.L.LogInfo("Watch: the game has " + list.Count + " wrist items (for [UI] WatchModel)");
+		return list;
+	}
+
+	private static string NameOf(int id)
+	{
+		try
+		{
+			ClothingItemData d = ItemDatabase.Instance.GetItemData(Item.New(id))?.TryCast<ClothingItemData>();
+			if (d == null)
+			{
+				return id.ToString();
+			}
+			string s = string.IsNullOrEmpty(d.DisplayName) ? null : Mdl.LocalizationManager.FromStringID(d.DisplayName, (Gameloft.Localization.Formatter.IResolver)null, null);
+			return string.IsNullOrEmpty(s) || s == d.DisplayName ? d.Name : s;
+		}
+		catch
+		{
+			return id.ToString();
+		}
+	}
+
+	/// <summary>[UI] WatchModel as shown in the settings menu.</summary>
+	public static string ModelName
+	{
+		get
+		{
+			int id = TestModel();
+			if (id == 0)
+			{
+				return "Worn";
+			}
+			List<int> all = WristItems();
+			return NameOf(id) + " (" + (all.IndexOf(id) + 1) + " / " + all.Count + ")";
+		}
+	}
+
+	/// <summary>The next (dir +1) or the one before (-1) of Worn and the game's wrist items.</summary>
+	public static void NextModel(int dir)
+	{
+		List<int> all = WristItems();
+		int at = all.IndexOf(TestModel());
+		int next = ((at + 1 + dir) % (all.Count + 1) + all.Count + 1) % (all.Count + 1) - 1;
+		Plugin.WatchModel.Value = next < 0 ? "Worn" : all[next].ToString();
+		dirty = true;
+	}
+
 	private static AvatarAppearance App()
 	{
 		PlayerAvatar p = Game.LocalPlayer;
@@ -236,12 +324,18 @@ internal static class Watch
 		catch
 		{
 		}
-		if (!worn)
+		int test = TestModel();
+		if (test != 0)
+		{
+			item = Item.New(test);
+			worn = false;
+		}
+		else if (!worn)
 		{
 			item = Item.New(DefaultWatch);
 		}
 		ClothingItemData d = ItemDatabase.Instance.GetItemData(item)?.TryCast<ClothingItemData>();
-		what = (worn ? "worn " : "plain ") + item.ItemID + " " + (d != null ? d.Name : "?") + (male ? " (male)" : " (female)");
+		what = (test != 0 ? "test model " : worn ? "worn " : "plain ") + item.ItemID + " " + (d != null ? d.Name : "?") + (male ? " (male)" : " (female)");
 		string addr = d == null ? null : male && !string.IsNullOrEmpty(d.MalePrefabAddress) ? d.MalePrefabAddress : d.PrefabAddress;
 		if (string.IsNullOrEmpty(addr))
 		{
@@ -393,7 +487,7 @@ internal static class Watch
 		}
 		outward.Normalize();
 		// the parts, for the log; a part named as the glass is the face
-		var sb = new StringBuilder("Watch: the watch's parts:");
+		var sb = new StringBuilder("Watch: the " + what + ": its parts:");
 		List<int> cap = null;
 		string how = null;
 		for (int s = 0; s < shapeTris.Length; s++)
@@ -421,8 +515,8 @@ internal static class Watch
 		Plugin.L.LogInfo(sb.ToString());
 		if (cap == null)
 		{
-			cap = FlatCap(v, outward);
-			how = "the flat cap on its outer side (no part is named as the glass)";
+			cap = Regions(v, outward);
+			how = "the largest flat region on its outer side (no part is named as the glass)";
 		}
 		if (cap == null || cap.Count == 0)
 		{
@@ -463,16 +557,67 @@ internal static class Watch
 				top = Mathf.Max(top, Vector3.Dot(p, n));
 			}
 		}
-		Vector3 centre = up * ((minU + maxU) * 0.5f) + across * ((minA + maxA) * 0.5f) + n * top;
-		float r = 0f;
+		// its middle: area-weighted; its radius: the circle of its area, or its reach if that is less (a ring-shaped face)
+		Vector3 centre = Vector3.zero;
+		foreach (int id in cap)
+		{
+			Tri(v, id, out Vector3 a, out Vector3 b, out Vector3 c);
+			centre += (a + b + c) / 3f * (Vector3.Cross(b - a, c - a).magnitude * 0.5f);
+		}
+		centre /= Mathf.Max(1e-12f, area);
+		centre += n * (top - Vector3.Dot(centre, n));
+		float reach = 0f;
 		foreach (int i in used)
 		{
-			r = Mathf.Max(r, Vector3.ProjectOnPlane(v[i] - centre, n).magnitude);
+			reach = Mathf.Max(reach, Vector3.ProjectOnPlane(v[i] - centre, n).magnitude);
+		}
+		float r = Mathf.Min(reach, Mathf.Sqrt(area / Mathf.PI));
+		// the check: the case's outline across the forearm's way (3 to 9 o'clock; the strap runs the other way), from
+		// the watch's vertices in its top 12 mm; the face's middle within a quarter of the case's width of the case's,
+		// its radius at least 0.6 of the case's half-width; else the case's middle and 0.8 of its half-width
+		float caseTop = float.MinValue;
+		foreach (Vector3 p in v)
+		{
+			caseTop = Mathf.Max(caseTop, Vector3.Dot(p, n));
+		}
+		float lo = float.MaxValue, hi = float.MinValue;
+		foreach (Vector3 p in v)
+		{
+			if (Vector3.Dot(p, n) > caseTop - 0.012f)
+			{
+				lo = Mathf.Min(lo, Vector3.Dot(p, across));
+				hi = Mathf.Max(hi, Vector3.Dot(p, across));
+			}
+		}
+		float caseHalf = (hi - lo) * 0.5f, caseMid = (hi + lo) * 0.5f;
+		float off = Mathf.Abs(Vector3.Dot(centre, across) - caseMid);
+		string check = "the case " + (caseHalf * 2000f).ToString("F1") + " mm across, the face's middle " + (off * 1000f).ToString("F1") + " mm off the case's";
+		if (caseHalf > 0.003f && (off > caseHalf * 0.5f || r < caseHalf * 0.6f))
+		{
+			// the case's middle across, and along the strap the middle of the case's top 4 mm near that line
+			float uLo = float.MaxValue, uHi = float.MinValue;
+			foreach (Vector3 p in v)
+			{
+				if (Vector3.Dot(p, n) > caseTop - 0.004f && Mathf.Abs(Vector3.Dot(p, across) - caseMid) < caseHalf * 0.5f)
+				{
+					uLo = Mathf.Min(uLo, Vector3.Dot(p, up));
+					uHi = Mathf.Max(uHi, Vector3.Dot(p, up));
+				}
+			}
+			float u = uLo <= uHi ? (uLo + uHi) * 0.5f : Vector3.Dot(centre, up);
+			centre = across * caseMid + up * u + n * caseTop;
+			r = caseHalf * 0.8f;
+			how += "; FAILED the check (" + check + ", radius " + (Mathf.Min(reach, Mathf.Sqrt(area / Mathf.PI)) * 1000f).ToString("F1")
+				+ " mm): the case's middle and 0.8 of its half-width used instead";
+		}
+		else
+		{
+			how += "; " + check;
 		}
 		faceAt = centre;
 		faceOut = n;
 		faceRadius = Mathf.Clamp(r, 0.004f, 0.03f);
-		Plugin.L.LogInfo("Watch: the face is " + how + ": " + cap.Count + " triangles (" + (area * 1e4f).ToString("F2") + " cm2), " + used.Count
+		Plugin.L.LogInfo("Watch: the " + what + ": the face is " + how + ": " + cap.Count + " triangles (" + (area * 1e4f).ToString("F2") + " cm2), " + used.Count
 			+ " vertices; at " + centre.ToString("F4") + " from the twist bone, its normal " + n.ToString("F3") + " ("
 			+ Vector3.Angle(n, outward).ToString("F0") + " degrees from straight out of the forearm), " + ((maxU - minU) * 1000f).ToString("F1") + " x "
 			+ ((maxA - minA) * 1000f).ToString("F1") + " mm, radius " + (r * 1000f).ToString("F1") + " mm");
@@ -488,16 +633,22 @@ internal static class Watch
 		c = v[t[k + 2]];
 	}
 
-	private static List<int> FlatCap(Vector3[] v, Vector3 outward)
+	// The flat regions of the watch's outer side: triangles in its top 12 mm (by how far out from the forearm's line),
+	// grown from the largest not yet taken over the triangles joined to it (by shared places) that face within 20
+	// degrees of it. The largest by area is the face (the dial; the bezel's and the strap's faces are narrow, the crown
+	// and lugs small). Each region of 0.05 cm2 or more is logged.
+	private static List<int> Regions(Vector3[] v, Vector3 outward)
 	{
-		// every triangle, its normal (turned outward) and which triangles use each vertex (by place: a mesh splits a
-		// vertex where its normals or UVs part, so vertices 0.05 mm apart count as one)
 		var ids = new List<int>();
 		var normals = new List<Vector3>();
+		var areas = new List<float>();
 		var byVert = new Dictionary<Vector3Int, List<int>>();
 		Vector3Int Key(Vector3 p) => new Vector3Int(Mathf.RoundToInt(p.x * 20000f), Mathf.RoundToInt(p.y * 20000f), Mathf.RoundToInt(p.z * 20000f));
-		int seed = -1;
-		float best = float.MinValue;
+		float top = float.MinValue;
+		foreach (Vector3 p in v)
+		{
+			top = Mathf.Max(top, Vector3.Dot(p, outward));
+		}
 		for (int s = 0; s < shapeTris.Length; s++)
 		{
 			int[] t = shapeTris[s];
@@ -505,14 +656,24 @@ internal static class Watch
 			{
 				Vector3 a = v[t[k]], b = v[t[k + 1]], c = v[t[k + 2]];
 				Vector3 cr = Vector3.Cross(b - a, c - a);
-				if (cr.sqrMagnitude < 1e-14f)
+				if (cr.sqrMagnitude < 1e-14f || Vector3.Dot((a + b + c) / 3f, outward) < top - 0.012f)
 				{
 					continue;
 				}
+				// turned outward (a mesh's winding may differ); one facing sideways is no face's
 				Vector3 nn = cr.normalized;
+				if (Vector3.Dot(nn, outward) < 0f)
+				{
+					nn = -nn;
+				}
+				if (Vector3.Dot(nn, outward) < 0.5f)
+				{
+					continue;
+				}
 				int me = ids.Count;
 				ids.Add(s << 24 | k);
 				normals.Add(nn);
+				areas.Add(cr.magnitude * 0.5f);
 				for (int j = 0; j < 3; j++)
 				{
 					Vector3Int key = Key(v[t[k + j]]);
@@ -522,43 +683,69 @@ internal static class Watch
 					}
 					l.Add(me);
 				}
-				// the seed: the furthest out, facing outward
-				float o = Vector3.Dot((a + b + c) / 3f, outward);
-				if (Mathf.Abs(Vector3.Dot(nn, outward)) > 0.5f && o > best)
-				{
-					best = o;
-					seed = me;
-				}
 			}
 		}
-		if (seed < 0)
+		var order = new List<int>();
+		for (int i = 0; i < ids.Count; i++)
 		{
-			return null;
+			order.Add(i);
 		}
-		Vector3 sn = normals[seed];
-		float cos = Mathf.Cos(12f * Mathf.Deg2Rad);
-		var cap = new List<int>();
-		var seen = new HashSet<int> { seed };
-		var todo = new Queue<int>();
-		todo.Enqueue(seed);
-		while (todo.Count > 0)
+		order.Sort((x, y) => areas[y].CompareTo(areas[x]));
+		var taken = new bool[ids.Count];
+		float cos = Mathf.Cos(20f * Mathf.Deg2Rad);
+		List<int> best = null;
+		float bestArea = 0f;
+		var sb = new StringBuilder("Watch: the flat regions on the watch's outer side (top 12 mm, " + ids.Count + " triangles):");
+		int listed = 0;
+		foreach (int seed in order)
 		{
-			int me = todo.Dequeue();
-			cap.Add(ids[me]);
-			int s = ids[me] >> 24, k = ids[me] & 0xFFFFFF;
-			for (int j = 0; j < 3; j++)
+			if (taken[seed])
 			{
-				foreach (int o in byVert[Key(v[shapeTris[s][k + j]])])
+				continue;
+			}
+			Vector3 sn = normals[seed];
+			var region = new List<int>();
+			float area = 0f;
+			Vector3 mid = Vector3.zero;
+			var todo = new Queue<int>();
+			taken[seed] = true;
+			todo.Enqueue(seed);
+			while (todo.Count > 0)
+			{
+				int me = todo.Dequeue();
+				region.Add(ids[me]);
+				Tri(v, ids[me], out Vector3 a, out Vector3 b, out Vector3 c);
+				area += areas[me];
+				mid += (a + b + c) / 3f * areas[me];
+				int s = ids[me] >> 24, k = ids[me] & 0xFFFFFF;
+				for (int j = 0; j < 3; j++)
 				{
-					// the same way or exactly the other (a mesh's winding may differ): flat with the seed
-					if (seen.Add(o) && Mathf.Abs(Vector3.Dot(normals[o], sn)) >= cos)
+					foreach (int o in byVert[Key(v[shapeTris[s][k + j]])])
 					{
-						todo.Enqueue(o);
+						if (!taken[o] && Vector3.Dot(normals[o], sn) >= cos)
+						{
+							taken[o] = true;
+							todo.Enqueue(o);
+						}
 					}
 				}
 			}
+			mid /= Mathf.Max(1e-12f, area);
+			if (area >= 5e-6f && listed < 12)
+			{
+				listed++;
+				sb.Append("\n    " + region.Count + " triangles, " + (area * 1e4f).ToString("F2") + " cm2, middle " + mid.ToString("F4") + ", "
+					+ ((top - Vector3.Dot(mid, outward)) * 1000f).ToString("F1") + " mm below the top, facing " + sn.ToString("F2") + " ("
+					+ Vector3.Angle(sn, outward).ToString("F0") + " degrees from straight out)");
+			}
+			if (area > bestArea)
+			{
+				bestArea = area;
+				best = region;
+			}
 		}
-		return cap;
+		Plugin.L.LogInfo(sb.ToString());
+		return best;
 	}
 
 	// ---- where it is ----
@@ -873,6 +1060,7 @@ internal static class Watch
 		timeText.color = UiLook.Faded(UiLook.Ink, ink);
 		questMark.color = UiLook.Faded(UiLook.QuestMark, ink);
 		energyGroup.alpha = ink;
+		Centre("energy", energyHolder);
 		if (bright > 0.9f)
 		{
 			Dump("energy", energyHolder);
@@ -1194,7 +1382,7 @@ internal static class Watch
 		else
 		{
 			OpenBuffs();
-			CentreBuffs();
+			Centre("buffs", buffHolder);
 			buffSince = buffSince < 0f ? Time.unscaledTime : buffSince;
 			if (Time.unscaledTime - buffSince > 1f)
 			{
@@ -1233,18 +1421,37 @@ internal static class Watch
 		buffOpenedByUs = true;
 	}
 
-	// the game places the list beside its effects button: kept at our page's middle instead
-	private static void CentreBuffs()
+	// a piece of the game's kept at its holder's middle: what it shows (its graphics that are on) is laid out beside its
+	// own middle (the energy bar's to the left of it; the effects list where the game's effects button is)
+	private static readonly Vector3[] corners = new Vector3[4];
+
+	private static void Centre(string key, RectTransform holder)
 	{
-		BuffContent bc = hud != null && !hud.WasCollected ? hud._buffContent : null;
-		RectTransform tip = bc != null && bc.BuffTip != null ? bc.BuffTip.GetComponent<RectTransform>() : null;
-		RectTransform list = tip != null && tip.childCount > 0 ? tip.GetChild(0).GetComponent<RectTransform>() : null;
-		if (list == null || tip.parent == null || tip.parent.Pointer != buffHolder.Pointer)
+		if (!pieces.TryGetValue(key, out Piece p) || p.T == null || p.T.WasCollected || holder == null || p.T.parent == null || p.T.parent.Pointer != holder.Pointer)
 		{
 			return;
 		}
-		Vector3 at = buffHolder.InverseTransformPoint(list.TransformPoint(list.rect.center));
-		tip.anchoredPosition -= new Vector2(at.x, at.y);
+		float x0 = float.MaxValue, x1 = float.MinValue, y0 = float.MaxValue, y1 = float.MinValue;
+		foreach (Graphic g in p.T.GetComponentsInChildren<Graphic>(false))
+		{
+			if (!g.enabled || g.rectTransform.rect.width < 1f)
+			{
+				continue;
+			}
+			g.rectTransform.GetWorldCorners(corners);
+			foreach (Vector3 c in corners)
+			{
+				Vector3 l = holder.InverseTransformPoint(c);
+				x0 = Mathf.Min(x0, l.x);
+				x1 = Mathf.Max(x1, l.x);
+				y0 = Mathf.Min(y0, l.y);
+				y1 = Mathf.Max(y1, l.y);
+			}
+		}
+		if (x0 <= x1)
+		{
+			p.T.anchoredPosition -= new Vector2((x0 + x1) * 0.5f, (y0 + y1) * 0.5f) / Mathf.Max(1e-6f, p.T.localScale.x) * p.T.localScale.x;
+		}
 	}
 
 	private static void CloseBuffs()
