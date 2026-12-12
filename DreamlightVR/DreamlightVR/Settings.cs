@@ -61,10 +61,10 @@ public partial class Plugin
 	internal static ConfigEntry<float> BackpackCompanionX, BackpackCompanionY, BackpackCompanionZ, BackpackCompanionTurn, BackpackCompanionTilt, BackpackCardOpacity, BackpackSplitPull, BackpackCloudRadius /* BackpackCloudRadius2 */, BackpackCloudBand /* BackpackCloudBand2 */, BackpackCloudPuff /* BackpackCloudPuff2 */, BackpackCloudCount /* BackpackCloudCount2 */, BackpackCloudSpeed /* BackpackCloudSpeed2 */, BackpackCloudLife, BackpackCloudEvery;
 	internal static ConfigEntry<string> BackpackHold, BackpackHoldTurn, BackpackItemsPlace /* BackpackItemsPlace2 */, BackpackItemCard, BackpackCardStyle, BackpackCompanionPlace, BackpackFlyBack, BackpackHoverMotion, BackpackMarkerPlace, BackpackSlotLook /* BackpackSlotLook2 */, BackpackLayout /* BackpackLayout2 */;
 	internal static ConfigEntry<float> BackpackSlotsPerPage /* BackpackSlotsPerPage4 */, BackpackSlotsPerRow /* BackpackSlotsPerRow3 */, BackpackPanelGap;
-	internal static ConfigEntry<bool> ToolRing, WorldPrompts, VRButtonPictures, TouchMenus, MenuTheater, Watch, WatchFaceMarker;
-	internal static ConfigEntry<string> WatchModel, WatchNoFace;
+	internal static ConfigEntry<bool> ToolRing, WorldPrompts, VRButtonPictures, TouchMenus, MenuTheater, Watch;
+	internal static ConfigEntry<string> WatchModel;
 	internal static ConfigEntry<float> WatchAlong, WatchOut, WatchRound, WatchRoll, WatchTilt, WatchSpin, WatchTwistFollow;
-	internal static ConfigEntry<float> WatchFaceX, WatchFaceY, WatchFaceLift, WatchFaceTurn, WatchFaceSize, WatchSwipe, WatchTapTravel, WatchTapTime;
+	internal static ConfigEntry<float> WatchSwipe, WatchTapTravel, WatchTapTime;
 	internal static ConfigEntry<bool> MenusInFirstPerson, HudOnScreen;
 	internal static ConfigEntry<float> ToolCloudScale /* ToolCloudScale2 */, ToolRingRadius, ToolRingModelSize;
 	internal static ConfigEntry<float> WorldPromptSize, WorldPromptHeight, PromptNear, PromptLookAngle;
@@ -342,9 +342,8 @@ public partial class Plugin
 		BackpackFloatDistance = ui.Number("BackpackFloatDistance", 2f, "A backpack you let go of stays where it is; it goes away when you are this far from it (metres).");
 		BackpackItemCard = ui.Choice("BackpackItemCard", "AboveItem", "The card with the name, values and description of the item your hand is at in the bag: AboveItem = over the item, Watch = over your watch's face, Off = none.", "AboveItem", "Watch", "Off");
 		Watch = ui.Flag("Watch", true,
-			"A watch on your left wrist (the one you wear in game, else a plain one): the time, your energy and a quest mark on its face, bright while you look at it; tap it with your right index finger for the quest you track, slide across it for the active effects.");
-		WatchModel = ui.Text("WatchModel2", "51100000", "(Testing) The watch drawn on your wrist: a wrist item's ID, any the game has, worn or not (51100000: the red fitness watch, the one the display is made for), or Worn (the one you wear, else the Gray Watch).");
-		WatchNoFace = ui.Choice("WatchNoFace", "Floating", "A wrist item without a face (a bracelet): Floating (the display floats just over it) or GrayWatch (the plain watch drawn instead).", "Floating", "GrayWatch");
+			"A watch on your left wrist: your energy and a quest mark on its screen, bright while you look at it; tap it with your right index finger for the quest you track, slide across it for the active effects.");
+		WatchModel = ui.Text("WatchModel2", "51100000", "(Testing) The watch drawn on your wrist: a wrist item's ID, any the game has, worn or not (51100000: the red fitness watch, whose screen the display lies on; any other gets the display floating over it), or Worn (the one you wear, else the Gray Watch).");
 		WatchTwistFollow = ui.Number("WatchTwistFollow", 100f, "How much of the forearm's twist the watch turns with (%: 0 = none, 100 = as the drawn forearm, up to 200 = more).");
 		WatchAlong = ui.Number("WatchAlong2", 1f, "The watch moved along the forearm (cm; + towards the hand).");
 		WatchOut = ui.Number("WatchOut", 0f, "The watch moved out from the forearm (cm; + away from the skin).");
@@ -352,15 +351,9 @@ public partial class Plugin
 		WatchRoll = ui.Number("WatchRoll", 0f, "The watch turned round the forearm (degrees), to bring its face towards you.");
 		WatchTilt = ui.Number("WatchTilt2", 4f, "The watch tipped towards the hand or the elbow (degrees; + the face towards the hand).");
 		WatchSpin = ui.Number("WatchSpin2", -4f, "The watch turned on its face (degrees; + clockwise).");
-		WatchFaceX = ui.Number("WatchFaceX", 0f, "The display moved on the watch's face towards 3 o'clock (mm; - towards 9).");
-		WatchFaceY = ui.Number("WatchFaceY", 0f, "The display moved on the watch's face towards 12 o'clock (mm; - towards 6).");
-		WatchFaceLift = ui.Number("WatchFaceLift", 1f, "The display lifted off the watch's face (mm).");
-		WatchFaceTurn = ui.Number("WatchFaceTurn", 0f, "The display turned on the face (degrees; + clockwise).");
-		WatchFaceSize = ui.Number("WatchFaceSize", 100f, "The display's size, % of the measured face.");
 		WatchSwipe = ui.Number("WatchSwipe", 2.5f, "How far your fingertip slides across the face to turn the page (cm).");
 		WatchTapTravel = ui.Number("WatchTapTravel", 0.8f, "A tap moves at most this far on the face (cm); more is a slide, never a tap.");
 		WatchTapTime = ui.Number("WatchTapTime", 0.4f, "A tap lasts at most this long (seconds).");
-		WatchFaceMarker = ui.Flag("WatchFaceMarker", false, "(Temporary) Shows where the watch's face was measured: a ring of its size and its axes (red out, green 12 o'clock, blue along the forearm).");
 		BackpackCardStyle = ui.Choice("BackpackCardStyle", "Collectible", "The item card's look: Collectible = a band with the item's kind over a deep blue face, Art = a window with the item's inventory picture over it.", "Collectible", "Art");
 		BackpackCompanionPlace = ui.Choice("BackpackCompanionPlace", "Lower", "Where the companion's slots are: Lower = under the items with a gap around the bag's handle (to grab it), Handle = at the handle's height, Left / Right = a column beside the items.", "Lower", "Handle", "Left", "Right");
 		BackpackCompanionX = ui.Number("BackpackCompanionX", 0f, "The companion's slots moved to your right (cm; - to your left), from where BackpackCompanionPlace puts them.");

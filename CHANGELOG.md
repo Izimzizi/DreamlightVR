@@ -11,19 +11,19 @@ becomes that version's section, and the release notes on GitHub are taken from i
 
 ### Added
 
-- **A watch on your left wrist** ([UI] `Watch`, on): the wrist accessory your character wears, else a plain one (the
-  Gray Watch), riding your forearm like a real watch (the wrist bends under it; it doesn't go into the forearm). On
-  its face: the valley's time, the game's own energy bar and a quest mark while you track a quest; dim until you
-  look at your wrist, bright while you do. Tap the bright face with your right index finger to show the game's own
-  quest tracker over the watch; slide the finger across the face for the active effects (as the d-pad's left shows
-  them) and back. They hide when you lower the wrist. The backpack's item card can show over the watch instead of
-  over the item (`[UI] BackpackItemCard` Watch).
-  The Watch settings page fine-tunes it: how much of the forearm's twist it follows, its turn and place on the
-  forearm, the display's place, turn and size on the face, and how far a slide goes and how short a tap is. The
-  display lies on the watch's own dial, found in its mesh, in the dial's own shape (round, oval, eight-sided, curved);
-  a bracelet without a dial gets a floating display over it, or the Gray Watch instead (`[UI] WatchNoFace`). Any of
-  the game's wrist items can be tried on (Watch model). For now the watch is the red fitness watch, its display made
-  for its tall face: the quest mark at the top and the game's energy bar standing up along it, no time.
+- **A watch on your left wrist** ([UI] `Watch`, on): by default the red fitness watch (`[UI] WatchModel2`; Worn
+  draws the one your character wears, else the Gray Watch), riding your forearm like a real watch (the wrist bends
+  under it; it doesn't go into the forearm). Our display covers the fitness watch's own painted screen exactly: it is
+  made of the watch's own triangles under that screen in its texture, so it follows the band's curve and nothing of
+  the painted face shows. On it, in the shared look: a quest mark at the top while you track a quest, your energy as
+  a capsule filling upwards in the game's energy colours (over-full in the well-fed colour) and the game's energy icon
+  at the bottom; dim until you look at your wrist, bright while you do. Any other wrist item gets the same display
+  floating just over it. Tap the bright display with your right index finger to show the game's own quest tracker
+  over the watch; slide the finger across it for the active effects (as the d-pad's left shows them) and back. They
+  hide when you lower the wrist. The backpack's item card can show over the watch instead of over the item
+  (`[UI] BackpackItemCard` Watch). The Watch settings page fine-tunes how much of the forearm's twist it follows, its
+  turn and place on the forearm, and how far a slide goes and how short a tap is. Once per game start the mod writes
+  a close-up picture of the watch to `BepInEx\dreamlightvr_watch_check.png`.
 - **One look for every VR UI:** the colours, cards and their settings are shared (the backpack, the tool wheel and the
   watch use the same ones). The settings menu has a "UI look" page with the item card, card look and opacity,
   hovered item, markers and slot settings (the same keys as before, so your choices stay).
