@@ -510,7 +510,7 @@ internal static partial class Backpack
 			t.Back = Quad(t.T, "Back", new Vector2(TabD, TabD), new Color(1f, 1f, 1f, 0.55f));
 			// dark and bold on the light disc, drawn after it
 			TextMeshPro num = Text(t.T, (i + 1).ToString(), 0.15f, new Vector2(TabD, TabD), Vector3.back * 0.001f);
-			num.color = new Color(0.12f, 0.1f, 0.22f, 1f);
+			num.color = UiLook.BandInk;
 			num.fontStyle = FontStyles.Bold;
 			num.fontMaterial.renderQueue = t.Back.material.renderQueue + 1;
 			tabs.Add(t);

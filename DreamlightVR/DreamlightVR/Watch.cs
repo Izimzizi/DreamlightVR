@@ -36,10 +36,11 @@ namespace DreamlightVR;
 // the painted screen exactly, follows the band's curve and covers it. Any other watch gets the same display floating
 // just over it. It is drawn with the UI (layer 5: the shared UI path).
 //
-// The display's texture is drawn here (DrawFace), only when what it shows changes. The shared look: the deep face in
-// a lavender rim; the quest mark (!) at the top while you track a quest; your energy as a capsule filling upwards in
-// the colours of the game's own energy bar (ProfilePlayer.Mana of GetMaximumManaAmountForLevel; above that, up to
-// GetMaximumExceedingManaAmountForLevel, the well-fed colour fills it again); the game's energy icon at the bottom.
+// The display's texture is drawn here (DrawFace) in the game's flat UI colours (docs/DESIGN_LANGUAGE.md): the navy
+// face in a lavender-white rim; the quest mark (!) at the top while you track a quest; under it the HUD's own energy
+// bar (ManaBar) stood upright, its icon at the bottom: every image of it that is on, with its own sprite, colour and
+// place as the game has them that moment, so its fill, 2 s tween, low-energy and empty looks and well-fed part are
+// the game's own.
 // It is dim until you look at your wrist (Gestures.WristLook) and bright while you do. Its top is the side away from
 // your thumb.
 //
@@ -962,16 +963,47 @@ internal static class Watch
 
 	// ---- the display ----
 
-	// what the display shows (drawn again only when it changes): energy and over-full in 1/120ths, the quest mark
+	// The energy shown is the HUD's own energy bar (ManaBar), drawn upright on the display: every image of it that is
+	// on (the track, the fill, its low / empty / well-fed versions and glows, the icon), with its own sprite (9-sliced as
+	// the game slices it, and filled as it fills), colour and alpha, where the game has it now in the bar's own space.
+	// So it looks and behaves as the flat bar does: its 2 s change tween, its low-energy warning, the well-fed part,
+	// the empty icon, its shake. The bar's space is turned a quarter round (the icon at the bottom, the bar going up)
+	// and scaled so its track is 0.32 of the display's width. The bar is looked at 30 times a second and the display
+	// drawn again when something on it changed (at most 20 times a second). Not drawn: its particles (the well-fed
+	// sparkles) and the "+" of a refill (a text).
+	private const float BarWide = 0.32f;
+
+	// one image of the bar as it is now: its rectangle in the bar's space, its picture and how it is drawn
+	private sealed class BarPart
+	{
+		public float X0, X1, Y0, Y1;
+		public Pixels Pic;
+		public Color Tint;
+		public bool Sliced, Stretch;
+		public float Fill = 1f;
+		// on the display (its width's units): along the bar from the icon's middle, and across
+		public float A0, A1, C0, C1;
+	}
+
+	// a sprite's (or raw texture's) pixels, read once; its 9-slice border in the bar's units (left, bottom, right, top)
+	private sealed class Pixels
+	{
+		public Color[] Px;
+		public int W, H;
+		public Vector4 Border;
+		public float UnitsPerPx;
+	}
+
+	private static readonly Dictionary<string, Pixels> pics = new Dictionary<string, Pixels>();
+	private static readonly List<BarPart> barParts = new List<BarPart>();
+	private static ManaBar barSeen;
+	// the icon's middle at rest (the bar's space): the display's anchor
+	private static Vector2 iconAt;
+	private static bool iconAtSet;
+	private static float barLookAt, barDrawnAt;
 	private static string faceDrawn;
-	private static float energyReadAt;
-	private static int fillQ, overQ;
 	private static bool questQ;
-	// from the game's energy bar (read once it is there): its fill colours, normal and well-fed, and its icon
-	private static Color energyC = UiLook.EnergyInk, overC = new Color(1f, 0.8f, 0.3f);
-	private static Color[] iconPx;
-	private static int iconRes;
-	private static bool barRead;
+	private static readonly StringBuilder barState = new StringBuilder();
 
 	private static void Face()
 	{
@@ -982,36 +1014,20 @@ internal static class Watch
 		{
 			m.color = new Color(a, a, a, 1f);
 		}
-		ReadBar();
-		if (Time.unscaledTime >= energyReadAt)
+		if (Time.unscaledTime < barLookAt && faceTex != null && !faceTex.WasCollected)
 		{
-			energyReadAt = Time.unscaledTime + 0.25f;
-			float f = 0f, over = 0f;
-			try
-			{
-				ProfilePlayer pp = BackpackContent.PlayerProfile;
-				if (pp != null)
-				{
-					int lvl = pp.Level;
-					float max1 = pp.GetMaximumManaAmountForLevel(lvl), max2 = pp.GetMaximumExceedingManaAmountForLevel(lvl);
-					float mana = pp.Mana;
-					f = max1 > 0f ? Mathf.Clamp01(mana / max1) : 0f;
-					over = max2 > max1 ? Mathf.Clamp01((mana - max1) / (max2 - max1)) : 0f;
-				}
-			}
-			catch
-			{
-			}
-			fillQ = Mathf.RoundToInt(f * 120f);
-			overQ = Mathf.RoundToInt(over * 120f);
-			Profile prof = BackpackContent.FullProfile;
-			questQ = prof != null && prof.HasTrackedMission;
+			return;
 		}
-		string state = fillQ + "/" + overQ + "/" + questQ + "/" + flip + "/" + texW + "x" + texH + "/" + (iconPx != null) + "/" + energyC + overC;
-		if (state != faceDrawn || faceTex == null || faceTex.WasCollected)
+		barLookAt = Time.unscaledTime + 1f / 30f;
+		Profile prof = BackpackContent.FullProfile;
+		questQ = prof != null && prof.HasTrackedMission;
+		ReadBar();
+		string state = barState + "/" + questQ + "/" + flip + "/" + texW + "x" + texH;
+		if ((state != faceDrawn && Time.unscaledTime >= barDrawnAt) || faceTex == null || faceTex.WasCollected)
 		{
 			faceDrawn = state;
-			DrawFace(fillQ / 120f, overQ / 120f, questQ);
+			barDrawnAt = Time.unscaledTime + 0.05f;
+			DrawFace(questQ);
 			if (m != null && m.mainTexture != faceTex)
 			{
 				m.mainTexture = faceTex;
@@ -1019,12 +1035,222 @@ internal static class Watch
 		}
 	}
 
+	// The bar's images that are on now, in the order the game draws them, each with its rectangle in the bar's space
+	// (ManaBar's own RectTransform: x along the bar, y across), and a short text of all of it to tell a change.
+	private static void ReadBar()
+	{
+		barParts.Clear();
+		barState.Clear();
+		ManaBar bar = hud != null && !hud.WasCollected ? hud._manaBar : null;
+		if (bar == null)
+		{
+			return;
+		}
+		Transform root = bar.transform;
+		if (barSeen == null || barSeen.WasCollected || barSeen.Pointer != bar.Pointer)
+		{
+			barSeen = bar;
+			iconAtSet = false;
+			pics.Clear();
+		}
+		try
+		{
+			if (!iconAtSet)
+			{
+				Transform icon = root.Find("Icon");
+				RectTransform ir = icon != null ? icon.GetComponent<RectTransform>() : null;
+				if (ir == null)
+				{
+					return;
+				}
+				iconAt = root.InverseTransformPoint(ir.TransformPoint(ir.rect.center));
+				iconAtSet = true;
+				Plugin.L.LogInfo("Watch: the HUD's energy bar drawn on the display (its icon at " + iconAt.ToString("F1") + " in the bar)");
+			}
+			foreach (Graphic g in root.GetComponentsInChildren<Graphic>(false))
+			{
+				if (g == null || !g.enabled || !g.gameObject.activeInHierarchy)
+				{
+					continue;
+				}
+				Image im = g.TryCast<Image>();
+				RawImage raw = im == null ? g.TryCast<RawImage>() : null;
+				if (im == null && raw == null)
+				{
+					continue;
+				}
+				float alpha = g.color.a * (g.canvasRenderer != null ? g.canvasRenderer.GetAlpha() : 1f);
+				foreach (CanvasGroup cg in g.GetComponentsInParent<CanvasGroup>())
+				{
+					alpha *= cg.alpha;
+					if (cg.transform == root)
+					{
+						break;
+					}
+				}
+				if (alpha < 0.01f)
+				{
+					continue;
+				}
+				Pixels pic = im != null ? SpritePixels(im) : RawPixels(raw);
+				if (pic == null)
+				{
+					continue;
+				}
+				RectTransform rt = g.rectTransform;
+				Rect r = rt.rect;
+				Vector3 p0 = root.InverseTransformPoint(rt.TransformPoint(r.min)), p1 = root.InverseTransformPoint(rt.TransformPoint(r.max));
+				var part = new BarPart
+				{
+					X0 = Mathf.Min(p0.x, p1.x), X1 = Mathf.Max(p0.x, p1.x), Y0 = Mathf.Min(p0.y, p1.y), Y1 = Mathf.Max(p0.y, p1.y),
+					Pic = pic, Tint = new Color(g.color.r, g.color.g, g.color.b, alpha),
+				};
+				if (im != null)
+				{
+					part.Sliced = im.type == Image.Type.Sliced;
+					part.Stretch = im.type == Image.Type.Sliced || im.type == Image.Type.Filled;
+					if (im.type == Image.Type.Filled && im.fillMethod == Image.FillMethod.Horizontal)
+					{
+						part.Fill = im.fillOrigin == 0 ? im.fillAmount : -im.fillAmount;
+					}
+					if (im.type == Image.Type.Simple && im.preserveAspect)
+					{
+						Fit(part);
+					}
+				}
+				barParts.Add(part);
+				barState.Append(g.name).Append(Mathf.RoundToInt(part.X0 * 2f)).Append(',').Append(Mathf.RoundToInt(part.X1 * 2f)).Append(',')
+					.Append(Mathf.RoundToInt(part.Y0 * 2f)).Append(',').Append(Mathf.RoundToInt(alpha * 32f)).Append(',').Append(Mathf.RoundToInt(part.Fill * 200f)).Append(';');
+			}
+		}
+		catch (Exception ex)
+		{
+			barParts.Clear();
+			barState.Clear().Append("failed");
+			if (iconAtSet)
+			{
+				Plugin.L.LogWarning("Watch: the HUD's energy bar: " + ex.Message);
+				iconAtSet = false;
+			}
+		}
+	}
+
+	// a picture kept whole in its rectangle (Image.preserveAspect): the rectangle shrunk to the picture's shape
+	private static void Fit(BarPart p)
+	{
+		float w = p.X1 - p.X0, h = p.Y1 - p.Y0, ar = (float)p.Pic.W / Mathf.Max(1, p.Pic.H);
+		if (w / Mathf.Max(1e-4f, h) > ar)
+		{
+			float nw = h * ar, cx = (p.X0 + p.X1) * 0.5f;
+			p.X0 = cx - nw * 0.5f;
+			p.X1 = cx + nw * 0.5f;
+		}
+		else
+		{
+			float nh = w / ar, cy = (p.Y0 + p.Y1) * 0.5f;
+			p.Y0 = cy - nh * 0.5f;
+			p.Y1 = cy + nh * 0.5f;
+		}
+	}
+
+	private static Pixels SpritePixels(Image im)
+	{
+		Sprite s = im.sprite;
+		if (s == null || s.texture == null)
+		{
+			return null;
+		}
+		string key = s.name + "|" + s.texture.GetInstanceID();
+		if (pics.TryGetValue(key, out Pixels p))
+		{
+			return p;
+		}
+		Rect tr = s.textureRect;
+		Texture t = s.texture;
+		int w = Mathf.Max(1, Mathf.RoundToInt(tr.width)), h = Mathf.Max(1, Mathf.RoundToInt(tr.height));
+		// UI units per sprite pixel: the canvas's 100 per unit over the sprite's own, by the image's multiplier
+		float upp = 100f / Mathf.Max(1f, s.pixelsPerUnit) / Mathf.Max(0.01f, im.pixelsPerUnitMultiplier);
+		p = new Pixels
+		{
+			Px = Read(t, new Rect(tr.x / t.width, tr.y / t.height, tr.width / t.width, tr.height / t.height), w, h), W = w, H = h,
+			Border = s.border * upp, UnitsPerPx = upp,
+		};
+		pics[key] = p;
+		Plugin.L.LogInfo("Watch: the energy bar's sprite " + s.name + " (" + w + " x " + h + " px, border " + s.border + ") read");
+		return p;
+	}
+
+	private static Pixels RawPixels(RawImage raw)
+	{
+		Texture t = raw.texture;
+		if (t == null)
+		{
+			return null;
+		}
+		string key = t.name + "|" + t.GetInstanceID();
+		if (pics.TryGetValue(key, out Pixels p))
+		{
+			return p;
+		}
+		int w = Mathf.Clamp(t.width, 1, 256), h = Mathf.Clamp(t.height, 1, 256);
+		p = new Pixels { Px = Read(t, raw.uvRect, w, h), W = w, H = h, Border = Vector4.zero, UnitsPerPx = 1f };
+		pics[key] = p;
+		Plugin.L.LogInfo("Watch: the energy bar's icon " + t.name + " (" + t.width + " x " + t.height + ") read");
+		return p;
+	}
+
+	// a part's colour at (u, v) of its rectangle (0..1 each; its size w x h in the bar's units): 9-sliced as Unity slices
+	// (the borders keep their size, shrunk together when the rectangle is smaller), filled from its left or right
+	private static Color Sample(BarPart p, float u, float v, float w, float h, float scale)
+	{
+		if ((p.Fill >= 0f && u > p.Fill) || (p.Fill < 0f && u < 1f + p.Fill))
+		{
+			return Color.clear;
+		}
+		Pixels pic = p.Pic;
+		float sx, sy;
+		if (p.Sliced)
+		{
+			sx = Slice(u * w, w, pic.Border.x * scale, pic.Border.z * scale, pic.W, pic.UnitsPerPx * scale);
+			sy = Slice(v * h, h, pic.Border.y * scale, pic.Border.w * scale, pic.H, pic.UnitsPerPx * scale);
+		}
+		else
+		{
+			sx = u * pic.W;
+			sy = v * pic.H;
+		}
+		int x = Mathf.Clamp((int)sx, 0, pic.W - 1), y = Mathf.Clamp((int)sy, 0, pic.H - 1);
+		Color c = pic.Px[y * pic.W + x];
+		return new Color(c.r * p.Tint.r, c.g * p.Tint.g, c.b * p.Tint.b, c.a * p.Tint.a);
+	}
+
+	private static float Slice(float d, float size, float b0, float b1, int px, float upp)
+	{
+		float k = b0 + b1 > size && b0 + b1 > 0f ? size / (b0 + b1) : 1f;
+		b0 *= k;
+		b1 *= k;
+		float p0 = b0 / (upp * k), p1 = b1 / (upp * k);
+		if (d < b0)
+		{
+			return d / (upp * k);
+		}
+		if (d > size - b1)
+		{
+			return px - (size - d) / (upp * k);
+		}
+		float mid = size - b0 - b1;
+		return mid > 1e-4f ? p0 + (d - b0) / mid * (px - p0 - p1) : p0;
+	}
+
 	// The display's texture, in its width's units (x from the middle, y down from the top; t = the drawn part's height):
-	// the oval's outline (two half circles of radius 0.5 joined by straight sides) in the frame's lavender, the deep face
-	// 0.07 inside it; the quest mark in its top half circle; the energy capsule 0.4 wide from 0.9 to t - 0.95, its fill
-	// 0.06 inside it from the bottom up (over-full: the well-fed colour from the bottom up over it); the icon 0.52 wide
-	// in the bottom half circle. Edges smoothed over a pixel; the border round it clear.
-	private static void DrawFace(float fill, float over, bool quest)
+	// the oval's outline (two half circles of radius 0.5 joined by straight sides) in the game's light frame colour,
+	// the navy face 0.07 inside it; the quest mark in its top half circle; the HUD's energy bar stood up, its icon's
+	// middle 0.62 over the bottom. The bar is thick as BarWide (k display widths per bar unit across it); along it, it
+	// is shortened to reach from the icon to 0.95 under the top (the flat bar is far longer than the display): the
+	// places and lengths of its stretching parts (track, fills) along it are scaled to that, while its round ends, the
+	// icon and the other whole pictures keep their shape (their sizes scaled as across). Edges smoothed over a pixel;
+	// the border round it clear.
+	private static void DrawFace(bool quest)
 	{
 		int w = texW + 2 * TexPad, h = texH + 2 * TexPad;
 		if (faceTex == null || faceTex.WasCollected || faceTex.width != w || faceTex.height != h)
@@ -1042,13 +1268,34 @@ internal static class Watch
 		}
 		float px = texW;
 		float t = (float)texH / texW;
-		float barTop = 0.9f, barBot = t - 0.95f;
-		const float barR = 0.2f, inset = 0.06f, iconSize = 0.52f;
-		float fillR = barR - inset, inTop = barTop + inset, inBot = barBot - inset;
-		float iconY = t - 0.5f;
-		Color track = new Color(UiLook.Face.r * 0.45f, UiLook.Face.g * 0.45f, UiLook.Face.b * 0.5f, 1f);
+		// the bar's space to the display's: k display widths per bar unit (its track 20 units thick)
+		float k = BarWide / 20f;
+		float iconY = t - 0.62f;
+		float reach = 0f;
+		foreach (BarPart p in barParts)
+		{
+			reach = Mathf.Max(reach, p.X1 - iconAt.x);
+		}
+		float ka = reach > 1f ? Mathf.Min(k, (iconY - 0.95f) / reach) : k;
+		foreach (BarPart p in barParts)
+		{
+			float mid = ((p.X0 + p.X1) * 0.5f - iconAt.x) * ka, half = (p.X1 - p.X0) * 0.5f * (p.Stretch ? ka : k);
+			if (p.Stretch)
+			{
+				p.A0 = (p.X0 - iconAt.x) * ka;
+				p.A1 = (p.X1 - iconAt.x) * ka;
+			}
+			else
+			{
+				p.A0 = mid - half;
+				p.A1 = mid + half;
+			}
+			p.C0 = (p.Y0 - iconAt.y) * k;
+			p.C1 = (p.Y1 - iconAt.y) * k;
+		}
 		var pix = new Color[w * h];
 		Color clear = new Color(UiLook.Frame.r, UiLook.Frame.g, UiLook.Frame.b, 0f);
+		int n = barParts.Count;
 		for (int yy = 0; yy < h; yy++)
 		{
 			for (int xx = 0; xx < w; xx++)
@@ -1072,27 +1319,21 @@ internal static class Watch
 				{
 					c = Over(c, UiLook.QuestMark, Cover(Mathf.Min(Capsule(x, y, 0.22f, 0.56f, 0.075f), new Vector2(x, y - 0.7f).magnitude - 0.085f), px));
 				}
-				c = Over(c, track, Cover(Capsule(x, y, barTop, barBot, barR), px));
-				if (fill > 0f)
+				if (n > 0)
 				{
-					c = Over(c, energyC, Cover(Fill(x, y, inTop, inBot, fillR, fill), px));
-				}
-				if (over > 0f)
-				{
-					c = Over(c, overC, Cover(Fill(x, y, inTop, inBot, fillR, over), px));
-				}
-				if (iconPx != null)
-				{
-					float iu = (x + iconSize * 0.5f) / iconSize, iv = 1f - (y - (iconY - iconSize * 0.5f)) / iconSize;
-					if (iu >= 0f && iu < 1f && iv >= 0f && iv < 1f)
+					// a quarter turn: up the display is along the bar, the display's right is the bar's down
+					float al = iconY - y, ac = -x;
+					for (int i = 0; i < n; i++)
 					{
-						Color ic = iconPx[Mathf.Min(iconRes - 1, (int)(iv * iconRes)) * iconRes + Mathf.Min(iconRes - 1, (int)(iu * iconRes))];
-						c = Over(c, ic, ic.a);
+						BarPart p = barParts[i];
+						if (al < p.A0 || al >= p.A1 || ac < p.C0 || ac >= p.C1)
+						{
+							continue;
+						}
+						float pw = p.A1 - p.A0, ph = p.C1 - p.C0;
+						Color s = Sample(p, (al - p.A0) / pw, (ac - p.C0) / ph, pw, ph, k);
+						c = Over(c, s, s.a);
 					}
-				}
-				else
-				{
-					c = Over(c, energyC, Cover(new Vector2(x, y - iconY).magnitude - 0.2f, px));
 				}
 				c.a = outer;
 				pix[yy * w + xx] = c;
@@ -1109,120 +1350,10 @@ internal static class Watch
 		return new Vector2(x, y - cy).magnitude - r;
 	}
 
-	// the energy's fill, the part of a capsule from its bottom up: while that is taller than its width a capsule of its
-	// own, else the capsule cut flat at that height
-	private static float Fill(float x, float y, float top, float bottom, float r, float part)
-	{
-		float up = bottom - (bottom - top) * part;
-		if (bottom - up >= 2f * r)
-		{
-			return Capsule(x, y, up, bottom, r);
-		}
-		return Mathf.Max(Capsule(x, y, top, bottom, r), up - y);
-	}
-
 	// a distance (in the width's units) to how much of the pixel is inside
 	private static float Cover(float d, float px) => Mathf.Clamp01(0.5f - d * px);
 
 	private static Color Over(Color under, Color c, float a) => a <= 0f ? under : new Color(Mathf.Lerp(under.r, c.r, a), Mathf.Lerp(under.g, c.g, a), Mathf.Lerp(under.b, c.b, a), 1f);
-
-	// The game's energy bar's colours and icon, read once from the HUD's ManaBar: the fill of _progress1 (energy) and of
-	// _progress2 (over-full), each its sprite's average opaque colour tinted by its Image's colour; the icon the Image (or
-	// RawImage) under its child Icon (its Normal one), read at 96 px. The textures aren't readable: read through the GPU.
-	private static void ReadBar()
-	{
-		if (barRead || hud == null || hud.WasCollected || hud._manaBar == null)
-		{
-			return;
-		}
-		barRead = true;
-		ManaBar bar = hud._manaBar;
-		var sb = new StringBuilder("Watch: the game's energy bar:");
-		try
-		{
-			if (Average(bar._progress1, out Color c1, sb, "energy"))
-			{
-				energyC = c1;
-			}
-			if (Average(bar._progress2, out Color c2, sb, "over-full"))
-			{
-				overC = c2;
-			}
-			Transform icon = bar.transform.Find("Icon/Normal") ?? bar.transform.Find("Icon");
-			if (icon != null)
-			{
-				Image im = icon.GetComponent<Image>() ?? icon.GetComponentInChildren<Image>(true);
-				RawImage raw = im == null ? icon.GetComponent<RawImage>() ?? icon.GetComponentInChildren<RawImage>(true) : null;
-				Texture tex = im != null && im.sprite != null ? im.sprite.texture : raw != null ? raw.texture : null;
-				if (tex != null)
-				{
-					Rect r = im != null ? UvRect(im.sprite) : raw.uvRect;
-					iconRes = 96;
-					iconPx = Read(tex, r, iconRes, iconRes);
-					Color tint = im != null ? im.color : raw.color;
-					for (int i = 0; i < iconPx.Length; i++)
-					{
-						iconPx[i] *= tint;
-					}
-					sb.Append(" icon " + tex.name + " (" + (im != null ? im.sprite.name : "raw") + ", tint " + tint + ")");
-				}
-			}
-			if (iconPx == null)
-			{
-				sb.Append(" no icon found (a round mark instead)");
-			}
-		}
-		catch (Exception ex)
-		{
-			sb.Append(" failed: " + ex.Message);
-		}
-		Plugin.L.LogInfo(sb.ToString());
-	}
-
-	private static bool Average(RectTransform t, out Color c, StringBuilder sb, string what2)
-	{
-		c = default;
-		Image im = t == null ? null : t.GetComponent<Image>() ?? t.GetComponentInChildren<Image>(true);
-		if (im == null)
-		{
-			sb.Append(" " + what2 + ": no image;");
-			return false;
-		}
-		Color tint = im.color;
-		if (im.sprite == null || im.sprite.texture == null)
-		{
-			c = new Color(tint.r, tint.g, tint.b, 1f);
-			sb.Append(" " + what2 + " " + im.name + " (no sprite) " + c + ";");
-			return true;
-		}
-		Color[] px = Read(im.sprite.texture, UvRect(im.sprite), 32, 32);
-		Color sum = Color.clear;
-		float n = 0f;
-		foreach (Color p in px)
-		{
-			if (p.a > 0.5f)
-			{
-				sum += p;
-				n++;
-			}
-		}
-		if (n < 1f)
-		{
-			sb.Append(" " + what2 + " " + im.name + ": its sprite is clear;");
-			return false;
-		}
-		sum /= n;
-		c = new Color(sum.r * tint.r, sum.g * tint.g, sum.b * tint.b, 1f);
-		sb.Append(" " + what2 + " " + im.name + " (" + im.sprite.name + ", tint " + tint + ") " + c + ";");
-		return true;
-	}
-
-	private static Rect UvRect(Sprite s)
-	{
-		Rect r = s.textureRect;
-		Texture t = s.texture;
-		return new Rect(r.x / t.width, r.y / t.height, r.width / t.width, r.height / t.height);
-	}
 
 	// a part of a texture (UVs), read back through the GPU at w x h
 	private static Color[] Read(Texture tex, Rect part, int w, int h)
@@ -1569,7 +1700,7 @@ internal static class Watch
 		buffHolder = Child("Effects_SafeArea", pagesRoot, new Vector2(0f, 40f), new Vector2(PageWidth, PageWidth));
 		emptyText = Label(pagesRoot, "Empty", new Vector2(0f, 40f), 34f, UiLook.DescInk);
 		emptyText.rectTransform.sizeDelta = new Vector2(PageWidth, 60f);
-		// which page: two dots under them, the lit one in the frame's lavender
+		// which page: two dots under them, the lit one gold (the game's selected colour)
 		dot0 = Round(pagesRoot, "Page0", 18f, UiLook.Frame);
 		dot1 = Round(pagesRoot, "Page1", 18f, UiLook.Frame);
 		dot0.rectTransform.anchoredPosition = new Vector2(-16f, -PageWidth * 0.5f + 40f);
@@ -1605,8 +1736,8 @@ internal static class Watch
 			return;
 		}
 		questHolder.gameObject.SetActive(page == 0);
-		buffHolder.gameObject.SetActive(page == 1);
-		dot0.color = UiLook.Faded(UiLook.Frame, page == 0 ? 1f : 0.3f);
+		dot0.color = page == 0 ? UiLook.Gold : UiLook.Faded(UiLook.Frame, 0.4f);
+		dot1.color = page == 1 ? UiLook.Gold : UiLook.Faded(UiLook.Frame, 0.4f);
 		dot1.color = UiLook.Faded(UiLook.Frame, page == 1 ? 1f : 0.3f);
 		string empty = null;
 		if (page == 0)

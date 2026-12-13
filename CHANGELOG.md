@@ -11,13 +11,18 @@ becomes that version's section, and the release notes on GitHub are taken from i
 
 ### Added
 
+- **The VR UI's design language** (`docs/DESIGN_LANGUAGE.md`): the game's own flat UI's palette, font, frames,
+  components and motion, read from its assets, and the rule that every VR piece copies its flat counterpart. The VR
+  UI's colours (cards, page buttons, the watch) switch from lavender and indigo to the game's navy, lavender-white
+  and gold. `docs/HUD_TO_VR.md`: how each part of the 2D HUD moves into VR, proposed changes first.
+
 - **A watch on your left wrist** ([UI] `Watch`, on): by default the red fitness watch (`[UI] WatchModel2`; Worn
   draws the one your character wears, else the Gray Watch), riding your forearm like a real watch (the wrist bends
   under it; it doesn't go into the forearm). Our display covers the fitness watch's own painted screen exactly: it is
   made of the watch's own triangles under that screen in its texture, so it follows the band's curve and nothing of
-  the painted face shows. On it, in the shared look: a quest mark at the top while you track a quest, your energy as
-  a capsule filling upwards in the game's energy colours (over-full in the well-fed colour) and the game's energy icon
-  at the bottom; dim until you look at your wrist, bright while you do. Any other wrist item gets the same display
+  the painted face shows. On it: a quest mark at the top while you track a quest, and the HUD's own energy bar
+  stood upright, the energy icon at the bottom joined to it (the game's own pictures, drawn as the HUD has them at
+  that moment, so it fills, tweens, warns of low energy and shows the well-fed part as the flat bar does); dim until you look at your wrist, bright while you do. Any other wrist item gets the same display
   floating just over it. Tap the bright display with your right index finger to show the game's own quest tracker
   over the watch; slide the finger across it for the active effects (as the d-pad's left shows them) and back. They
   hide when you lower the wrist. The backpack's item card can show over the watch instead of over the item

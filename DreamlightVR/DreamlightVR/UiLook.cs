@@ -5,26 +5,50 @@ using UnityEngine.Rendering;
 namespace DreamlightVR;
 
 // The VR UI's one look, shared by every hand-held and floating UI (the backpack, the tool wheel, the watch and the
-// ones after them): the colours, the card (band or picture window, deep face, lavender frame) and its parts, the
-// texts, and the look settings every UI follows. The settings keep the backpack's keys (where they were made) so
+// ones after them): the colours, the card (band or picture window, navy face, lavender-white frame) and its parts, the
+// texts, and the look settings every UI follows. The colours are the game's own flat UI's (docs/DESIGN_LANGUAGE.md,
+// each read from the game's sprites and prefabs). The settings keep the backpack's keys (where they were made) so
 // choices carry over: [UI] BackpackCardStyle, BackpackCardOpacity, BackpackItemCard, BackpackHoverMotion,
 // BackpackMarkerPlace, BackpackSlotLook2 and the BackpackCloud* sliders.
 internal static class UiLook
 {
-	// ---- the colours (the tool wheel's lavender, deep indigo faces, white and lavender inks) ----
+	// ---- the colours: the game's flat UI palette (docs/DESIGN_LANGUAGE.md, its source after each) ----
 
-	public static readonly Color Frame = new Color(0.72f, 0.64f, 0.95f, 1f);
-	public static readonly Color Face = new Color(0.13f, 0.11f, 0.24f, 1f);
-	public static readonly Color BandInk = new Color(0.23f, 0.18f, 0.42f, 1f);
-	public static readonly Color DescInk = new Color(0.85f, 0.82f, 0.96f, 1f);
-	public static readonly Color ArtWindow = new Color(0.24f, 0.33f, 0.6f, 1f);
-	public static readonly Color Ink = Color.white;
-	public static readonly Color EnergyInk = new Color(0.62f, 0.92f, 0.5f);
-	public static readonly Color CoinInk = new Color(1f, 0.88f, 0.55f);
-	public static readonly Color StarInk = new Color(1f, 0.85f, 0.3f);
-	public static readonly Color QuestMark = new Color(1f, 0.85f, 0.25f);
-	public static readonly Color GiftMark = new Color(1f, 0.45f, 0.6f);
-	public static readonly Color NumberBack = new Color(0.2f, 0.15f, 0.35f, 0.9f);
+	// light surfaces, frames and the main text (progressbar_bg, btn_common_text_104; HUD texts)
+	public static readonly Color Frame = Hex(0xE8EAFA);
+	// panels and dark buttons (btn_common_dark_104)
+	public static readonly Color Face = Hex(0x2A344F);
+	// the second navy (headers; dark text on gold)
+	public static readonly Color Navy2 = Hex(0x3B486D);
+	// dark text on light or gold surfaces (the quest label's text)
+	public static readonly Color BandInk = Hex(0x2A354F);
+	public static readonly Color DescInk = Hex(0xE8EAFA);
+	// the tooltip's light blue (bg_tooltip)
+	public static readonly Color ArtWindow = Hex(0x97B4FF);
+	public static readonly Color Ink = Hex(0xF2F3FF);
+	// secondary text on navy
+	public static readonly Color SoftInk = Hex(0xA2B3F3);
+	// selected: the gold gradient's top and bottom (btn_common_text_104_select); the gold line (deco_line)
+	public static readonly Color Gold = Hex(0xF8C060);
+	public static readonly Color GoldLight = Hex(0xFFE199);
+	public static readonly Color GoldLine = Hex(0xFFE799);
+	// the notice band (bg_popup_384)
+	public static readonly Color NoticeBand = new Color(0x4C / 255f, 0x5B / 255f, 0x9A / 255f, 0.9f);
+	// signal colours: energy (img_hud_stamina_full), well-fed (progressbar_energie_bonus), friendship
+	// (img_hud_best_friendship), a new notification (icon_notification)
+	public static readonly Color EnergyInk = Hex(0x36C7FE);
+	public static readonly Color EnergyBonus = Hex(0xFAFD1A);
+	public static readonly Color Friendship = Hex(0xFFC560);
+	public static readonly Color Notify = Hex(0xFE7544);
+	// coins and stars (deco gold, icon_star_76)
+	public static readonly Color CoinInk = Hex(0xFFE799);
+	public static readonly Color StarInk = Hex(0xE8C878);
+	// the quest mark (the HUD quest tracker's portrait gold) and the gift mark (icon_bg_gift_small)
+	public static readonly Color QuestMark = Hex(0xFFE29B);
+	public static readonly Color GiftMark = Hex(0x7088D8);
+	public static readonly Color NumberBack = new Color(0x2A / 255f, 0x34 / 255f, 0x4F / 255f, 0.9f);
+
+	public static Color Hex(int rgb) => new Color((rgb >> 16 & 0xFF) / 255f, (rgb >> 8 & 0xFF) / 255f, (rgb & 0xFF) / 255f, 1f);
 
 	// ---- the look settings ----
 
@@ -147,7 +171,7 @@ internal static class UiLook
 	public static float Line(Transform body, float y)
 	{
 		y -= 0.004f;
-		CardPart(body, "Line", new Vector2(0.05f, 0.0007f), new Vector3(0f, y, 0f), Frame, 4403);
+		CardPart(body, "Line", new Vector2(0.05f, 0.0007f), new Vector3(0f, y, 0f), GoldLine, 4403);
 		return y - 0.005f;
 	}
 

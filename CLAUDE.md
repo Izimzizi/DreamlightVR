@@ -31,6 +31,8 @@ reports and requests from others are GitHub issues.
 - Don't guess. When a fix depends on data you don't have (runtime meshes, poses, skin weights, what the user sees),
   first ship a build that only records that data (log or file dump), ask the user for it, and fix from it. Never ship
   a guessed fix alongside, and never chain guess-and-test rounds: they waste the user's time and tokens.
+- VR UI follows the game's own flat UI: `docs/DESIGN_LANGUAGE.md` is the single source (palette, fonts, frames,
+  components, motion). One design language in one place (`UiLook`), shared settings; no colour outside that palette.
 - Releases happen only when the user says so: build the zip, the user tests that exact zip, then a draft
   GitHub release with it (CONTRIBUTING.md > Releasing). Versions are our own semver from 0.2.0, set only in
   `Plugin.Version`.

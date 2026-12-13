@@ -356,7 +356,7 @@ internal static partial class Backpack
 
 	// ---- the item card ----
 
-	// the card: a lavender frame with a band on top (the item's kind), a deep blue face with the name, a thin line,
+	// the card: a lavender-white frame with a band on top (the item's kind), a navy face with the name, a gold line,
 	// the values (with the inventory's own energy and coin icons) and the description
 	// a playing card's shape: 0.1 m wide, at least 1.4 times as tall (taller only for a long description)
 	private const float CardWidth = UiLook.CardWidth, CardPad = UiLook.CardPad, CardArt = UiLook.CardArt;

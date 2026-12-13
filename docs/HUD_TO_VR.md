@@ -1,0 +1,79 @@
+# The game's 2D HUD in VR
+
+Goal: no flat UI in front of the VR view. Every piece of information the HUD gives is reachable through a VR
+interaction instead, in the look of `docs/DESIGN_LANGUAGE.md` (each VR piece copies its flat counterpart).
+
+## 1. Proposed changes
+
+In order of work. Decisions taken by Izimzizi are marked **(decided)**.
+
+1. **Energy on the watch, as the flat bar.** The watch shows the HUD's energy bar stood upright: the same
+   sprites, colours, icon joined at its end, and the same states (low, empty, over-full, refill "+", "not enough"
+   shake, 2 s change tween). The quest "!" stays at its top. (watch11)
+2. **The look of every VR UI switched to the game's palette** (navy, lavender-white, gold), in `UiLook`, one
+   place. (watch11)
+3. **A wallet page on the watch**, after the active effects: star coins, Dreamlight, moonstones and the event
+   tokens the HUD shows, with the game's icons and number format. Replaces the HUD's currency list and
+   CurrencyNotification totals. (watch12)
+4. **The activity tracker** (tracked Dreamlight duty, event or collection progress) under the quest in the pop-up
+   over the watch. Replaces ActivityTracker. (watch12)
+5. **Missed notifications:** a badge dot on the watch (the game's `icon_notification`). The notices play when the
+   wrist is raised. Covers HudNotifications, HudGainItemNotif, level-up, friendship and unlock toasts, and the
+   collection reminder. **(decided)** Open: notices in the game's toast look or as the cloud (see the design
+   language, open points).
+6. **Timers** (timed events, obstacle course, guardian trials) are projected from the watch like a hologram that
+   stays on until the timer runs out, even when not looked at. **(decided)**
+7. **Menus open from a tablet taken from the hip.** It replaces the menu bar (MainMenuBar) and the inventory, map
+   and other menu buttons. **(decided)**
+8. **No emote wheel in VR.** **(decided)**
+9. **Button hints** (dismount, dive, rise, sprint, salvage): shown by the hands or the controller markers when they
+   apply, not on the screen.
+10. **Mount and boat panels, online icon, player selector:** on the tablet or the watch; to plan.
+11. **No HUD element floating in front of you** once all the above is in place: the HUD's screen in VR is turned off
+    during play. **(decided)**
+
+## 2. Inventory of the HUD
+
+The game's 2D UI is all in canvases under UiRoot: MenuStack (the HUD and every menu), PopupStack,
+SystemPromptStack, MainMenuBar, Messages and FadeEffect. The mod draws them into one texture shown as the "VR
+screen" (VrScreen). During play, with no menu open, that screen hangs further away and turns after you. The HUD is
+`Mdl.Ui.HudMenu`.
+
+"Readable" means the data can be read without the HUD being drawn.
+
+### Always or nearly always on screen
+
+| Element | What it shows | Game class, data | In VR today | Readable |
+|---|---|---|---|---|
+| Energy | energy bar, well-fed part | ManaBar (`_manaBar`); ProfilePlayer.Mana, GetMaximumManaAmountForLevel, GetMaximumExceedingManaAmountForLevel; OnManaChanged | watch (and still on the VR screen) | yes (verified) |
+| Currencies | star coins, Dreamlight, moonstones, event tokens | `_currencyItems` list; CurrencyNotification (+gain, totals); currency items in the profile | VR screen | yes, profile items (the exact call is to confirm) |
+| Quest tracker | tracked quest, objectives | HudQuestTracker (`_questTracker`); Profile.TrackedMission, MissionSlot descriptions | watch (tap) | yes (verified) |
+| Activity tracker | tracked duty, event or collection progress; shortcuts | ActivityTracker (`_activityTracker`) | VR screen | probably, from the profile's task data (to confirm) |
+| Active effects | buff button, BuffTip list | BuffContent (`_buffContent`) | watch (slide) | yes |
+| Tool button, emote button | equipped tool, shortcuts | `_toolButton`, `_useToolShortcut`, `_useEmoteShortcut` | tool wheel is the VR ring; hints on the VR screen | n/a |
+| Button hints | dismount, dive, rise, sprint, salvage | ShortcutIndicator `_dismountShortcut` and the others | VR screen | n/a (context) |
+| Inventory button | | `_inventoryButton` | VR screen; the backpack replaces it | n/a |
+| Online icon, player selector, report | multiplayer | `_onlineIconCG`, `_playerSelectorMenu`, `_reportShortcut` | VR screen | yes |
+| Mount and boat panels | controls while riding or boating | `_mountContent`, `_boatContent` | VR screen | n/a |
+| Menu bar | map, communities, event, shop buttons, footer shortcuts, tabs | MainMenuBar | with menus on the VR panel | n/a |
+
+The HUD has no clock and no minimap. The time is shown only on the world's clocks; the map is a menu.
+
+### Pop-ups over play
+
+| Element | What it shows | Game class | In VR today |
+|---|---|---|---|
+| Item gained | the item and its amount | HudGainItemNotif (`_hudItemNotif`) | VR screen |
+| Notifications | level-up, friendship, quest / duty complete, unlocks; queued, with a sound | HudNotifications (`_hudNotifications`), NotificationArbiter | VR screen |
+| Currency gain | "+50" and the total | CurrencyNotification | VR screen |
+| Collection reminder | new collection entries | HudCollectionReminder | VR screen |
+| Friendship bar | over a villager when friendship rises | CharacterFriendshipBar (prefab) | not checked (gizmo) |
+| Progress bar over objects | level and progress | ProgressBarInfoGizmo (prefab) | probably in the world (WorldPrompts) |
+| Obstacle course | countdown, gauge, collected count | ObstacleCourseHud | VR screen |
+| Guardian trials | theme, timer | `_trialThemes`, `_guardianTrialsIcon` | VR screen |
+| Interaction prompts | interact button, progress circle, "locked", quest marks, speech | InfoGizmo | converted: in the world (WorldPrompts) |
+| Dialogue, gifting | answers, speech | dialogue menus | answers on the panel, speech bubble over the speaker |
+| Popups, prompts | confirmations, rewards, reminders | PopupStack, SystemPromptStack | VR screen, brought within reach |
+
+Fishing, mining, cooking, crafting and gardening have no HUD widgets of their own. Fishing's feedback is in the
+world, and cooking and crafting are menus. Mail and other badges are notification dots on the menu bar buttons.
