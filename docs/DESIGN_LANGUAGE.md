@@ -215,7 +215,7 @@ upright VR version is the same bar turned 90°, with the icon at the bottom (`en
 | Item card, style D (Art window) | the same | the art window on Periwinkle (`bg_tooltip`) with gold ornaments |
 | Markers (quest !, gift) | Slot markers (`BackpackSlotInventoryItem._questMarker` / gift; already the game's own images) | unchanged (they are the game's sprites); fallback glyphs in QuestGold / `Notify` |
 | Count labels | Slot count | Bold, InkDark on a Lavender r10 label |
-| Notices (cloud notices) | Toast (HudNotificationItem) | decision needed: the toast band (Band + GoldLine, Lavender text, 1 s fade) or keep the cloud |
+| Notices (the backpack's "no" and any later notice) | Toast (HudNotificationItem) | the toast look, decided 13 December: the game's band halves and gold top line (Band + GoldLine), Lavender text, in and out over 1 s (`Toast.cs`, done) |
 | Page dots | none (built from the palette) | Lavender, the current one gold |
 | Page buttons | Round button (`btn_common_circle_120` / `_select`) | Lavender circle, gold when selected, InkDark number |
 | Tool ring | Tool wheel (RadialToolMenu) | its discs Lavender @low alpha, the picked one gold |
@@ -228,9 +228,8 @@ upright VR version is the same bar turned 90°, with the icon at the bottom (`en
 
 ## 11. Open points
 
-- The summon cloud (the tool wheel's cloud, used for the Cloud slot look and for notices) is the game's own
+- The summon cloud (the tool wheel's cloud, used for the Cloud slot look) is the game's own
   particle effect (`emitter_smokeburst` with sparkles, on the hand's VFX anchor). It is purple: seen in the game and
   noted in `HandVfx.cs`. Its material and tint weren't part of this export, so there is no hex value for it. As the
   game's own effect it may be shown as it is, but its purple is not a UI colour.
 - UI sound event names (FMOD) weren't readable from the prefabs.
-- Notices: Izimzizi to decide between the game's toast look and the cloud.

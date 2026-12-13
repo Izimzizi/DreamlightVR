@@ -19,8 +19,8 @@ In order of work. Decisions taken by Izimzizi are marked **(decided)**.
    over the watch. Replaces ActivityTracker. (watch12)
 5. **Missed notifications:** a badge dot on the watch (the game's `icon_notification`). The notices play when the
    wrist is raised. Covers HudNotifications, HudGainItemNotif, level-up, friendship and unlock toasts, and the
-   collection reminder. **(decided)** Open: notices in the game's toast look or as the cloud (see the design
-   language, open points).
+   collection reminder. **(decided)** Notices are in the game's toast look, not the cloud **(decided
+   13 December)**; the backpack's notices use it already (`Toast.cs`).
 6. **Timers** (timed events, obstacle course, guardian trials) are projected from the watch like a hologram that
    stays on until the timer runs out, even when not looked at. **(decided)**
 7. **Menus open from a tablet taken from the hip.** It replaces the menu bar (MainMenuBar) and the inventory, map

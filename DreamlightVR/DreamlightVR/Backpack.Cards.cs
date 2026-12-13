@@ -8,11 +8,10 @@ using Object = UnityEngine.Object;
 
 namespace DreamlightVR;
 
-// What the backpack's texts sit on, drawn over everything (no depth test, after the bag and the slots):
-//  - notes ("no"): the game's own tool wheel cloud, the real particle effect (Toolbox._selectingToolVFXPrefab, the
-//    cloud the game plays on the hand while you pick a tool), a copy of it behind the text, grown to cover the whole
-//    text; our own soft cloud shape (Shapes.Cloud) if the player's toolbox has no such effect;
-//  - item cards (Backpack.Info.cs): rounded parts (CardPart), sliced so their corners keep their shape at any size.
+// The game's own tool wheel cloud, the real particle effect (Toolbox._selectingToolVFXPrefab, the cloud the game plays
+// on the hand while you pick a tool), for the backpack slots' Cloud look (copied round each slot, its puffs placed on
+// a ring); and the item cards' rounded parts (CardPart, Backpack.Info.cs), sliced so their corners keep their shape at
+// any size. Notices are in the game's toast look (Toast.cs).
 internal static partial class Backpack
 {
 	private sealed class CloudBack
@@ -28,8 +27,6 @@ internal static partial class Backpack
 		public float Life = -1f;
 		// the effect's growing over a puff's life (GrowthOf)
 		public float[] Grow;
-		public Material Flat;
-		public float Alpha;
 	}
 
 	private static bool cloudLogged;
@@ -106,38 +103,6 @@ internal static partial class Backpack
 		}
 	}
 
-	// a cloud behind the texts (the parent's origin, facing away from you: +z is further), covering them; the old
-	// one replaced
-	private static CloudBack CoverTexts(CloudBack old, Transform parent, int queue, params TextMeshPro[] texts)
-	{
-		if (old?.T != null && !old.T.WasCollected)
-		{
-			Object.Destroy(old.T.gameObject);
-		}
-		Rect box = TextBox(0.012f, texts);
-		CloudBack c = MakeCloud(parent, new Vector3(box.center.x, box.center.y, 0.01f), new Vector2(box.width * 1.15f, box.height * 1.3f), queue, true, UiPass.Layer);
-		if (c != null)
-		{
-			return c;
-		}
-		c = new CloudBack { Alpha = 1f };
-		// our own until the game's can be found
-		GameObject f = new GameObject("Cloud");
-		f.layer = UiPass.Layer;
-		c.T = f.transform;
-		c.T.SetParent(parent, false);
-		c.T.localPosition = new Vector3(box.center.x, box.center.y, 0.003f);
-		c.T.localScale = new Vector3(box.width * 1.25f / 2.56f, box.height * 1.6f / 2.56f, 1f);
-		SpriteRenderer sr = f.AddComponent<SpriteRenderer>();
-		sr.sprite = Shapes.Cloud;
-		c.Flat = OnTopMaterial(queue, new Color(0.6f, 0.45f, 1f, 0.85f));
-		if (c.Flat != null)
-		{
-			sr.sharedMaterial = c.Flat;
-		}
-		return c;
-	}
-
 	private static readonly string[] BrightNames = { "flash", "glow", "spark", "star", "shine", "flare", "light", "burst", "glitter", "twinkle" };
 
 	// a bright part of the effect: named so, or drawn additive (its colour added on, as flashes and glows are)
@@ -184,7 +149,7 @@ internal static partial class Backpack
 		{
 			return null;
 		}
-		CloudBack c = new CloudBack { Alpha = 1f };
+		CloudBack c = new CloudBack();
 		GameObject g = Object.Instantiate(fx);
 		g.name = "VR_NoteCloud";
 		c.T = g.transform;
@@ -549,32 +514,6 @@ internal static partial class Backpack
 		}
 		Vector3 size = parent.InverseTransformVector(all.Value.size);
 		return new Vector2(Mathf.Abs(size.x), Mathf.Abs(size.y));
-	}
-
-	// fading out: the particles stop coming (those there fade on their own), the flat one fades
-	private static void FadeCloud(CloudBack c, float a)
-	{
-		if (c == null || c.T == null || c.T.WasCollected)
-		{
-			return;
-		}
-		if (c.Particles != null)
-		{
-			if (a < 1f && c.Alpha >= 1f)
-			{
-				foreach (ParticleSystem ps in c.Particles)
-				{
-					ps.Stop(true, ParticleSystemStopBehavior.StopEmitting);
-				}
-			}
-		}
-		else if (c.Flat != null)
-		{
-			Color k = c.Flat.color;
-			k.a = 0.85f * a;
-			c.Flat.color = k;
-		}
-		c.Alpha = a;
 	}
 
 	// ---- the item card ----

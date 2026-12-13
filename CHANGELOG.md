@@ -14,7 +14,9 @@ becomes that version's section, and the release notes on GitHub are taken from i
 - **The VR UI's design language** (`docs/DESIGN_LANGUAGE.md`): the game's own flat UI's palette, font, frames,
   components and motion, read from its assets, and the rule that every VR piece copies its flat counterpart. The VR
   UI's colours (cards, page buttons, the watch) switch from lavender and indigo to the game's navy, lavender-white
-  and gold. `docs/HUD_TO_VR.md`: how each part of the 2D HUD moves into VR, proposed changes first.
+  and gold. `docs/HUD_TO_VR.md`: how each part of the 2D HUD moves into VR, proposed changes first. Notices (the
+  backpack's "no") are in the game's toast look instead of the tool wheel cloud: its own band and gold line sprites
+  when loaded, light text, in over a second and out over a second.
 
 - **A watch on your left wrist** ([UI] `Watch`, on): by default the red fitness watch (`[UI] WatchModel2`; Worn
   draws the one your character wears, else the Gray Watch), riding your forearm like a real watch (the wrist bends
@@ -105,7 +107,7 @@ becomes that version's section, and the release notes on GitHub are taken from i
   item, and nothing is used if you stop sooner) (the trigger doesn't reach the game while you hold an item);
   anything refused (part of a stack with no free slot, not food, can't be used) gets one clear "no": two short sharp
   pulses, the game's own can't-drop sound, the item shaking before it flies back, and a few words on what to do
-  instead on the game's tool wheel cloud (its real particle effect, without its flashes), coming out of the bag
+  instead on a notice in the game's toast look (its blue band with the gold lines, fading in and out), coming out of the bag
   where the items aren't (in front of it, or above it when the items are in front), drawn over everything. The
   game's own inventory is opened once out of sight the first time the bag comes out, for eating, dropping and
   buying. `[UI] Backpack`, `BackpackItemSize`, `BackpackItemsPlace2`, `BackpackLayout2`, `BackpackPanelGap`,

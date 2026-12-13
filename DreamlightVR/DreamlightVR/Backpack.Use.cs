@@ -596,14 +596,15 @@ internal static partial class Backpack
 	private static readonly float[] noPulseAt = { -1f, -1f };
 	private static Transform noLabel;
 	private static TextMeshPro noText;
-	private static float noUntil;
+	private static float noUntil, noShownAt;
 	private static bool noSoundLogged;
-	private static CloudBack noBack;
-	private const float NoPulse = 0.06f, NoGap = 0.08f, NoLabelTime = 2f, ShakeTime = 0.3f;
+	private static Toast noBack;
+	// the notice: in over a second (quick at first), 2 s full, out over a second (Toast)
+	private const float NoPulse = 0.06f, NoGap = 0.08f, NoLabelTime = 2f + 2f * Toast.FadeTime, ShakeTime = 0.3f;
 	private const string NotReady = "Not ready yet";
 
 	// refused: two short pulses, the game's own "can't drop" sound (BackpackContent.failDropOnClickSfx), and what to do
-	// instead, on a small panel in your view for a moment (wherever you threw)
+	// instead, on a notice in the game's toast look in your view for a moment (wherever you threw)
 	private static void No(Hand h, string why)
 	{
 		Controls.Haptic(h, 0.8f, NoPulse);
@@ -644,7 +645,7 @@ internal static partial class Backpack
 			g.layer = UiPass.Layer;
 			noLabel = g.transform;
 			noText = Text(noLabel, "", 0.2f, new Vector2(0.4f, 0.08f), Vector3.zero);
-			noText.color = Color.white;
+			noText.color = UiLook.Frame;
 			// drawn over everything, after the bag and the slots
 			OnTop(noText, 4501);
 		}
@@ -652,11 +653,12 @@ internal static partial class Backpack
 		bool was = noLabel.gameObject.activeSelf;
 		noLabel.gameObject.SetActive(true);
 		noText.text = why;
-		// the tool cloud behind the whole text (it faces away from you: +z is further), sized to it
-		noBack = CoverTexts(noBack, noLabel, 4500, noText);
+		// the toast behind the whole text (it faces away from you: +z is further), sized to it
+		noBack = Toast.Behind(noBack, noLabel, 4499, TextBox(0f, noText));
 		if (!was)
 		{
 			noLabel.position = NoSpot();
+			noShownAt = Time.unscaledTime;
 		}
 		noUntil = Time.unscaledTime + NoLabelTime;
 	}
@@ -691,11 +693,9 @@ internal static partial class Backpack
 		{
 			noLabel.rotation = Quaternion.LookRotation(look, Vector3.up);
 		}
-		float a = Mathf.Clamp01((noUntil - now) / 0.4f);
-		Color c = noText.color;
-		c.a = a;
-		noText.color = c;
-		FadeCloud(noBack, a);
+		float a = Toast.Alpha(noShownAt, noUntil, now);
+		noText.color = UiLook.Faded(UiLook.Frame, a);
+		noBack?.Fade(a);
 	}
 
 	// 0.6 m in front of your eyes, a little below the middle of your view
