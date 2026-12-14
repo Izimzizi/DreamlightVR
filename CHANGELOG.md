@@ -11,6 +11,12 @@ becomes that version's section, and the release notes on GitHub are taken from i
 
 ### Added
 
+- **Items fly into the backpack** (`[UI] BackpackGainFlight`, on): an item you gain (picked up, harvested, fished,
+  given, a reward) flies as its 3D model from your hand over your shoulder into the bag, with a light buzz; several
+  of the same at once fly as one. Not while the bag is out or a menu is open. **Item card on the watch**
+  (`[UI] WatchItemCard`, on): while you look at the watch, a small card shows the item's icon, name and amount. The
+  collection reminder is now a note from the watch too.
+
 - **Notes from the watch** (`[UI] WatchNotes`, on): the game's pop-ups (level up, friendship, quests and duties done,
   unlocks, currency gained, new items) buzz your left wrist and rise from the watch when you look at it, with the
   game's icon and text in the shared notice look; while the wrist is down a badge in the game's notification orange

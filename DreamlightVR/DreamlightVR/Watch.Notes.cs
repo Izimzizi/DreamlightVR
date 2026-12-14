@@ -16,6 +16,8 @@ namespace DreamlightVR;
 //  - Currency gained: the HUD's "+50" (CurrencyGainNotificationItem.PlayNotification: the currency, its new total and
 //    the gain), only the HUD's own (under the HUD, not a shop's).
 //  - New items (clothing, furniture, critters, mount gear, decoration sets): HudNewItem.Setup (its title and icon).
+//  - The collection reminder (new collection entries): HudCollectionReminder.Show (its ReminderStringID, the text
+//    its label is given); the same text again within half a minute is not a new note.
 // All are postfixes on methods taking classes and plain numbers (no structs). Each one buzzes the watch's wrist
 // (the off hand) as it comes; the game still plays its own sound, as it still runs its own pop-ups, only drawn at no
 // size on the flat screen (their HUD parts scaled to zero while this is on, given back when it is off). The notes
@@ -23,6 +25,8 @@ namespace DreamlightVR;
 // first, in the shared notice look (Notice.cs: [UI] NoticeLook) with the game's icon and text; while it is down the
 // watch shows the game's new-notification badge (orange dot in a lavender ring, icon_notification's colours) with how
 // many wait.
+// Everyday pick-ups (Backpack.Gains.cs) are not notes: a small card (ItemCard: icon, name, "+n") shows on the watch
+// only while it is bright ([UI] WatchItemCard), lower and smaller than a note, and is never queued or counted.
 internal static partial class Watch
 {
 	private sealed class Note
@@ -32,15 +36,27 @@ internal static partial class Watch
 		public Rect Uv = new Rect(0f, 0f, 1f, 1f);
 	}
 
+	// a note drawn: its text and icon in the shared notice look, rising from the display to Rise over it
+	private sealed class NoteView
+	{
+		public string Name;
+		public float Rise, Scale;
+		public int Queue;
+		public Transform T, Icon;
+		public TextMeshPro Text;
+		public Notice Back;
+		public Material IconMat;
+		public Gameloft.UI.AsyncRawImage Loader;
+		public Note Now;
+		public float At;
+	}
+
 	private static readonly Queue<Note> notes = new Queue<Note>();
-	private static Transform noteT, noteIcon;
-	private static TextMeshPro noteText;
-	private static Notice noteBack;
-	private static Material noteIconMat;
-	private static Gameloft.UI.AsyncRawImage noteLoader;
-	private static Note noteNow;
-	private static float noteAt;
+	private static readonly NoteView noteView = new NoteView { Name = "VR_WatchNote", Rise = 0.06f, Scale = 0.6f, Queue = 4600 };
+	private static readonly NoteView cardView = new NoteView { Name = "VR_WatchItemCard", Rise = 0.035f, Scale = 0.45f, Queue = 4590 };
 	private static int notesLogged;
+	private static string reminderLast;
+	private static float reminderAt = -100f;
 	// the HUD parts drawn at no size while the notes are on, and their sizes before
 	private static readonly Dictionary<IntPtr, Vector3> flatHidden = new Dictionary<IntPtr, Vector3>();
 	// the badge on the display
@@ -54,6 +70,7 @@ internal static partial class Watch
 			h.Patch(AccessTools.Method(typeof(HudNotifications), "ShowNotification"), postfix: new HarmonyMethod(typeof(Watch), nameof(NotificationPost)));
 			h.Patch(AccessTools.Method(typeof(CurrencyGainNotificationItem), "PlayNotification"), postfix: new HarmonyMethod(typeof(Watch), nameof(CurrencyPost)));
 			h.Patch(AccessTools.Method(typeof(global::HudNewItem), "Setup"), postfix: new HarmonyMethod(typeof(Watch), nameof(NewItemPost)));
+			h.Patch(AccessTools.Method(typeof(global::HudCollectionReminder), "Show"), postfix: new HarmonyMethod(typeof(Watch), nameof(ReminderPost)));
 		}
 		catch (Exception ex)
 		{
@@ -131,6 +148,47 @@ internal static partial class Watch
 		}
 	}
 
+	private static void ReminderPost(global::HudCollectionReminder __instance)
+	{
+		try
+		{
+			if (!NotesOn || __instance == null)
+			{
+				return;
+			}
+			string id = __instance.ReminderStringID;
+			string text = string.IsNullOrEmpty(id) ? "" : Mdl.LocalizationManager.FromStringID(id, (Gameloft.Localization.Formatter.IResolver)null, null);
+			if (string.IsNullOrEmpty(text) || (text == reminderLast && Time.unscaledTime - reminderAt < 30f))
+			{
+				return;
+			}
+			reminderLast = text;
+			reminderAt = Time.unscaledTime;
+			Add(new Note { Title = text }, "collection reminder " + id, 0.3f);
+		}
+		catch (Exception ex)
+		{
+			Plugin.L.LogWarning("Watch: the collection reminder: " + ex.Message);
+		}
+	}
+
+	/// <summary>Backpack.Gains: an everyday pick-up. Shown on the watch only while it is bright; never queued.</summary>
+	public static void ItemCard(string name, int amount, string iconAddress)
+	{
+		if (!Plugin.Watch.Value || !Plugin.WatchItemCard.Value || !Shown || !Gestures.WristLook || bright < 0.9f)
+		{
+			return;
+		}
+		try
+		{
+			ShowNote(cardView, new Note { Title = "+" + amount + "  " + name, IconAddress = iconAddress });
+		}
+		catch (Exception ex)
+		{
+			Plugin.L.LogWarning("Watch: an item card: " + ex.Message);
+		}
+	}
+
 	// a note in: the wrist buzzes (light), it waits its turn
 	private static void Add(Note n, string what, float strength)
 	{
@@ -147,87 +205,93 @@ internal static partial class Watch
 	private static void Notes()
 	{
 		HideFlat(NotesOn);
+		ViewTick(cardView);
 		if (!NotesOn)
 		{
 			notes.Clear();
-			EndNote();
+			EndNote(noteView);
 			Badge(0);
 			return;
 		}
-		if (noteNow != null && (noteBack == null || noteBack.Done))
+		if (noteView.Now == null && notes.Count > 0 && Gestures.WristLook && bright > 0.9f)
 		{
-			EndNote();
+			ShowNote(noteView, notes.Dequeue());
 		}
-		if (noteNow == null && notes.Count > 0 && Gestures.WristLook && bright > 0.9f)
-		{
-			StartNote(notes.Dequeue());
-		}
-		if (noteNow != null)
-		{
-			NoteTick();
-		}
-		Badge(noteNow == null ? notes.Count : 0);
+		ViewTick(noteView);
+		Badge(noteView.Now == null ? notes.Count : 0);
 	}
 
-	private static void StartNote(Note n)
+	private static void ViewTick(NoteView v)
 	{
-		noteNow = n;
-		noteAt = Time.unscaledTime;
-		if (noteT == null || noteT.WasCollected)
+		if (v.Now != null && (v.Back == null || v.Back.Done))
 		{
-			GameObject g = new GameObject("VR_WatchNote");
+			EndNote(v);
+		}
+		if (v.Now != null)
+		{
+			NoteTick(v);
+		}
+	}
+
+	private static void ShowNote(NoteView v, Note n)
+	{
+		v.Now = n;
+		v.At = Time.unscaledTime;
+		if (v.T == null || v.T.WasCollected)
+		{
+			GameObject g = new GameObject(v.Name);
 			g.layer = UiPass.Layer;
 			KeepOnReset.Keep(g);
-			noteT = g.transform;
-			noteText = UiLook.Text(noteT, "", 0.16f, new Vector2(0.3f, 0.06f), Vector3.zero);
-			noteText.alignment = TextAlignmentOptions.Left;
-			UiLook.OnTop(noteText, 4601);
+			v.T = g.transform;
+			v.Text = UiLook.Text(v.T, "", 0.16f, new Vector2(0.3f, 0.06f), Vector3.zero);
+			v.Text.alignment = TextAlignmentOptions.Left;
+			UiLook.OnTop(v.Text, v.Queue + 1);
 			GameObject q = GameObject.CreatePrimitive(PrimitiveType.Quad);
 			Object.Destroy(q.GetComponent<Collider>());
 			q.name = "Icon";
 			q.layer = UiPass.Layer;
-			noteIcon = q.transform;
-			noteIcon.SetParent(noteT, false);
-			noteIconMat = UiLook.OnTopMaterial(4601, Color.white);
-			q.GetComponent<MeshRenderer>().sharedMaterial = noteIconMat;
+			v.Icon = q.transform;
+			v.Icon.SetParent(v.T, false);
+			v.IconMat = UiLook.OnTopMaterial(v.Queue + 1, Color.white);
+			q.GetComponent<MeshRenderer>().sharedMaterial = v.IconMat;
 		}
-		noteT.gameObject.SetActive(true);
+		v.T.gameObject.SetActive(true);
 		string text = "<b>" + (n.Title ?? "") + "</b>" + (string.IsNullOrEmpty(n.Sub) ? "" : "\n<size=80%>" + n.Sub + "</size>");
-		noteText.text = text;
-		noteText.rectTransform.sizeDelta = new Vector2(0.3f, 0.06f);
-		Vector2 pref = noteText.GetPreferredValues(text, 0.3f, 0f);
-		noteText.rectTransform.sizeDelta = new Vector2(Mathf.Min(0.3f, pref.x), pref.y);
+		v.Text.text = text;
+		v.Text.rectTransform.sizeDelta = new Vector2(0.3f, 0.06f);
+		Vector2 pref = v.Text.GetPreferredValues(text, 0.3f, 0f);
+		v.Text.rectTransform.sizeDelta = new Vector2(Mathf.Min(0.3f, pref.x), pref.y);
 		// the icon left of the text, as tall as two lines
 		float icon = Mathf.Max(0.03f, Mathf.Min(0.05f, pref.y));
-		noteText.transform.localPosition = new Vector3(icon * 0.6f, 0f, 0f);
-		noteIcon.localPosition = new Vector3(-noteText.rectTransform.sizeDelta.x * 0.5f, 0f, 0f);
-		noteIcon.localScale = new Vector3(icon, icon, 1f);
-		noteIconMat.mainTexture = n.Tex;
-		noteIconMat.mainTextureOffset = n.Uv.position;
-		noteIconMat.mainTextureScale = n.Uv.size;
-		noteIcon.gameObject.SetActive(n.Tex != null);
+		v.Text.transform.localPosition = new Vector3(icon * 0.6f, 0f, 0f);
+		v.Icon.localPosition = new Vector3(-v.Text.rectTransform.sizeDelta.x * 0.5f, 0f, 0f);
+		v.Icon.localScale = new Vector3(icon, icon, 1f);
+		v.IconMat.mainTexture = n.Tex;
+		v.IconMat.mainTextureOffset = n.Uv.position;
+		v.IconMat.mainTextureScale = n.Uv.size;
+		v.Icon.gameObject.SetActive(n.Tex != null);
 		if (n.Tex == null && !string.IsNullOrEmpty(n.IconAddress))
 		{
-			LoadNoteIcon(n.IconAddress);
+			LoadNoteIcon(v, n.IconAddress);
 		}
-		noteBack = Notice.Behind(noteBack, noteT, 4599, noteText, false);
+		v.Back = Notice.Behind(v.Back, v.T, v.Queue - 1, v.Text, false);
 	}
 
-	private static void LoadNoteIcon(string address)
+	private static void LoadNoteIcon(NoteView v, string address)
 	{
 		try
 		{
-			if (noteLoader == null || noteLoader.WasCollected)
+			if (v.Loader == null || v.Loader.WasCollected)
 			{
-				GameObject g = new GameObject("VR_WatchNoteIconLoader");
+				GameObject g = new GameObject(v.Name + "IconLoader");
 				Object.DontDestroyOnLoad(g);
 				RawImage raw = g.AddComponent<RawImage>();
-				noteLoader = g.AddComponent<Gameloft.UI.AsyncRawImage>();
-				noteLoader._rawImage = raw;
-				noteLoader._canSetWhileInactive = true;
+				v.Loader = g.AddComponent<Gameloft.UI.AsyncRawImage>();
+				v.Loader._rawImage = raw;
+				v.Loader._canSetWhileInactive = true;
 			}
-			noteLoader._rawImage.texture = null;
-			noteLoader.SetIcon(address);
+			v.Loader._rawImage.texture = null;
+			v.Loader.SetIcon(address);
 		}
 		catch (Exception ex)
 		{
@@ -235,45 +299,45 @@ internal static partial class Watch
 		}
 	}
 
-	// rising from the display over half a second to 6 cm over it, facing you, fading as its look fades
-	private static void NoteTick()
+	// rising from the display over half a second to Rise over it, facing you, fading as its look fades
+	private static void NoteTick(NoteView v)
 	{
 		float s = VRRig.S;
-		float t = Mathf.Clamp01((Time.unscaledTime - noteAt) / 0.5f);
+		float t = Mathf.Clamp01((Time.unscaledTime - v.At) / 0.5f);
 		t = 1f - (1f - t) * (1f - t);
 		Vector3 from = spot != null && !spot.WasCollected ? spot.position : CardBase;
-		noteT.position = from + Vector3.up * ((0.03f + 0.03f * t) * s);
-		noteT.localScale = new Vector3(s, s, s) * 0.6f;
-		Vector3 look = noteT.position - VRRig.I.Head.position;
+		v.T.position = from + Vector3.up * ((0.03f + (v.Rise - 0.03f) * t) * s);
+		v.T.localScale = new Vector3(s, s, s) * v.Scale;
+		Vector3 look = v.T.position - VRRig.I.Head.position;
 		if (look.sqrMagnitude > 1e-6f)
 		{
-			noteT.rotation = Quaternion.LookRotation(look, Vector3.up);
+			v.T.rotation = Quaternion.LookRotation(look, Vector3.up);
 		}
-		if (noteNow.Tex == null && noteLoader != null && !noteLoader.WasCollected && noteLoader.IsReady)
+		if (v.Now.Tex == null && v.Loader != null && !v.Loader.WasCollected && v.Loader.IsReady)
 		{
-			RawImage r = noteLoader._rawImage;
+			RawImage r = v.Loader._rawImage;
 			if (r != null && r.texture != null)
 			{
-				noteNow.Tex = r.texture;
-				noteNow.Uv = r.uvRect;
-				noteIconMat.mainTexture = r.texture;
-				noteIconMat.mainTextureOffset = r.uvRect.position;
-				noteIconMat.mainTextureScale = r.uvRect.size;
-				noteIcon.gameObject.SetActive(true);
+				v.Now.Tex = r.texture;
+				v.Now.Uv = r.uvRect;
+				v.IconMat.mainTexture = r.texture;
+				v.IconMat.mainTextureOffset = r.uvRect.position;
+				v.IconMat.mainTextureScale = r.uvRect.size;
+				v.Icon.gameObject.SetActive(true);
 			}
 		}
-		float a = noteBack.Tick(noteText);
-		noteIconMat.color = new Color(1f, 1f, 1f, a);
+		float a = v.Back.Tick(v.Text);
+		v.IconMat.color = new Color(1f, 1f, 1f, a);
 	}
 
-	private static void EndNote()
+	private static void EndNote(NoteView v)
 	{
-		noteNow = null;
-		noteBack?.Destroy();
-		noteBack = null;
-		if (noteT != null && !noteT.WasCollected)
+		v.Now = null;
+		v.Back?.Destroy();
+		v.Back = null;
+		if (v.T != null && !v.T.WasCollected)
 		{
-			noteT.gameObject.SetActive(false);
+			v.T.gameObject.SetActive(false);
 		}
 	}
 
@@ -286,7 +350,7 @@ internal static partial class Watch
 			flatHidden.Clear();
 			return;
 		}
-		Component[] parts = { hud._hudNotifications, hud._hudItemNotif, hud._currencyNotification };
+		Component[] parts = { hud._hudNotifications, hud._hudItemNotif, hud._currencyNotification, hud._collectionReminder };
 		foreach (Component c in parts)
 		{
 			if (c == null)

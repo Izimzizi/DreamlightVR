@@ -219,6 +219,7 @@ internal static partial class Backpack
 	public static void Tick()
 	{
 		WarmTick();
+		GainTick();
 		if (state == State.Away)
 		{
 			ModelTick();
