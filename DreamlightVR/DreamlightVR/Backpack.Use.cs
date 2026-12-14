@@ -510,6 +510,10 @@ internal static partial class Backpack
 			return;
 		}
 		Controls.Haptic(h, 0.35f, 0.05f);
+		if (what.StartsWith("present"))
+		{
+			PresentOpenedFrom(hd.T != null && !hd.T.WasCollected ? hd.T.position : HandT(h).position);
+		}
 		hd.Amount--;
 		Plugin.L.LogInfo("Backpack: item " + hd.Id + how + what + ", " + hd.Amount + " left in the hand");
 		if (hd.Amount <= 0)

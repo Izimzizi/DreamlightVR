@@ -149,6 +149,7 @@ internal static partial class SettingsMenu
 		Slider("    companion turn (degrees)", Plugin.BackpackCompanionTurn, 5f, -90f, 90f, "0");
 		Slider("    companion tilt (degrees)", Plugin.BackpackCompanionTilt, 5f, -60f, 60f, "0");
 		Toggle("  items fly into the backpack", Plugin.BackpackGainFlight, "Items you gain fly from your hand over your shoulder into the bag, with a light buzz.");
+		Toggle("  presents open in your hands", Plugin.PresentsInHands, "Items come out in front of you; hold a piece to your chest to wear it, let go to put it away. Off: the game's present menu.");
 		Toggle("  note at the pick-up spot", Plugin.PickupNote, "Where an item you gain came from, a note with its icon, name and +amount, for 1.5 s.");
 		Options("  fly back", Plugin.BackpackFlyBack, "Ball: shrinks to a ball and flies over your shoulder. Bag: the whole bag flies back.");
 		Slider("  split: pull for all but one (m)", Plugin.BackpackSplitPull, 0.05f, 0.15f, 0.8f, "0.00");

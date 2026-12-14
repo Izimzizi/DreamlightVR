@@ -109,7 +109,7 @@ internal static class ScreenPlace
 		try
 		{
 			// the game's inventory opened out of sight for the backpack (Backpack.Menu.cs) isn't shown
-			top = Backpack.Warming ? null : FindTop();
+			top = Backpack.Warming || Backpack.PresentActive ? null : FindTop();
 		}
 		catch
 		{

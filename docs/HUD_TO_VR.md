@@ -39,7 +39,11 @@ In order of work. Decisions taken by Izimzizi are marked **(decided)**.
    drops), anything you walk up to and do (PlayerTask.Execute's target: picking up, harvesting, a chest, a
    villager), the fishing line's end (FishingLine.UpdatePoints); otherwise your hand. Opening a clothing bag shows
    the game's PresentPopUp, a menu (the present opening, the items revealed with a preview, Equip and Close), not a
-   notification: to be made a VR reveal of its own.
+   notification. watch20 ([UI] PresentsInHands, `Backpack.Present.cs`): the
+   menu stays hidden and the present opens in your hands (the items are already granted when it shows); its items
+   rise out as 3D models; one held to the chest for 0.4 s is put on (PresentPopUp.Equip), let go it goes away (over
+   the shoulder for backpack items); when all are gone the game's Close runs. Taking a worn piece back off isn't
+   offered: the menu has no "unequip", only the next Equip.
 6. **Timers** (timed events, obstacle course, guardian trials) are projected from the watch like a hologram that
    stays on until the timer runs out, even when not looked at. **(decided)**
 7. **Menus open from a tablet taken from the hip.** It replaces the menu bar (MainMenuBar) and the inventory, map

@@ -11,6 +11,11 @@ becomes that version's section, and the release notes on GitHub are taken from i
 
 ### Added
 
+- **Presents open in your hands** (`[UI] PresentsInHands`, on): a clothing bag, chest or gift no longer opens the
+  flat present menu. The items come out in front of you as 3D models; hold a piece against your chest until the ring
+  fills to put it on, let go of an item to put it away (backpack items fly over your shoulder into the bag). When
+  every item is gone the game's own Close runs. If anything fails the flat menu comes back.
+
 - **Items fly into the backpack** (`[UI] BackpackGainFlight`, on): an item you gain (picked up, harvested, fished,
   given, a reward) flies as its 3D model from your hand over your shoulder into the bag, with a light buzz; several
   of the same at once fly as one. Not while the bag is out. The collection reminder is now a note from the watch

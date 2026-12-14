@@ -56,7 +56,7 @@ public partial class Plugin
 	internal static ConfigEntry<float> MenuRepeatDelay, MenuRepeatRate, StickDeadzone;
 
 	// [UI]: screens, panels, prompts, the tool ring and the backpack
-	internal static ConfigEntry<bool> Backpack, BackpackGainFlight, PickupNote;
+	internal static ConfigEntry<bool> Backpack, BackpackGainFlight, PickupNote, PresentsInHands;
 	internal static ConfigEntry<float> BackpackItemSize, BackpackFloatDistance, BackpackTakeAllHold, BackpackThrowSpeed, BackpackUseHold, BackpackEatHold;
 	internal static ConfigEntry<float> BackpackCompanionX, BackpackCompanionY, BackpackCompanionZ, BackpackCompanionTurn, BackpackCompanionTilt, BackpackCardOpacity, BackpackSplitPull, BackpackCloudRadius /* BackpackCloudRadius2 */, BackpackCloudBand /* BackpackCloudBand2 */, BackpackCloudPuff /* BackpackCloudPuff2 */, BackpackCloudCount /* BackpackCloudCount2 */, BackpackCloudSpeed /* BackpackCloudSpeed2 */, BackpackCloudLife, BackpackCloudEvery;
 	internal static ConfigEntry<string> BackpackHold, BackpackHoldTurn, BackpackItemsPlace /* BackpackItemsPlace2 */, BackpackItemCard, BackpackCardStyle, BackpackCompanionPlace, BackpackFlyBack, BackpackHoverMotion, BackpackMarkerPlace, NoticeLook, BackpackSlotLook /* BackpackSlotLook2 */, BackpackLayout /* BackpackLayout2 */;
@@ -365,6 +365,7 @@ public partial class Plugin
 		BackpackCompanionTurn = ui.Number("BackpackCompanionTurn", 0f, "The companion's slots face you, then turned this much more (degrees; + to your right).");
 		BackpackCompanionTilt = ui.Number("BackpackCompanionTilt", 0f, "The companion's slots tipped (degrees; + their top away from you).");
 		BackpackGainFlight = ui.Flag("BackpackGainFlight", true, "Items you gain (picked up, harvested, fished, given...) fly from your hand over your shoulder into the backpack, with a light buzz.");
+		PresentsInHands = ui.Flag("PresentsInHands", true, "Presents (clothing bags, chests, gifts) open in your hands instead of the game's present menu: the items come out in front of you; hold a piece against your chest to put it on, let go to put it away. Off: the game's menu.");
 		PickupNote = ui.Flag("PickupNote", true, "A note where an item you gain came from: its icon, name and +amount, facing you for 1.5 s.");
 		BackpackFlyBack = ui.Choice("BackpackFlyBack", "Ball", "A bag left behind when you walk away goes back to your back: Ball = it shrinks to a small ball and flies over your shoulder, Bag = the whole bag flies back in an arc.", "Ball", "Bag");
 		BackpackCardOpacity = ui.Number("BackpackCardOpacity", 0.7f, "How solid the item card is (0 = see-through, 1 = solid); its texts and pictures stay solid.");

@@ -42,6 +42,11 @@ internal static partial class Backpack
 	/// <summary>That hand's grip and trigger belong to the bag: it holds it, or it is near the bag left in the world.</summary>
 	public static bool OwnsHand(Hand h)
 	{
+		// a present open in your hands (Backpack.Present.cs) has both
+		if (PresentActive)
+		{
+			return true;
+		}
 		if (state == State.InHand && h == holder)
 		{
 			return true;
@@ -220,6 +225,7 @@ internal static partial class Backpack
 	{
 		WarmTick();
 		GainTick();
+		PresentTick();
 		if (state == State.Away)
 		{
 			ModelTick();

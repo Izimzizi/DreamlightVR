@@ -1,0 +1,683 @@
+using System;
+using System.Collections.Generic;
+using Definitions.Items;
+using HarmonyLib;
+using Mdl.Ui;
+using Mdl.Ui.PresentPopup;
+using Mdl.Utils;
+using TMPro;
+using UnityEngine;
+using UnityEngine.ResourceManagement.AsyncOperations;
+using Object = UnityEngine.Object;
+
+namespace DreamlightVR;
+
+// Presents open in your hands ([UI] PresentsInHands), instead of the game's present menu (PresentPopUp: a clothing
+// bag, a chest, a gift, opened from the backpack or given).
+//
+// What the game's code shows: the menu is pushed once the present has been opened (the bag's "item removed" and the
+// contents' "item added" come first, watch17's log), so the items are already yours when it shows: it only shows them
+// (PresentPopUpParam.Rewards; its RewardItems bundle of RewardItemViewModel: the item, its name and icon), plays the
+// opening (OnScreenClicked: open, then reveal; SkipOpening), and offers Equip (PresentPopUp.Equip of the item's view
+// model: clothing through AvatarCustomization.SelectClothes, a character skin, a companion, a tool skin;
+// CanBeEquipped / IsEquipped say which) and Close (OnCloseClicked). Its Update reads any button: a click opens or
+// skips, the cancel button closes.
+//
+// Here (postfix on PresentPopUp.OnPush, prefix on its Update; no struct arguments): its canvases are switched off
+// (given back when it closes, as for the hidden inventory: Backpack.Menu.cs) and its Update doesn't run, so your
+// buttons don't close it. The game isn't counted as in a menu meanwhile (Game, ScreenPlace) and both hands are the
+// present's (OwnsHand).
+//  - The present: where you opened it (the item in your hand, from the backpack: already opened by the trigger hold
+//    there) or 0.45 m in front of you; one not opened yet opens with a trigger held at it for [UI] BackpackUseHold
+//    (the same rumble and filling ring). The game's own opening and reveal sounds play.
+//  - The items rise out of it in an arc in front of you as their models (as the bag draws its items; else their
+//    icon), their name above the one your hand is at.
+//  - Grip at one to take it. Hold it against your chest for 0.4 s (the ring fills): it is put on (the game's Equip;
+//    refused, the "no", when the game says it can't be). Let go anywhere else: it goes away (backpack items over the
+//    shoulder into the bag, the rest up and away to the wardrobe or storage they are already in), a light buzz.
+//    Taking back a piece once put on isn't done: the game's code has no "take off" here, only the next Equip.
+//  - When every item has gone (or 60 s without a hand near them), the game's own Close runs (OnCloseClicked), as the
+//    flat Close button.
+// Anything failing gives the flat menu back on the screen.
+internal static partial class Backpack
+{
+	private sealed class Gift
+	{
+		public int Id, Amount;
+		public string Name, Prefab, Icon;
+		public IRewardItemViewModel Vm;
+		public Transform T, Model;
+		public TextMeshPro Label;
+		public AsyncOperationHandle<GameObject> Handle;
+		public bool Loading;
+		public Vector3 Home;
+		public Hand? HeldBy;
+		public float ChestAt = -1f;
+		public MeshRenderer[] Ring;
+		// going away: since then, to where (backpack: over the shoulder)
+		public float GoneAt = -1f;
+		public bool ToBag;
+		public Vector3 GoneFrom;
+	}
+
+	private static PresentPopUp present;
+	private static readonly List<Gift> gifts = new List<Gift>();
+	private static readonly List<Canvas> presentHidden = new List<Canvas>();
+	private static Transform presentT;
+	private static MeshRenderer[] presentRing;
+	private static bool presentOpen, presentClosing;
+	private static float presentAt, presentChargeAt = -1f, presentIdleAt;
+	private static Hand presentChargeHand;
+	// the last present opened from the backpack: the hand, where, when
+	private static Vector3 presentFrom;
+	private static float presentFromAt = -10f;
+
+	/// <summary>The VR present is showing: the game's menu is hidden, both hands are the present's.</summary>
+	public static bool PresentActive => present != null;
+
+	public static void PatchPresent(Harmony h)
+	{
+		try
+		{
+			h.Patch(AccessTools.Method(typeof(PresentPopUp), "OnPush"), postfix: new HarmonyMethod(typeof(Backpack), nameof(PresentPushPost)));
+			h.Patch(AccessTools.Method(typeof(PresentPopUp), "Update"), prefix: new HarmonyMethod(typeof(Backpack), nameof(PresentUpdatePre)));
+		}
+		catch (Exception ex)
+		{
+			Plugin.L.LogWarning("Backpack: the present patches not installed: " + ex.Message);
+		}
+	}
+
+	// Use (Backpack.Use.cs): a present opened from the bag with the trigger
+	private static void PresentOpenedFrom(Vector3 at)
+	{
+		presentFrom = at;
+		presentFromAt = Time.unscaledTime;
+	}
+
+	private static bool PresentUpdatePre(PresentPopUp __instance) => present == null || __instance == null || __instance.Pointer != present.Pointer;
+
+	private static void PresentPushPost(PresentPopUp __instance)
+	{
+		try
+		{
+			if (!Plugin.PresentsInHands.Value || !VRRig.Ready || __instance == null || present != null)
+			{
+				return;
+			}
+			present = __instance;
+			// the bag goes away: the present has your hands
+			if (state != State.Away)
+			{
+				PutAway();
+			}
+			presentOpen = presentClosing = false;
+			presentAt = presentIdleAt = Time.unscaledTime;
+			presentChargeAt = -1f;
+			HidePresentMenu();
+			ReadGifts();
+			Transform head = VRRig.I.Head;
+			Quaternion yaw = Quaternion.Euler(0f, head.eulerAngles.y, 0f);
+			bool fromHand = Time.unscaledTime - presentFromAt < 3f;
+			Vector3 at = fromHand ? presentFrom : head.position + yaw * new Vector3(0f, -0.25f, 0.45f) * VRRig.S;
+			int presentId = 0;
+			try
+			{
+				presentId = __instance._param != null ? __instance._param.LootPresentItem.ItemID : 0;
+			}
+			catch
+			{
+			}
+			MakePresent(presentId, at);
+			Plugin.L.LogInfo("Backpack: the game's present menu, in your hands instead: present " + presentId + ", " + gifts.Count + " item(s)"
+				+ (fromHand ? ", opened from the bag" : ", to open"));
+			if (fromHand)
+			{
+				OpenPresent();
+			}
+		}
+		catch (Exception ex)
+		{
+			Warn("present", ex);
+			PresentFallback();
+		}
+	}
+
+	private static void HidePresentMenu()
+	{
+		foreach (Canvas c in present.GetComponentsInChildren<Canvas>(true))
+		{
+			if (c.enabled)
+			{
+				c.enabled = false;
+				presentHidden.Add(c);
+			}
+		}
+	}
+
+	private static void ShowPresentMenu()
+	{
+		foreach (Canvas c in presentHidden)
+		{
+			if (c != null && !c.WasCollected)
+			{
+				c.enabled = true;
+			}
+		}
+		presentHidden.Clear();
+	}
+
+	private static void ReadGifts()
+	{
+		gifts.Clear();
+		var amounts = new Dictionary<int, int>();
+		try
+		{
+			var rewards = present._param?.Rewards;
+			if (rewards != null)
+			{
+				for (int i = 0; i < rewards.Count; i++)
+				{
+					var r = rewards[i]?.ItemReward;
+					if (r != null)
+					{
+						amounts.TryGetValue(r.Id, out int n);
+						amounts[r.Id] = n + r.Amount;
+					}
+				}
+			}
+		}
+		catch
+		{
+		}
+		var bundle = present.RewardItems?.TryCast<RewardBundleViewModel>();
+		var items = bundle?._items;
+		if (items == null)
+		{
+			throw new Exception("no reward list");
+		}
+		ItemDatabase db = ItemDatabase.Instance;
+		for (int i = 0; i < items.Count; i++)
+		{
+			IRewardItemViewModel vm = items[i];
+			RewardItemViewModel rv = vm?.TryCast<RewardItemViewModel>();
+			if (rv == null)
+			{
+				continue;
+			}
+			var g = new Gift { Vm = vm, Id = rv._item.ItemID, Name = rv._displayname, Icon = rv._icon };
+			amounts.TryGetValue(g.Id, out g.Amount);
+			try
+			{
+				IItemData d = db.GetItemData(rv._item);
+				if (d != null)
+				{
+					g.Prefab = d.PrefabAddress;
+					g.Icon ??= d.IconAddress;
+					if (string.IsNullOrEmpty(g.Name))
+					{
+						g.Name = Localized(d.DisplayName);
+					}
+				}
+				g.ToBag = ItemExtensions.IsBackpackItem(rv._item);
+			}
+			catch
+			{
+			}
+			gifts.Add(g);
+		}
+	}
+
+	private static void MakePresent(int id, Vector3 at)
+	{
+		GameObject g = new GameObject("VR_Present");
+		KeepOnReset.Keep(g);
+		presentT = g.transform;
+		presentT.position = at;
+		string prefab = null;
+		try
+		{
+			prefab = id != 0 ? ItemDatabase.Instance.GetItemData(new Item(id))?.PrefabAddress : null;
+		}
+		catch
+		{
+		}
+		if (!string.IsNullOrEmpty(prefab))
+		{
+			var holder = new Gift { Prefab = prefab, T = presentT };
+			holder.Handle = MdlAddressables.LoadAssetAsync<GameObject>((Il2CppSystem.Object)(Il2CppSystem.String)prefab);
+			holder.Loading = true;
+			presentModel = holder;
+		}
+	}
+
+	private static Gift presentModel;
+
+	// the present opens: the game's sounds, the items rise out of it
+	private static void OpenPresent()
+	{
+		presentOpen = true;
+		try
+		{
+			GameObject on = Game.LocalPlayer != null && !Game.LocalPlayer.WasCollected ? Game.LocalPlayer.gameObject : present.gameObject;
+			present._sfxOpenPresentEvent?.Post(on);
+			present._sfxRevealItem?.Post(on);
+		}
+		catch
+		{
+		}
+		Transform head = VRRig.I.Head;
+		Quaternion yaw = Quaternion.Euler(0f, head.eulerAngles.y, 0f);
+		float s = VRRig.S;
+		int n = gifts.Count;
+		for (int i = 0; i < n; i++)
+		{
+			Gift g = gifts[i];
+			// an arc in front of you at chest height, 0.12 m apart
+			float x = (i - (n - 1) * 0.5f) * 0.14f;
+			float z = 0.42f - Mathf.Abs(x) * 0.25f;
+			g.Home = head.position + yaw * new Vector3(x, -0.22f, z) * s;
+			GameObject go = new GameObject("VR_PresentItem");
+			KeepOnReset.Keep(go);
+			g.T = go.transform;
+			g.T.position = presentT.position;
+			g.Label = UiLook.Text(g.T, (string.IsNullOrEmpty(g.Name) ? "" : g.Name) + (g.Amount > 1 ? "  x" + g.Amount : ""), 0.12f, new Vector2(0.3f, 0.05f), new Vector3(0f, 0.08f, 0f));
+			UiLook.OnTop(g.Label, 4560);
+			g.Label.gameObject.SetActive(false);
+			if (!string.IsNullOrEmpty(g.Prefab))
+			{
+				g.Handle = MdlAddressables.LoadAssetAsync<GameObject>((Il2CppSystem.Object)(Il2CppSystem.String)g.Prefab);
+				g.Loading = true;
+			}
+			else
+			{
+				GiftIcon(g);
+			}
+		}
+		if (presentT != null && !presentT.WasCollected)
+		{
+			presentT.gameObject.SetActive(false);
+		}
+		Plugin.L.LogInfo("Backpack: the present opened: " + string.Join(", ", gifts.ConvertAll(x => x.Id + " " + x.Name + (x.ToBag ? " (backpack)" : ""))));
+	}
+
+	private static void GiftIcon(Gift g)
+	{
+		Transform card = Card(g.T, "Icon", Plugin.BackpackItemSize.Value);
+		SetIcon(card, g.Icon);
+		RequestIcon(g.Icon);
+		g.Model = card;
+		ToPanelLayer(g.T);
+	}
+
+	/// <summary>Each frame (Tick): the present and its items.</summary>
+	private static void PresentTick()
+	{
+		if (present == null)
+		{
+			return;
+		}
+		try
+		{
+			if (present.WasCollected || !present.isActiveAndEnabled && Time.unscaledTime - presentAt > 1f)
+			{
+				EndPresent("the game closed it");
+				return;
+			}
+			if (presentClosing)
+			{
+				return;
+			}
+			float s = VRRig.S;
+			LoadPresentModels();
+			if (!presentOpen)
+			{
+				PresentCharge();
+				return;
+			}
+			bool any = false;
+			foreach (Gift g in gifts)
+			{
+				if (g.T == null || g.T.WasCollected)
+				{
+					continue;
+				}
+				any = true;
+				GiftTick(g, s);
+			}
+			if (!any || Time.unscaledTime - presentIdleAt > 60f)
+			{
+				ClosePresent(any ? "60 s untouched" : "every item gone");
+			}
+		}
+		catch (Exception ex)
+		{
+			Warn("present", ex);
+			PresentFallback();
+		}
+	}
+
+	private static void LoadPresentModels()
+	{
+		var all = new List<Gift>(gifts);
+		if (presentModel != null)
+		{
+			all.Add(presentModel);
+		}
+		foreach (Gift g in all)
+		{
+			if (!g.Loading || !g.Handle.IsDone || g.T == null || g.T.WasCollected)
+			{
+				continue;
+			}
+			g.Loading = false;
+			GameObject p = g.Handle.Status == AsyncOperationStatus.Succeeded ? g.Handle.Result : null;
+			Transform m = p != null ? ItemModel(p, g.T, g == presentModel ? Plugin.BackpackItemSize.Value * 1.5f : Plugin.BackpackItemSize.Value, g.Prefab) : null;
+			if (m != null)
+			{
+				g.Model = m;
+				ToPanelLayer(g.T);
+			}
+			else if (g != presentModel)
+			{
+				GiftIcon(g);
+			}
+		}
+	}
+
+	// not opened yet: a trigger held at it opens it
+	private static void PresentCharge()
+	{
+		float s = VRRig.S;
+		Transform head = VRRig.I.Head;
+		Vector3 look = presentT.position - head.position;
+		presentT.rotation = Quaternion.LookRotation(new Vector3(look.x, 0f, look.z).sqrMagnitude > 1e-6f ? new Vector3(look.x, 0f, look.z) : Vector3.forward, Vector3.up);
+		foreach (Hand h in new[] { Hand.Main, Hand.Off })
+		{
+			bool near = (HandT(h).position - presentT.position).magnitude < 0.25f * s;
+			if (presentChargeAt < 0f && near && Controls.Pressed(h, Btn.Trigger))
+			{
+				presentChargeAt = Time.unscaledTime;
+				presentChargeHand = h;
+			}
+		}
+		if (presentChargeAt < 0f)
+		{
+			return;
+		}
+		Hand ch = presentChargeHand;
+		if (!Controls.Held(ch, Btn.Trigger))
+		{
+			presentChargeAt = -1f;
+			DotRing(ref presentRing, presentT, 0f, Plugin.BackpackItemSize.Value * 1.5f);
+			return;
+		}
+		float p = Mathf.Clamp01((Time.unscaledTime - presentChargeAt) / Mathf.Max(0.1f, Plugin.BackpackUseHold.Value));
+		DotRing(ref presentRing, presentT, p, Plugin.BackpackItemSize.Value * 1.5f);
+		if (p < 1f)
+		{
+			Controls.Haptic(ch, Mathf.Lerp(0.04f, 0.7f, p * p), Mathf.Max(0.02f, Time.unscaledDeltaTime * 1.5f));
+			return;
+		}
+		presentChargeAt = -1f;
+		Controls.Haptic(ch, 0.4f, 0.06f);
+		OpenPresent();
+	}
+
+	private static Vector3 ChestSpot()
+	{
+		Transform head = VRRig.I.Head;
+		Quaternion yaw = Quaternion.Euler(0f, head.eulerAngles.y, 0f);
+		return head.position + yaw * new Vector3(0f, -0.35f, 0.08f) * VRRig.S;
+	}
+
+	private static void GiftTick(Gift g, float s)
+	{
+		float now = Time.unscaledTime;
+		Transform head = VRRig.I.Head;
+		if (g.GoneAt >= 0f)
+		{
+			float t = Mathf.Clamp01((now - g.GoneAt) / 0.6f);
+			float e = t * t * (3f - 2f * t);
+			Vector3 to;
+			if (g.ToBag)
+			{
+				Quaternion yaw = Quaternion.Euler(0f, head.eulerAngles.y, 0f);
+				Vector3 over = head.position + yaw * new Vector3(0.25f, 0.25f, 0.05f) * s;
+				to = Vector3.Lerp(Vector3.Lerp(g.GoneFrom, over, e), Vector3.Lerp(over, BackSpot(), e), e);
+			}
+			else
+			{
+				to = g.GoneFrom + Vector3.up * (0.8f * e * s);
+			}
+			g.T.position = to;
+			g.T.localScale = Vector3.one * (s * Mathf.Lerp(1f, 0.1f, t * t));
+			if (t >= 1f)
+			{
+				Controls.Haptic(g.ToBag ? Hand.Main : Hand.Off, 0.2f, 0.04f);
+				Object.Destroy(g.T.gameObject);
+				g.T = null;
+			}
+			return;
+		}
+		g.T.localScale = Vector3.one * s;
+		if (g.HeldBy == null)
+		{
+			// rising out of the present to its place, turning slowly
+			float u = Mathf.Clamp01((now - presentAt) / 0.8f);
+			g.T.position = Vector3.Lerp(g.T.position, g.Home, 1f - Mathf.Pow(0.001f, Time.unscaledDeltaTime * (0.5f + u)));
+			g.T.rotation = Quaternion.AngleAxis(now * 30f, Vector3.up);
+			foreach (Hand h in new[] { Hand.Main, Hand.Off })
+			{
+				if (gifts.Exists(x => x.HeldBy == h))
+				{
+					continue;
+				}
+				bool near = (HandT(h).position - g.T.position).magnitude < Plugin.BackpackItemSize.Value * s;
+				if (near)
+				{
+					presentIdleAt = now;
+				}
+				if (near && Controls.Pressed(h, Btn.Grip))
+				{
+					g.HeldBy = h;
+					Controls.Haptic(h, 0.3f, 0.03f);
+					break;
+				}
+			}
+		}
+		else
+		{
+			Hand h = g.HeldBy.Value;
+			presentIdleAt = now;
+			g.T.position = HandT(h).position;
+			g.T.rotation = HandT(h).rotation;
+			if (!Controls.Held(h, Btn.Grip))
+			{
+				g.HeldBy = null;
+				g.ChestAt = -1f;
+				DotRing(ref g.Ring, g.T, 0f, Plugin.BackpackItemSize.Value);
+				g.GoneAt = now;
+				g.GoneFrom = g.T.position;
+				Plugin.L.LogInfo("Backpack: present item " + g.Id + " let go: " + (g.ToBag ? "into the bag" : "away"));
+				return;
+			}
+			Wear(g, h, s);
+		}
+		bool hover = g.HeldBy != null || (HandT(Hand.Main).position - g.T.position).magnitude < Plugin.BackpackItemSize.Value * 1.5f * s
+			|| (HandT(Hand.Off).position - g.T.position).magnitude < Plugin.BackpackItemSize.Value * 1.5f * s;
+		if (g.Label != null && g.Label.gameObject.activeSelf != hover)
+		{
+			g.Label.gameObject.SetActive(hover);
+		}
+		if (hover && g.Label != null)
+		{
+			Vector3 look = g.Label.transform.position - head.position;
+			g.Label.transform.rotation = Quaternion.LookRotation(look, Vector3.up);
+			g.Label.transform.position = g.T.position + Vector3.up * (0.08f * s);
+		}
+	}
+
+	// held against the chest for 0.4 s: put on
+	private static void Wear(Gift g, Hand h, float s)
+	{
+		bool atChest = (g.T.position - ChestSpot()).magnitude < 0.2f * s;
+		if (!atChest)
+		{
+			if (g.ChestAt >= 0f)
+			{
+				g.ChestAt = -1f;
+				DotRing(ref g.Ring, g.T, 0f, Plugin.BackpackItemSize.Value);
+			}
+			return;
+		}
+		if (g.ChestAt == -2f)
+		{
+			return;
+		}
+		if (g.ChestAt < 0f)
+		{
+			bool can = false;
+			try
+			{
+				can = present.CanBeEquipped(g.Vm) && !present.IsEquipped(g.Vm);
+			}
+			catch
+			{
+			}
+			if (!can)
+			{
+				g.ChestAt = -2f;
+				No(h, "Can't be worn");
+				return;
+			}
+			g.ChestAt = Time.unscaledTime;
+		}
+		float p = Mathf.Clamp01((Time.unscaledTime - g.ChestAt) / 0.4f);
+		DotRing(ref g.Ring, g.T, p, Plugin.BackpackItemSize.Value);
+		if (p < 1f)
+		{
+			Controls.Haptic(h, Mathf.Lerp(0.04f, 0.7f, p * p), Mathf.Max(0.02f, Time.unscaledDeltaTime * 1.5f));
+			return;
+		}
+		g.ChestAt = -2f;
+		DotRing(ref g.Ring, g.T, 0f, Plugin.BackpackItemSize.Value);
+		try
+		{
+			present.Equip(g.Vm);
+			Controls.Haptic(h, 0.5f, 0.08f);
+			Plugin.L.LogInfo("Backpack: present item " + g.Id + " put on (the game's Equip)");
+		}
+		catch (Exception ex)
+		{
+			Warn("equip", ex);
+			No(h, "Can't be worn");
+		}
+	}
+
+	// a ring of dots round a thing (as the held item's: Ring), that part shown
+	private static void DotRing(ref MeshRenderer[] ring, Transform t, float p, float size)
+	{
+		if (t == null || t.WasCollected)
+		{
+			return;
+		}
+		if (ring == null)
+		{
+			if (p <= 0f)
+			{
+				return;
+			}
+			ring = new MeshRenderer[RingDots];
+			for (int k = 0; k < RingDots; k++)
+			{
+				float a = Mathf.PI * 0.5f - k * Mathf.PI * 2f / RingDots;
+				Vector3 at = new Vector3(Mathf.Cos(a), Mathf.Sin(a), 0f) * (size * 0.75f);
+				ring[k] = Quad(t, "RingDot", new Vector2(size * 0.1f, size * 0.1f), new Color(1f, 1f, 1f, 0.9f), at);
+			}
+			ToPanelLayer(t);
+		}
+		int on = Mathf.FloorToInt(p * RingDots + 0.001f);
+		for (int k = 0; k < RingDots; k++)
+		{
+			if (ring[k] != null && !ring[k].WasCollected && ring[k].gameObject.activeSelf != (k < on))
+			{
+				ring[k].gameObject.SetActive(k < on);
+			}
+		}
+	}
+
+	// the game's own Close, as the flat menu's button; its canvases come back once it has gone
+	private static void ClosePresent(string why)
+	{
+		presentClosing = true;
+		Plugin.L.LogInfo("Backpack: the present closed (" + why + "): the game's Close");
+		try
+		{
+			present.OnCloseClicked();
+		}
+		catch (Exception ex)
+		{
+			Warn("present close", ex);
+			PresentFallback();
+		}
+	}
+
+	private static void EndPresent(string how)
+	{
+		Plugin.L.LogInfo("Backpack: the present menu " + how);
+		ShowPresentMenu();
+		foreach (Gift g in gifts)
+		{
+			DropGift(g);
+		}
+		gifts.Clear();
+		if (presentModel != null)
+		{
+			try
+			{
+				MdlAddressables.Release(presentModel.Handle);
+			}
+			catch
+			{
+			}
+			presentModel = null;
+		}
+		if (presentT != null && !presentT.WasCollected)
+		{
+			Object.Destroy(presentT.gameObject);
+		}
+		presentT = null;
+		presentRing = null;
+		present = null;
+	}
+
+	private static void DropGift(Gift g)
+	{
+		if (g.T != null && !g.T.WasCollected)
+		{
+			Object.Destroy(g.T.gameObject);
+		}
+		g.T = null;
+		if (!string.IsNullOrEmpty(g.Prefab))
+		{
+			try
+			{
+				MdlAddressables.Release(g.Handle);
+			}
+			catch
+			{
+			}
+		}
+	}
+
+	// something failed: the flat menu is back, as the game made it, so you are never stuck
+	private static void PresentFallback()
+	{
+		if (present == null)
+		{
+			return;
+		}
+		EndPresent("given back to the flat screen (something failed)");
+	}
+}
