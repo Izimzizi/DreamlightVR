@@ -211,6 +211,15 @@ internal static class FingerTouch
 		GameObject pressed = null;
 		GameObject drag = null;
 		GameObject hitGo = target;
+		if ((target == null || ExecuteEvents.GetEventHandler<IPointerClickHandler>(target) == null) && TapShortcut(target, d.position))
+		{
+			d.eligibleForClick = false;
+			if (Plugin.Haptics.Value)
+			{
+				Controls.Haptic(f.Hand, 0.35f, 0.02f);
+			}
+			return;
+		}
 		if (target == null || ExecuteEvents.GetEventHandler<IPointerClickHandler>(target) == null)
 		{
 			// some of the game's bars (menu tabs) take no raycasts while it is in gamepad mode: find the button
@@ -273,6 +282,61 @@ internal static class FingerTouch
 		catch (Exception ex)
 		{
 			Plugin.Verbose("Finger click: " + ex.Message);
+		}
+	}
+
+	// A footer hint (the game's Shortcut: "Track Duty", "Reset Filters"...) under the finger: it takes no clicks, only its
+	// buttons (Rewired actions), so a tap does what its button does: as Shortcut.OnAction does once its action fires,
+	// unless the game blocks shortcuts now (UiRoot.ShouldBlockShortcuts) or it is off: its TriggeredEvent, its
+	// Triggered and its commands (SendCommands: e.g. DreamlightMenu's "Track Duty"). Written to the log with the action,
+	// the VR button for it and whether that button's game contexts are on.
+	private static bool TapShortcut(GameObject hit, Vector2 px)
+	{
+		Shortcut sc = null;
+		try
+		{
+			sc = hit != null ? hit.GetComponentInParent<Shortcut>() : null;
+			if (sc == null)
+			{
+				GameObject best = null;
+				int bestOrder = int.MinValue, bestDepth = -1;
+				foreach (Shortcut x in UnityEngine.Object.FindObjectsByType<Shortcut>(FindObjectsSortMode.None))
+				{
+					if (x != null && x.isActiveAndEnabled)
+					{
+						Consider(x, px, ref best, ref bestOrder, ref bestDepth);
+					}
+				}
+				sc = best != null ? best.GetComponent<Shortcut>() : null;
+			}
+			if (sc == null || !sc.isActiveAndEnabled)
+			{
+				return false;
+			}
+			string acts = "";
+			var ia = sc._inputActions;
+			for (int i = 0; ia != null && i < ia.Length; i++)
+			{
+				int id = ia[i].Action;
+				Layouts.El el = GameControls.ControlFor(id);
+				acts += (acts.Length > 0 ? ", " : "") + GameControls.ActionName(id) + " (" + id + ") on " + el + GameControls.ContextsOf(id);
+			}
+			UiRoot root = BaseUiRoot.Instance?.TryCast<UiRoot>();
+			bool blocked = root != null && root.ShouldBlockShortcuts;
+			Plugin.L.LogInfo("Finger tap on the hint " + Util.Path(sc.transform) + ": " + (acts.Length > 0 ? acts : "no actions") + (blocked ? " - shortcuts blocked now" : " - done"));
+			if (blocked)
+			{
+				return true;
+			}
+			sc.TriggeredEvent?.Invoke();
+			sc.Triggered?.Invoke();
+			sc.SendCommands();
+			return true;
+		}
+		catch (Exception ex)
+		{
+			Plugin.L.LogWarning("Finger tap on a hint: " + ex.Message);
+			return sc != null;
 		}
 	}
 

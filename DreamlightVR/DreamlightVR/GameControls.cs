@@ -217,6 +217,34 @@ internal static class GameControls
 		return best;
 	}
 
+	/// <summary>A game action's name (its id if unknown).</summary>
+	public static string ActionName(int actionId)
+	{
+		foreach (var kv in actionIds)
+		{
+			if (kv.Value == actionId)
+			{
+				return kv.Key;
+			}
+		}
+		return "action " + actionId;
+	}
+
+	/// <summary>For the log: the contexts our layout maps an action in, each with whether the game has it on now.</summary>
+	public static string ContextsOf(int actionId)
+	{
+		string name = ActionName(actionId), s = "";
+		foreach (Layouts.Entry e in Layouts.All)
+		{
+			if (e.Action == name)
+			{
+				bool? on = ContextOn(e.Context);
+				s += (s.Length > 0 ? ", " : " [") + e.Context + " " + (on == null ? "unknown" : on.Value ? "on" : "off");
+			}
+		}
+		return s.Length > 0 ? s + "]" : " [in no context of ours]";
+	}
+
 	private static bool Create()
 	{
 		try

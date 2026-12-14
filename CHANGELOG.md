@@ -11,6 +11,10 @@ becomes that version's section, and the release notes on GitHub are taken from i
 
 ### Added
 
+- **Tap a menu's footer hint** ("Track Duty", "Reset Filters"...) on the VR screen with a finger to do what its
+  button does: the game's hints take no clicks, only their buttons, so tracking a Dreamlight duty, an event duty or a
+  collection entry by finger didn't work.
+
 - **The VR UI's design language** (`docs/DESIGN_LANGUAGE.md`): the game's own flat UI's palette, font, frames,
   components and motion, read from its assets, and the rule that every VR piece copies its flat counterpart. The VR
   UI's colours (cards, page buttons, the watch) switch from lavender and indigo to the game's navy, lavender-white
@@ -28,7 +32,8 @@ becomes that version's section, and the release notes on GitHub are taken from i
   that moment, so it fills, tweens, warns of low energy and shows the well-fed part as the flat bar does); dim until you look at your wrist, bright while you do. Any other wrist item gets the same display
   floating just over it. Tap the bright display with your right index finger to show the game's own quest tracker
   over the watch (with the game's activity tracker under it); slide the finger across it for the active effects (as
-  the d-pad's left shows them), again for your wallet (every currency you have, with the game's icons) and round. They
+  the d-pad's left shows them), again for your wallet (every currency you have, with the game's icons) and round. The effects page fits any
+  number of effects (the list scaled to the page; with three it used to stay invisible). They
   hide when you lower the wrist. The backpack's item card can show over the watch instead of over the item
   (`[UI] BackpackItemCard` Watch). The Watch settings page fine-tunes how much of the forearm's twist it follows, its
   turn and place on the forearm, and how far a slide goes and how short a tap is. Once per game start the mod writes

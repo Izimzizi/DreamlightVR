@@ -1729,7 +1729,8 @@ internal static partial class Watch
 		questHolder = Child("Quest", pagesRoot, new Vector2(0f, 40f), new Vector2(PageWidth, PageWidth));
 		// (named as a safe area: the effects list sizes itself by the nearest one above it, BuffTip.SetSafeArea, and
 		// without one it fails and stays see-through)
-		buffHolder = Child("Effects_SafeArea", pagesRoot, new Vector2(0f, 40f), new Vector2(PageWidth, PageWidth));
+		// tall, so the list never scrolls (Watch.Buffs.cs: FitBuffs scales it to the page)
+		buffHolder = Child("Effects_SafeArea", pagesRoot, new Vector2(0f, 40f), new Vector2(PageWidth, BuffRoom));
 		// the activity tracker hangs under the quest (UnderQuest), shown with it
 		activityHolder = Child("Activity", questHolder, Vector2.zero, new Vector2(PageWidth, 0f));
 		BuildWallet();
@@ -1798,6 +1799,7 @@ internal static partial class Watch
 		{
 			OpenBuffs();
 			Centre("buffs", buffHolder, "BuffDetailList");
+			FitBuffs();
 			if (!pieces.ContainsKey("buffs"))
 			{
 				empty = "No active effects";
