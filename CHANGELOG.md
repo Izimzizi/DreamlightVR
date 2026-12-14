@@ -31,7 +31,7 @@ becomes that version's section, and the release notes on GitHub are taken from i
   stood upright, the energy icon at the bottom joined to it (the game's own pictures, drawn as the HUD has them at
   that moment, so it fills, tweens, warns of low energy and shows the well-fed part as the flat bar does); dim until you look at your wrist, bright while you do. Any other wrist item gets the same display
   floating just over it. Tap the bright display with your right index finger to show the game's own quest tracker
-  over the watch (with the game's activity tracker under it); slide the finger across it for the active effects (as
+  over the watch (or the game's activity tracker when you track a duty instead); slide the finger across it for the active effects (as
   the d-pad's left shows them), again for your wallet (every currency you have, with the game's icons) and round. The effects page fits any
   number of effects (the list scaled to the page; with three it used to stay invisible). They
   hide when you lower the wrist. The backpack's item card can show over the watch instead of over the item

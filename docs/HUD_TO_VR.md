@@ -16,8 +16,9 @@ In order of work. Decisions taken by Izimzizi are marked **(decided)**.
    tokens the HUD shows, with the game's icons and number format. Replaces the HUD's currency list and
    CurrencyNotification totals. (watch13: star coins always, every other currency while you have some, read with
    ProfilePlayer.GetCurrencyAmount as the HUD does, verified in the game's code; the HUD itself lists star coins only)
-4. **The activity tracker** (tracked Dreamlight duty, event or collection progress) under the quest in the pop-up
-   over the watch: the game's own ActivityTracker moved there, as the quest tracker is. (watch13)
+4. **The activity tracker** (tracked Dreamlight duty, event or collection progress) in the pop-up over the watch:
+   the game's own ActivityTracker moved there, as the quest tracker is. The game tracks a quest or a duty, never
+   both, so the pop-up shows whichever is tracked in its middle (watch13, centred in watch16).
 5. **Missed notifications:** a badge dot on the watch (the game's `icon_notification`). The notices play when the
    wrist is raised. Covers HudNotifications, HudGainItemNotif, level-up, friendship and unlock toasts, and the
    collection reminder. **(decided)** Notices are in the game's toast look, not the cloud **(decided
@@ -25,7 +26,14 @@ In order of work. Decisions taken by Izimzizi are marked **(decided)**.
 6. **Timers** (timed events, obstacle course, guardian trials) are projected from the watch like a hologram that
    stays on until the timer runs out, even when not looked at. **(decided)**
 7. **Menus open from a tablet taken from the hip.** It replaces the menu bar (MainMenuBar) and the inventory, map
-   and other menu buttons. **(decided)**
+   and other menu buttons. **(decided)** What the tablet must do, from testing the flat menus (watch14):
+   - a finger tap on a duty, event or collection row tracks it (on the flat menu a row tap only selects it);
+   - the footer hints ("Track Duty", "Reset Filters"...) keep working by finger: the game's hints (Shortcut) take no
+     clicks, only their button, so a tap does what the button does (FingerTouch.TapShortcut, watch14);
+   - button pictures match what the buttons do. The duties menu's Track hint is a Shortcut, which our button pictures
+     (VrGlyphs, for ShortcutIndicator) don't cover: it shows the game's own gamepad picture, A, while our layout had
+     Track on View only. watch16 adds Track on A in "[UI] Menus In MenuNav" (View still works); the tablet should
+     draw its own pictures from our layout for Shortcut hints too.
 8. **No emote wheel in VR.** **(decided)**
 9. **Button hints** (dismount, dive, rise, sprint, salvage): shown by the hands or the controller markers when they
    apply, not on the screen.
@@ -49,7 +57,7 @@ screen" (VrScreen). During play, with no menu open, that screen hangs further aw
 | Energy | energy bar, well-fed part | ManaBar (`_manaBar`); ProfilePlayer.Mana, GetMaximumManaAmountForLevel, GetMaximumExceedingManaAmountForLevel; OnManaChanged | watch (and still on the VR screen) | yes (verified) |
 | Currencies | star coins, Dreamlight, moonstones, event tokens | `_currencyItems` list; CurrencyNotification (+gain, totals); currency items in the profile | watch, wallet page (watch13) | yes: ProfilePlayer.GetCurrencyAmount(item) (HudMenu.OnCurrencyItemDataHandler) |
 | Quest tracker | tracked quest, objectives | HudQuestTracker (`_questTracker`); Profile.TrackedMission, MissionSlot descriptions | watch (tap) | yes (verified) |
-| Activity tracker | tracked duty, event or collection progress; shortcuts | ActivityTracker (`_activityTracker`) | watch, under the quest (watch13): the game's own piece | it reads itself (the piece is moved, not copied) |
+| Activity tracker | tracked duty, event or collection progress; shortcuts | ActivityTracker (`_activityTracker`) | watch, in the pop-up where the quest goes (only one is tracked at a time): the game's own piece | it reads itself (the piece is moved, not copied) |
 | Active effects | buff button, BuffTip list | BuffContent (`_buffContent`) | watch (slide) | yes |
 | Tool button, emote button | equipped tool, shortcuts | `_toolButton`, `_useToolShortcut`, `_useEmoteShortcut` | tool wheel is the VR ring; hints on the VR screen | n/a |
 | Button hints | dismount, dive, rise, sprint, salvage | ShortcutIndicator `_dismountShortcut` and the others | VR screen | n/a (context) |

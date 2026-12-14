@@ -1552,6 +1552,52 @@ internal static partial class Watch
 		Take("activity", hud._activityTracker, activityHolder, false);
 	}
 
+	// a piece of the game's is on the watch and showing something
+	private static bool Shows(string key)
+	{
+		if (!pieces.TryGetValue(key, out Piece p) || p.T == null || p.T.WasCollected || !p.T.gameObject.activeInHierarchy)
+		{
+			return false;
+		}
+		foreach (Graphic g in p.T.GetComponentsInChildren<Graphic>(false))
+		{
+			if (g != null && g.enabled && g.color.a > 0.01f)
+			{
+				return true;
+			}
+		}
+		return false;
+	}
+
+	// a piece's shown parts (all its graphics) kept round the quest page's middle (its holder at the page's middle)
+	private static void Middle(string key, RectTransform holder)
+	{
+		if (!pieces.TryGetValue(key, out Piece p) || p.T == null || p.T.WasCollected || holder == null)
+		{
+			return;
+		}
+		holder.anchoredPosition = Vector2.zero;
+		p.T.pivot = new Vector2(0.5f, 1f);
+		p.T.anchoredPosition = Vector2.zero;
+		float y0 = float.MaxValue, y1 = float.MinValue;
+		foreach (Graphic g in p.T.GetComponentsInChildren<Graphic>(false))
+		{
+			if (g == null || !g.enabled)
+			{
+				continue;
+			}
+			RectTransform r = g.rectTransform;
+			Rect rect = r.rect;
+			float a = holder.InverseTransformPoint(r.TransformPoint(rect.min)).y, b = holder.InverseTransformPoint(r.TransformPoint(rect.max)).y;
+			y0 = Mathf.Min(y0, a, b);
+			y1 = Mathf.Max(y1, a, b);
+		}
+		if (y0 <= y1 && y1 - y0 < 2000f)
+		{
+			p.T.anchoredPosition = new Vector2(0f, -(y0 + y1) * 0.5f);
+		}
+	}
+
 	// the activity tracker under the quest: its holder's top just under the quest tracker's visible parts
 	private static void UnderQuest()
 	{
@@ -1731,7 +1777,7 @@ internal static partial class Watch
 		// without one it fails and stays see-through)
 		// tall, so the list never scrolls (Watch.Buffs.cs: FitBuffs scales it to the page)
 		buffHolder = Child("Effects_SafeArea", pagesRoot, new Vector2(0f, 40f), new Vector2(PageWidth, BuffRoom));
-		// the activity tracker hangs under the quest (UnderQuest), shown with it
+		// the activity tracker: under the quest (UnderQuest) should both show, else in the middle (Middle)
 		activityHolder = Child("Activity", questHolder, Vector2.zero, new Vector2(PageWidth, 0f));
 		BuildWallet();
 		emptyText = Label(pagesRoot, "Empty", new Vector2(0f, 40f), 34f, UiLook.DescInk);
@@ -1787,12 +1833,21 @@ internal static partial class Watch
 		else if (page == 0)
 		{
 			CloseBuffs();
-			UnderQuest();
+			// the game tracks a quest or a duty (event, collection...), never both: whichever it is, in the middle
 			Profile prof = BackpackContent.FullProfile;
-			bool any = pieces.TryGetValue("quest", out Piece q) && q.T != null && !q.T.WasCollected && q.T.gameObject.activeInHierarchy;
-			if (prof == null || !prof.HasTrackedMission || !any)
+			bool quest = prof != null && prof.HasTrackedMission && Shows("quest");
+			bool activity = Shows("activity");
+			if (quest)
 			{
-				empty = "No quest tracked";
+				UnderQuest();
+			}
+			else if (activity)
+			{
+				Middle("activity", activityHolder);
+			}
+			else
+			{
+				empty = "Nothing tracked";
 			}
 		}
 		else
