@@ -149,6 +149,7 @@ internal static partial class SettingsMenu
 		Slider("    companion turn (degrees)", Plugin.BackpackCompanionTurn, 5f, -90f, 90f, "0");
 		Slider("    companion tilt (degrees)", Plugin.BackpackCompanionTilt, 5f, -60f, 60f, "0");
 		Toggle("  items fly into the backpack", Plugin.BackpackGainFlight, "Items you gain fly from your hand over your shoulder into the bag, with a light buzz.");
+		Options("  pick-up label", Plugin.PickupLabel, "OnItem: the item's name and +amount ride beside it as it flies in. Off: no label.");
 		Options("  fly back", Plugin.BackpackFlyBack, "Ball: shrinks to a ball and flies over your shoulder. Bag: the whole bag flies back.");
 		Slider("  split: pull for all but one (m)", Plugin.BackpackSplitPull, 0.05f, 0.15f, 0.8f, "0.00");
 		Options("  items", Plugin.BackpackItemsPlace, "Front: in front of the bag. Above: over its opening.");

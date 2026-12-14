@@ -16,6 +16,11 @@ becomes that version's section, and the release notes on GitHub are taken from i
   of the same at once fly as one. Not while the bag is out or a menu is open. **Item card on the watch**
   (`[UI] WatchItemCard`, on): while you look at the watch, a small card shows the item's icon, name and amount. The
   collection reminder is now a note from the watch too.
+- The flying items start where they came from (the spot a drop appeared, what you picked up or harvested, the chest,
+  the villager, the fishing line's end; else your hand) and wear a label with their name and amount
+  (`[UI] PickupLabel`, OnItem), shown there for half a second before they fly. The watch's item card is off by default
+  (`[UI] WatchItemCard2`). Pick-ups made while the game plays your character's action were missed before; they fly
+  now.
 
 - **Notes from the watch** (`[UI] WatchNotes`, on): the game's pop-ups (level up, friendship, quests and duties done,
   unlocks, currency gained, new items) buzz your left wrist and rise from the watch when you look at it, with the

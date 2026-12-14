@@ -32,7 +32,14 @@ In order of work. Decisions taken by Izimzizi are marked **(decided)**.
    that never reached us; so the backpack's contents are compared four times a second (`Backpack.Gains.cs`). A gain
    flies as its 3D model from the main hand over the shoulder into the bag ([UI] BackpackGainFlight) and shows on
    a small card on the watch while it is bright ([UI] WatchItemCard); pick-ups are not counted on the badge or
-   replayed. Items taken from a chest count as gains too.
+   replayed. Items taken from a chest count as gains too. watch18: the watch card is off by default (WatchItemCard2:
+   useless while your hand is busy picking things up); instead the item's name and "+n" ride beside it as it flies
+   ([UI] PickupLabel OnItem), shown first for half a second where it came from. The flight starts where the item
+   came from when that is known: drops the world makes for you (AutomaticPickup.Start: mining, digging, harvest
+   drops), anything you walk up to and do (PlayerTask.Execute's target: picking up, harvesting, a chest, a
+   villager), the fishing line's end (FishingLine.UpdatePoints); otherwise your hand. Opening a clothing bag shows
+   the game's PresentPopUp, a menu (the present opening, the items revealed with a preview, Equip and Close), not a
+   notification: to be made a VR reveal of its own.
 6. **Timers** (timed events, obstacle course, guardian trials) are projected from the watch like a hologram that
    stays on until the timer runs out, even when not looked at. **(decided)**
 7. **Menus open from a tablet taken from the hip.** It replaces the menu bar (MainMenuBar) and the inventory, map
