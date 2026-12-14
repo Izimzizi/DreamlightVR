@@ -578,6 +578,22 @@ internal static partial class Backpack
 		c.Alpha = a;
 	}
 
+	// ---- for every notice (Notice.cs) ----
+
+	internal static object NoticeCloud(Transform parent, int queue, TextMeshPro text) => CoverTexts(null, parent, queue, text);
+
+	internal static void NoticeCloudFade(object c, float a) => FadeCloud(c as CloudBack, a);
+
+	internal static void NoticeCloudDestroy(object c)
+	{
+		if (c is CloudBack k && k.T != null && !k.T.WasCollected)
+		{
+			Object.Destroy(k.T.gameObject);
+		}
+	}
+
+	internal static Rect NoticeBox(TextMeshPro text) => TextBox(0f, text);
+
 	// ---- the item card ----
 
 	private static void CardPart(Transform parent, string name, Vector2 size, Vector3 at, Color color, int queue) => UiLook.CardPart(parent, name, size, at, color, queue);

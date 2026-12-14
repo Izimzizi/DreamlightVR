@@ -22,7 +22,13 @@ In order of work. Decisions taken by Izimzizi are marked **(decided)**.
 5. **Missed notifications:** a badge dot on the watch (the game's `icon_notification`). The notices play when the
    wrist is raised. Covers HudNotifications, HudGainItemNotif, level-up, friendship and unlock toasts, and the
    collection reminder. **(decided)** Notices are in the game's toast look, not the cloud **(decided
-   13 December)**; the backpack's notices use it already (`Toast.cs`).
+   13 December)**; the backpack's notices use it already (`Toast.cs`). watch16 (`Watch.Notes.cs`, [UI] WatchNotes):
+   notifications (HudNotifications.ShowNotification), the HUD's currency "+50" (CurrencyGainNotificationItem.
+   PlayNotification) and new items (HudNewItem.Setup) buzz the wrist, rise from the watch when it is bright, wait
+   behind a badge while it is down, and are drawn at no size on the flat screen (the game still runs them, with
+   their sounds). Still to do: the item gained flying into the backpack as its 3D model (HudGainItemNotif covers
+   only new clothing, furniture, critters, mount gear and decoration sets: everyday pick-ups have no HUD pop-up of
+   their own) and the collection reminder.
 6. **Timers** (timed events, obstacle course, guardian trials) are projected from the watch like a hologram that
    stays on until the timer runs out, even when not looked at. **(decided)**
 7. **Menus open from a tablet taken from the hip.** It replaces the menu bar (MainMenuBar) and the inventory, map
@@ -72,9 +78,9 @@ The HUD has no clock and no minimap. The time is shown only on the world's clock
 
 | Element | What it shows | Game class | In VR today |
 |---|---|---|---|
-| Item gained | the item and its amount | HudGainItemNotif (`_hudItemNotif`) | VR screen |
-| Notifications | level-up, friendship, quest / duty complete, unlocks; queued, with a sound | HudNotifications (`_hudNotifications`), NotificationArbiter | VR screen |
-| Currency gain | "+50" and the total | CurrencyNotification | VR screen |
+| Item gained | new clothing, furniture, critters, mount gear, decoration sets (title, icon) | HudGainItemNotif (`_hudItemNotif`), HudNewItem.Setup | note from the watch (watch16) |
+| Notifications | level-up, friendship, quest / duty complete, unlocks; queued, with a sound | HudNotifications (`_hudNotifications`), NotificationArbiter; NotificationData (Title, SubText, icon, NotificationSFX) | note from the watch (watch16) |
+| Currency gain | "+50" and the total | CurrencyNotification, CurrencyGainNotificationItem.PlayNotification | note from the watch (watch16); the wallet page |
 | Collection reminder | new collection entries | HudCollectionReminder | VR screen |
 | Friendship bar | over a villager when friendship rises | CharacterFriendshipBar (prefab) | not checked (gizmo) |
 | Progress bar over objects | level and progress | ProgressBarInfoGizmo (prefab) | probably in the world (WorldPrompts) |

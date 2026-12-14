@@ -11,6 +11,12 @@ becomes that version's section, and the release notes on GitHub are taken from i
 
 ### Added
 
+- **Notes from the watch** (`[UI] WatchNotes`, on): the game's pop-ups (level up, friendship, quests and duties done,
+  unlocks, currency gained, new items) buzz your left wrist and rise from the watch when you look at it, with the
+  game's icon and text in the shared notice look; while the wrist is down a badge in the game's notification orange
+  counts those waiting, and they play one after another, oldest first, when you raise it. They no longer show on the
+  flat screen (the game still plays their sounds). Off: the flat pop-ups are back.
+
 - **Tap a menu's footer hint** ("Track Duty", "Reset Filters"...) on the VR screen with a finger to do what its
   button does: the game's hints take no clicks, only their buttons, so tracking a Dreamlight duty, an event duty or a
   collection entry by finger didn't work.

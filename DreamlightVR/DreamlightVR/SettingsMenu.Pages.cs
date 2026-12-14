@@ -180,6 +180,7 @@ internal static partial class SettingsMenu
 
 		NewPage("Watch");
 		Toggle("Watch on your left wrist", Plugin.Watch, "Your energy and a quest mark on its screen; bright while you look at it. Tap it with your right index finger for the quest you track; slide across it for the active effects.");
+		Toggle("  notes from the watch", Plugin.WatchNotes, "The game's pop-ups buzz your wrist and rise from the watch when you look at it; a badge counts those waiting. Off: they show on the flat screen.");
 		Add(new Row
 		{
 			Label = "  watch model (test)",

@@ -223,6 +223,7 @@ internal static partial class Watch
 			Face();
 			Touch();
 			Pages();
+			Notes();
 			CheckPicture();
 		}
 		catch (Exception ex)
@@ -249,6 +250,9 @@ internal static partial class Watch
 		}
 		open = false;
 		CloseBuffs();
+		HideFlat(false);
+		EndNote();
+		Badge(0);
 		GiveBackAll();
 	}
 
@@ -1930,6 +1934,7 @@ internal static partial class Watch
 		{
 			h.Patch(AccessTools.Method(typeof(BuffTip), "Update"), prefix: new HarmonyMethod(typeof(Watch), nameof(BuffTipPre)));
 			h.Patch(AccessTools.Method(typeof(BuffTip), "StopMovementTask"), prefix: new HarmonyMethod(typeof(Watch), nameof(BuffTipPre)));
+			PatchNotes(h);
 		}
 		catch (Exception ex)
 		{
