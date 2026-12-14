@@ -17,6 +17,10 @@ becomes that version's section, and the release notes on GitHub are taken from i
   every item is gone the game's own Close runs. If anything fails the flat menu comes back.
   (watch21: the flat present menu no longer shows through: its canvases are kept off every frame, as the game
   turns them on again and its preview adds one later; a clothing bag opened from the backpack opens at once.)
+  (watch22: nothing of the flat menu is drawn anywhere; clothing shows as the garment itself, other items as their
+  model or their icon card; names are shown, not their ids. The backpack stays out while a present from it is open:
+  its items step back and the present's rise out of its top, then the bag's items come back. Using an item from the
+  bag, like eating, no longer puts the bag away.)
 
 - **Items fly into the backpack** (`[UI] BackpackGainFlight`, on): an item you gain (picked up, harvested, fished,
   given, a reward) flies as its 3D model from your hand over your shoulder into the bag, with a light buzz; several

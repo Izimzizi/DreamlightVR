@@ -776,6 +776,34 @@ internal static partial class Backpack
 		}
 		if (!any)
 		{
+			// no plain meshes: skinned ones (clothing), baked in their bind pose from a hidden copy of the prefab (as
+			// the bag's own model: Backpack.Model.cs), with their own materials
+			GameObject hide = new GameObject("VR_ItemTemp");
+			hide.SetActive(false);
+			try
+			{
+				Transform src = UnityEngine.Object.Instantiate(prefab, hide.transform).transform;
+				Quaternion inv = Quaternion.Inverse(src.rotation);
+				foreach (SkinnedMeshRenderer sr in src.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+				{
+					if (sr == null || sr.sharedMesh == null || IsLowerLod(sr))
+					{
+						continue;
+					}
+					Mesh baked = new Mesh();
+					sr.BakeMesh(baked, true);
+					baked.name = sr.sharedMesh.name;
+					Matrix4x4 rel = Matrix4x4.TRS(inv * (sr.transform.position - src.position), inv * sr.transform.rotation, Vector3.one);
+					AddMesh(body.transform, baked, sr.sharedMaterials, rel, ref b, ref any);
+				}
+			}
+			finally
+			{
+				UnityEngine.Object.Destroy(hide);
+			}
+		}
+		if (!any)
+		{
 			UnityEngine.Object.Destroy(inner);
 			return null;
 		}
@@ -798,7 +826,7 @@ internal static partial class Backpack
 	}
 
 	// a "_LOD1" / "_LOD2" copy with an LOD0 next to it
-	private static bool IsLowerLod(MeshRenderer mr)
+	private static bool IsLowerLod(Renderer mr)
 	{
 		string n = mr.name;
 		int at = n.IndexOf("LOD", StringComparison.OrdinalIgnoreCase);

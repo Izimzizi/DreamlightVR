@@ -232,7 +232,10 @@ internal static partial class Backpack
 			return;
 		}
 		VRRig rig = VRRig.I;
-		if (!Active || rig == null || !rig.TrackingValid || root == null || root.WasCollected || Game.InMenu)
+		// (the game's task for a use from the bag, eating or opening a clothing bag, switches your walking off, which
+		// counts as a menu: that doesn't put the bag away, nor does a present from it: Backpack.Present.cs)
+		bool menu = Game.InMenu && !PresentActive && Time.unscaledTime - lastUseAt > 8f;
+		if (!Active || rig == null || !rig.TrackingValid || root == null || root.WasCollected || menu)
 		{
 			PutAway();
 			return;
@@ -286,8 +289,8 @@ internal static partial class Backpack
 			{
 				foreach (Hand h in new[] { Hand.Main, Hand.Off })
 				{
-					// a hand that holds an item or is at one takes that, not the bag
-					if (flyStart < 0f && Controls.Pressed(h, Btn.Grip) && NearBag(h) && !UsesHand(h))
+					// a hand that holds an item or is at one takes that, not the bag (nor while a present from it is out)
+					if (!PresentActive && flyStart < 0f && Controls.Pressed(h, Btn.Grip) && NearBag(h) && !UsesHand(h))
 					{
 						Hold(h);
 						Controls.Haptic(h, 0.4f, 0.05f);
@@ -310,8 +313,12 @@ internal static partial class Backpack
 					return;
 				}
 			}
-			CloudTick();
-			UseTick();
+			// a present from the bag has your hands and the bag's items step back (Backpack.Present.cs)
+			if (!PresentActive)
+			{
+				CloudTick();
+				UseTick();
+			}
 		}
 		catch (Exception ex)
 		{

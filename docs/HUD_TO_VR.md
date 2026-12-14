@@ -43,7 +43,10 @@ In order of work. Decisions taken by Izimzizi are marked **(decided)**.
    menu stays hidden and the present opens in your hands (the items are already granted when it shows); its items
    rise out as 3D models; one held to the chest for 0.4 s is put on (PresentPopUp.Equip), let go it goes away (over
    the shoulder for backpack items); when all are gone the game's Close runs. Taking a worn piece back off isn't
-   offered: the menu has no "unequip", only the next Equip.
+   offered: the menu has no "unequip", only the next Equip watch22: opened from the backpack, the bag stays out (in the hand or
+   floating), its own items step back (hidden) and the present's rise out of its top, coming back read again after;
+   the menu is also drawn at no size (its parent PopupStack canvas drew it far off in watch21); clothing shows as the
+   garment (bind pose, 28 cm), names are localised, cards don't spin.
 6. **Timers** (timed events, obstacle course, guardian trials) are projected from the watch like a hologram that
    stays on until the timer runs out, even when not looked at. **(decided)**
 7. **Menus open from a tablet taken from the hip.** It replaces the menu bar (MainMenuBar) and the inventory, map
