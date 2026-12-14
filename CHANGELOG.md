@@ -13,15 +13,14 @@ becomes that version's section, and the release notes on GitHub are taken from i
 
 - **Items fly into the backpack** (`[UI] BackpackGainFlight`, on): an item you gain (picked up, harvested, fished,
   given, a reward) flies as its 3D model from your hand over your shoulder into the bag, with a light buzz; several
-  of the same at once fly as one. Not while the bag is out or a menu is open. **Item card on the watch**
-  (`[UI] WatchItemCard`, on): while you look at the watch, a small card shows the item's icon, name and amount. The
-  collection reminder is now a note from the watch too.
+  of the same at once fly as one. Not while the bag is out. The collection reminder is now a note from the watch
+  too.
 - The flying items start where they came from (the spot a drop appeared, what you picked up or harvested, the chest,
-  the villager, the fishing line's end; else your hand) and wear a label with their name and amount
-  (`[UI] PickupLabel`, OnItem), shown there for half a second before they fly. The watch's item card is off by default
-  (`[UI] WatchItemCard2`). Pick-ups made while the game plays your character's action were missed before; they fly
-  now.
-
+  the villager, the fishing line's end; else your hand) and wait there half a second before they fly. Pick-ups made
+  while the game plays your character's action were missed before; they fly now. Each pick-up gets a **note at the
+  spot** it came from (`[UI] PickupNote`: icon, name and amount, 1.5 s; the same item again adds up, different ones
+  stack) and goes on the **pick-up list on the watch** (`[UI] WatchPickupList`): gathered while your wrist is down,
+  shown when you raise it, cleared when you lower it or tap the watch. Both replace the watch's item card.
 - **Notes from the watch** (`[UI] WatchNotes`, on): the game's pop-ups (level up, friendship, quests and duties done,
   unlocks, currency gained, new items) buzz your left wrist and rise from the watch when you look at it, with the
   game's icon and text in the shared notice look; while the wrist is down a badge in the game's notification orange

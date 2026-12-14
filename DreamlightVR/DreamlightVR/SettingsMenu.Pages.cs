@@ -149,7 +149,7 @@ internal static partial class SettingsMenu
 		Slider("    companion turn (degrees)", Plugin.BackpackCompanionTurn, 5f, -90f, 90f, "0");
 		Slider("    companion tilt (degrees)", Plugin.BackpackCompanionTilt, 5f, -60f, 60f, "0");
 		Toggle("  items fly into the backpack", Plugin.BackpackGainFlight, "Items you gain fly from your hand over your shoulder into the bag, with a light buzz.");
-		Options("  pick-up label", Plugin.PickupLabel, "OnItem: the item's name and +amount ride beside it as it flies in. Off: no label.");
+		Toggle("  note at the pick-up spot", Plugin.PickupNote, "Where an item you gain came from, a note with its icon, name and +amount, for 1.5 s.");
 		Options("  fly back", Plugin.BackpackFlyBack, "Ball: shrinks to a ball and flies over your shoulder. Bag: the whole bag flies back.");
 		Slider("  split: pull for all but one (m)", Plugin.BackpackSplitPull, 0.05f, 0.15f, 0.8f, "0.00");
 		Options("  items", Plugin.BackpackItemsPlace, "Front: in front of the bag. Above: over its opening.");
@@ -182,7 +182,7 @@ internal static partial class SettingsMenu
 
 		NewPage("Watch");
 		Toggle("Watch on your left wrist", Plugin.Watch, "Your energy and a quest mark on its screen; bright while you look at it. Tap it with your right index finger for the quest you track; slide across it for the active effects.");
-		Toggle("  item card on the watch", Plugin.WatchItemCard, "Items you gain show on a small card on the watch while you look at it (not kept for later).");
+		Toggle("  pick-up list on the watch", Plugin.WatchPickupList, "Items you gain gather while your wrist is down; raise it to see the list. Lower it again or tap the watch to clear it.");
 		Toggle("  notes from the watch", Plugin.WatchNotes, "The game's pop-ups buzz your wrist and rise from the watch when you look at it; a badge counts those waiting. Off: they show on the flat screen.");
 		Add(new Row
 		{

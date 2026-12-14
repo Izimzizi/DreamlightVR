@@ -16,8 +16,9 @@ using Object = UnityEngine.Object;
 
 namespace DreamlightVR;
 
-// Items gained in play fly into the backpack ([UI] BackpackGainFlight) with a label on them ([UI] PickupLabel), and
-// can show on the watch ([UI] WatchItemCard2, off by default).
+// Items gained in play fly into the backpack ([UI] BackpackGainFlight), get a note where they came from
+// ([UI] PickupNote: Watch.SpotNote) and gather in the pick-up list on the watch ([UI] WatchPickupList:
+// Watch.Pickups.cs). Each can be switched off on its own (decided 14 December).
 //
 // How a gain is noticed: the backpack's contents (BackpackContent.LocalPlayerBackpack, every slot, the companion's
 // too) are added up per item four times a second and compared with the last count. Every method an item passes
@@ -40,7 +41,7 @@ namespace DreamlightVR;
 // An item seen at a place goes with it; otherwise the newest place. With none, it starts at your main hand.
 //
 // The flight: the item's model (loaded and drawn as the bag draws its items: ItemModel) waits at the place for half
-// a second with its label (name and "+n" in the shared notice look: Notice.Brief), then arcs up and over the
+// a second (its note comes up there, Watch.SpotNote), then arcs up and over the
 // shoulder on the bag's side and down to your back (0.6 s, longer from further), shrinking as it goes in; a light
 // buzz on that side when it lands. The same item within 0.3 s flies as one.
 internal static partial class Backpack
@@ -62,12 +63,10 @@ internal static partial class Backpack
 
 	private sealed class Flight
 	{
-		public string Prefab, Label;
+		public string Prefab;
 		public AsyncOperationHandle<GameObject> Handle;
 		public bool Loading, Loaded;
-		public Transform T, Model, Tag;
-		public TextMeshPro Text;
-		public Notice Back;
+		public Transform T, Model;
 		public Vector3 From;
 		public float Made, Start = -1f, Time = 0.6f;
 		public float Side;
@@ -103,7 +102,7 @@ internal static partial class Backpack
 		}
 	}
 
-	private static bool Watching => (Plugin.BackpackGainFlight.Value || (Plugin.Watch.Value && Plugin.WatchItemCard.Value)) && VRRig.Ready;
+	private static bool Watching => (Plugin.BackpackGainFlight.Value || Plugin.PickupNote.Value || (Plugin.Watch.Value && Plugin.WatchPickupList.Value)) && VRRig.Ready;
 
 	private static int ItemOn(GameObject g)
 	{
@@ -250,6 +249,7 @@ internal static partial class Backpack
 			gainBase = false;
 			gains.Clear();
 			FlightsTick();
+			Watch.SpotNotesTick();
 			return;
 		}
 		float now = Time.unscaledTime;
@@ -268,6 +268,7 @@ internal static partial class Backpack
 			}
 		}
 		FlightsTick();
+		Watch.SpotNotesTick();
 	}
 
 	// keep: what went up is a gain (else only the counts are taken: the bag is out)
@@ -338,22 +339,29 @@ internal static partial class Backpack
 			Plugin.L.LogInfo("Backpack: gained item " + g.Id + " x " + g.Amount + " (" + name + ")" + (prefab == null ? ", no model" : "")
 				+ ", from " + (p != null ? p.Kind + (p.Id == g.Id ? " (same item)" : "") + ", " + (Time.unscaledTime - p.Time).ToString("F1") + " s ago" : "your hand (no place known)"));
 		}
-		Watch.ItemCard(name, g.Amount, icon);
+		Transform hand = VRRig.I.MainHand;
+		Transform head = VRRig.I.Head;
+		Quaternion yaw = Quaternion.Euler(0f, head.eulerAngles.y, 0f);
+		Vector3 from = p != null ? p.At + Vector3.up * (0.3f * VRRig.S) : hand != null ? hand.position : head.position + yaw * new Vector3(0.2f, -0.3f, 0.3f) * VRRig.S;
+		if (Plugin.Watch.Value)
+		{
+			Watch.PickedUp(g.Id, name, g.Amount, icon);
+		}
+		if (Plugin.PickupNote.Value)
+		{
+			// over the item's spot, above where the flight starts
+			Watch.SpotNote(from + Vector3.up * (0.12f * VRRig.S), g.Id, name, g.Amount, icon);
+		}
 		if (!Plugin.Backpack.Value || !Plugin.BackpackGainFlight.Value || string.IsNullOrEmpty(prefab) || flights.Count >= 8)
 		{
 			return;
 		}
 		try
 		{
-			Transform hand = VRRig.I.MainHand;
-			Transform head = VRRig.I.Head;
-			Quaternion yaw = Quaternion.Euler(0f, head.eulerAngles.y, 0f);
-			Vector3 from = p != null ? p.At + Vector3.up * (0.3f * VRRig.S) : hand != null ? hand.position : head.position + yaw * new Vector3(0.2f, -0.3f, 0.3f) * VRRig.S;
 			float far = (from - head.position).magnitude / VRRig.S;
 			flights.Add(new Flight
 			{
 				Prefab = prefab,
-				Label = (string.IsNullOrEmpty(name) ? "" : name + "  ") + "+" + g.Amount,
 				Handle = MdlAddressables.LoadAssetAsync<GameObject>((Il2CppSystem.Object)(Il2CppSystem.String)prefab),
 				Loading = true,
 				From = from,
@@ -433,25 +441,12 @@ internal static partial class Backpack
 		f.T = g.transform;
 		f.Model = m;
 		ToPanelLayer(f.T);
-		if (Plugin.PickupLabel.Value == "OnItem" && !string.IsNullOrEmpty(f.Label))
-		{
-			GameObject tg = new GameObject("Tag");
-			tg.layer = UiPass.Layer;
-			f.Tag = tg.transform;
-			f.Tag.SetParent(f.T, false);
-			f.Text = UiLook.Text(f.Tag, f.Label, 0.16f, new Vector2(0.4f, 0.06f), Vector3.zero);
-			UiLook.OnTop(f.Text, 4581);
-			Vector2 pref = f.Text.GetPreferredValues(f.Label, 0.4f, 0f);
-			f.Text.rectTransform.sizeDelta = new Vector2(Mathf.Min(0.4f, pref.x), pref.y);
-			// what's left of the flight after it shows, so it stays readable to the end
-			f.Back = Notice.Brief(f.Tag, 4579, f.Text, LabelHold + f.Time + 0.1f);
-		}
-		// it has waited for its model: the label's time starts now
+		// it has waited for its model: its wait at the place starts now
 		f.Made = Time.unscaledTime;
 	}
 
 	// at the place, then up and over the shoulder on its side (a curve through a point above it, as the bag's own way
-	// back), shrinking; the label beside it, facing you, readable at the distance
+	// back), shrinking
 	private static void FlightPlace(Flight f, float t)
 	{
 		float s = VRRig.S;
@@ -467,24 +462,10 @@ internal static partial class Backpack
 		float size = Mathf.Max(1f, far * 0.6f) * Mathf.Lerp(1f, 0.15f, t * t);
 		f.Model.localScale = Vector3.one * size;
 		f.Model.localRotation = Quaternion.AngleAxis((Time.unscaledTime - f.Made) * 180f, Vector3.up);
-		if (f.Tag != null)
-		{
-			float k = Mathf.Max(0.6f, far * 0.5f);
-			f.Tag.localScale = Vector3.one * k;
-			f.Tag.localPosition = Vector3.up * (FlightSize * size * 0.5f + 0.03f * k);
-			Vector3 look = f.Tag.position - head.position;
-			if (look.sqrMagnitude > 1e-6f)
-			{
-				f.Tag.rotation = Quaternion.LookRotation(look, Vector3.up);
-			}
-			f.Back?.Tick(f.Text);
-		}
 	}
 
 	private static void EndFlight(Flight f)
 	{
-		f.Back?.Destroy();
-		f.Back = null;
 		if (f.T != null && !f.T.WasCollected)
 		{
 			Object.Destroy(f.T.gameObject);

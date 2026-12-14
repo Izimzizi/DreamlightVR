@@ -30,12 +30,12 @@ In order of work. Decisions taken by Izimzizi are marked **(decided)**.
    have no HUD pop-up of their own (HudGainItemNotif covers only new clothing, furniture, critters, mount gear and
    decoration sets), and every way an item comes in takes the Item struct (not patchable) or is an inventory event
    that never reached us; so the backpack's contents are compared four times a second (`Backpack.Gains.cs`). A gain
-   flies as its 3D model from the main hand over the shoulder into the bag ([UI] BackpackGainFlight) and shows on
-   a small card on the watch while it is bright ([UI] WatchItemCard); pick-ups are not counted on the badge or
-   replayed. Items taken from a chest count as gains too. watch18: the watch card is off by default (WatchItemCard2:
-   useless while your hand is busy picking things up); instead the item's name and "+n" ride beside it as it flies
-   ([UI] PickupLabel OnItem), shown first for half a second where it came from. The flight starts where the item
-   came from when that is known: drops the world makes for you (AutomaticPickup.Start: mining, digging, harvest
+   flies as its 3D model over the shoulder into the bag ([UI] BackpackGainFlight); pick-ups are not counted on the
+   badge. Items taken from a chest count as gains too. **(decided 14 December, replacing the 13 December watch
+   card)** a pick-up shows as (B) a note at the spot it came from (icon, name, "+n", 1.5 s, [UI] PickupNote) and (D)
+   a pick-up list on the watch, gathered while the wrist is down and shown when it is raised, after missed notes
+   ([UI] WatchPickupList); each can be switched off. Not a label on the flying item. The flight starts where the
+   item came from when that is known: drops the world makes for you (AutomaticPickup.Start: mining, digging, harvest
    drops), anything you walk up to and do (PlayerTask.Execute's target: picking up, harvesting, a chest, a
    villager), the fishing line's end (FishingLine.UpdatePoints); otherwise your hand. Opening a clothing bag shows
    the game's PresentPopUp, a menu (the present opening, the items revealed with a preview, Equip and Close), not a

@@ -56,12 +56,12 @@ public partial class Plugin
 	internal static ConfigEntry<float> MenuRepeatDelay, MenuRepeatRate, StickDeadzone;
 
 	// [UI]: screens, panels, prompts, the tool ring and the backpack
-	internal static ConfigEntry<bool> Backpack, BackpackGainFlight;
+	internal static ConfigEntry<bool> Backpack, BackpackGainFlight, PickupNote;
 	internal static ConfigEntry<float> BackpackItemSize, BackpackFloatDistance, BackpackTakeAllHold, BackpackThrowSpeed, BackpackUseHold, BackpackEatHold;
 	internal static ConfigEntry<float> BackpackCompanionX, BackpackCompanionY, BackpackCompanionZ, BackpackCompanionTurn, BackpackCompanionTilt, BackpackCardOpacity, BackpackSplitPull, BackpackCloudRadius /* BackpackCloudRadius2 */, BackpackCloudBand /* BackpackCloudBand2 */, BackpackCloudPuff /* BackpackCloudPuff2 */, BackpackCloudCount /* BackpackCloudCount2 */, BackpackCloudSpeed /* BackpackCloudSpeed2 */, BackpackCloudLife, BackpackCloudEvery;
-	internal static ConfigEntry<string> BackpackHold, BackpackHoldTurn, BackpackItemsPlace /* BackpackItemsPlace2 */, BackpackItemCard, BackpackCardStyle, BackpackCompanionPlace, BackpackFlyBack, BackpackHoverMotion, BackpackMarkerPlace, NoticeLook, PickupLabel, BackpackSlotLook /* BackpackSlotLook2 */, BackpackLayout /* BackpackLayout2 */;
+	internal static ConfigEntry<string> BackpackHold, BackpackHoldTurn, BackpackItemsPlace /* BackpackItemsPlace2 */, BackpackItemCard, BackpackCardStyle, BackpackCompanionPlace, BackpackFlyBack, BackpackHoverMotion, BackpackMarkerPlace, NoticeLook, BackpackSlotLook /* BackpackSlotLook2 */, BackpackLayout /* BackpackLayout2 */;
 	internal static ConfigEntry<float> BackpackSlotsPerPage /* BackpackSlotsPerPage4 */, BackpackSlotsPerRow /* BackpackSlotsPerRow3 */, BackpackPanelGap;
-	internal static ConfigEntry<bool> ToolRing, WorldPrompts, VRButtonPictures, TouchMenus, MenuTheater, Watch, WatchNotes, WatchItemCard /* WatchItemCard2 */;
+	internal static ConfigEntry<bool> ToolRing, WorldPrompts, VRButtonPictures, TouchMenus, MenuTheater, Watch, WatchNotes, WatchPickupList;
 	internal static ConfigEntry<string> WatchModel;
 	internal static ConfigEntry<float> WatchAlong, WatchOut, WatchRound, WatchRoll, WatchTilt, WatchSpin, WatchTwistFollow;
 	internal static ConfigEntry<float> WatchSwipe, WatchTapTravel, WatchTapTime;
@@ -344,7 +344,7 @@ public partial class Plugin
 		Watch = ui.Flag("Watch", true,
 			"A watch on your left wrist: your energy and a quest mark on its screen, bright while you look at it; tap it with your right index finger for the quest you track, slide across it for the active effects.");
 		WatchNotes = ui.Flag("WatchNotes", true, "Notes from the watch: the game's pop-ups (notifications, currency gained, new items) buzz your wrist and rise from the watch when you look at it (a badge counts the ones waiting) instead of showing on the flat screen. Off: the flat pop-ups are back.");
-		WatchItemCard = ui.Flag("WatchItemCard2", false, "Items you gain show on a small card on the watch (icon, name, +amount) while you look at it; not kept for later.");
+		WatchPickupList = ui.Flag("WatchPickupList", true, "Items you gain gather on the watch while your wrist is down; raise it and the list shows (icon, name, +amount, newest first), cleared when you lower it again or tap the watch.");
 		WatchModel = ui.Text("WatchModel2", "51100000", "(Testing) The watch drawn on your wrist: a wrist item's ID, any the game has, worn or not (51100000: the red fitness watch, whose screen the display lies on; any other gets the display floating over it), or Worn (the one you wear, else the Gray Watch).");
 		WatchTwistFollow = ui.Number("WatchTwistFollow", 100f, "How much of the forearm's twist the watch turns with (%: 0 = none, 100 = as the drawn forearm, up to 200 = more).");
 		WatchAlong = ui.Number("WatchAlong2", 1f, "The watch moved along the forearm (cm; + towards the hand).");
@@ -365,7 +365,7 @@ public partial class Plugin
 		BackpackCompanionTurn = ui.Number("BackpackCompanionTurn", 0f, "The companion's slots face you, then turned this much more (degrees; + to your right).");
 		BackpackCompanionTilt = ui.Number("BackpackCompanionTilt", 0f, "The companion's slots tipped (degrees; + their top away from you).");
 		BackpackGainFlight = ui.Flag("BackpackGainFlight", true, "Items you gain (picked up, harvested, fished, given...) fly from your hand over your shoulder into the backpack, with a light buzz.");
-		PickupLabel = ui.Choice("PickupLabel", "OnItem", "A label on each item flying into the backpack: OnItem = its name and +amount beside it, shown at the place it came from for half a second and through the flight; Off = none.", "OnItem", "Off");
+		PickupNote = ui.Flag("PickupNote", true, "A note where an item you gain came from: its icon, name and +amount, facing you for 1.5 s.");
 		BackpackFlyBack = ui.Choice("BackpackFlyBack", "Ball", "A bag left behind when you walk away goes back to your back: Ball = it shrinks to a small ball and flies over your shoulder, Bag = the whole bag flies back in an arc.", "Ball", "Bag");
 		BackpackCardOpacity = ui.Number("BackpackCardOpacity", 0.7f, "How solid the item card is (0 = see-through, 1 = solid); its texts and pictures stay solid.");
 		BackpackSplitPull = ui.Number("BackpackSplitPull", 0.4f, "Splitting a stack (grip at a held stack with your other hand and pull apart): this far apart (metres, from where you gripped) takes all but one.");

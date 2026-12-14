@@ -252,7 +252,6 @@ internal static partial class Watch
 		CloseBuffs();
 		HideFlat(false);
 		EndNote(noteView);
-		EndNote(cardView);
 		Badge(0);
 		GiveBackAll();
 	}
@@ -1752,7 +1751,13 @@ internal static partial class Watch
 		{
 			float held = Time.unscaledTime - touchAt;
 			bool tap = !slid && held <= Plugin.WatchTapTime.Value && travel <= Plugin.WatchTapTravel.Value * 0.01f * s && bright > 0.9f;
-			if (tap)
+			if (tap && listUp)
+			{
+				// a tap while the pick-up list shows only clears it
+				ClearPickups();
+				Controls.Haptic(Hand.Main, 0.3f, 0.03f);
+			}
+			else if (tap)
 			{
 				open = !open;
 				Controls.Haptic(Hand.Main, 0.3f, 0.03f);
@@ -1785,6 +1790,7 @@ internal static partial class Watch
 		// the activity tracker: under the quest (UnderQuest) should both show, else in the middle (Middle)
 		activityHolder = Child("Activity", questHolder, Vector2.zero, new Vector2(PageWidth, 0f));
 		BuildWallet();
+		BuildPickups();
 		emptyText = Label(pagesRoot, "Empty", new Vector2(0f, 40f), 34f, UiLook.DescInk);
 		emptyText.rectTransform.sizeDelta = new Vector2(PageWidth, 60f);
 		// which page: three dots under them, the lit one gold (the game's selected colour)
@@ -1817,11 +1823,28 @@ internal static partial class Watch
 		{
 			lowSince = -1f;
 		}
-		bool show = open && !ItemCardUp;
+		bool list = PickupList();
+		bool show = (open || list) && !ItemCardUp;
 		Show(pages, show);
 		if (!show)
 		{
 			CloseBuffs();
+			return;
+		}
+		// the pick-up list (Watch.Pickups.cs) in the pages' place, alone
+		pickupHolder.gameObject.SetActive(list);
+		foreach (Component c in new Component[] { dot0, dot1, dot2 })
+		{
+			c.gameObject.SetActive(!list);
+		}
+		if (list)
+		{
+			questHolder.gameObject.SetActive(false);
+			walletHolder.gameObject.SetActive(false);
+			emptyText.gameObject.SetActive(false);
+			CloseBuffs();
+			Pickups();
+			PlacePages();
 			return;
 		}
 		questHolder.gameObject.SetActive(page == 0);
@@ -1870,6 +1893,12 @@ internal static partial class Watch
 		{
 			emptyText.text = empty;
 		}
+		PlacePages();
+	}
+
+	// above the watch, facing you
+	private static void PlacePages()
+	{
 		Vector3 p = CardBase + Vector3.up * (PageMetres * 0.5f * VRRig.S);
 		Transform t = pages.transform;
 		Vector3 look = p - VRRig.I.Head.position;

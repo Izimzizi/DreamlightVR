@@ -25,8 +25,10 @@ namespace DreamlightVR;
 // first, in the shared notice look (Notice.cs: [UI] NoticeLook) with the game's icon and text; while it is down the
 // watch shows the game's new-notification badge (orange dot in a lavender ring, icon_notification's colours) with how
 // many wait.
-// Everyday pick-ups (Backpack.Gains.cs) are not notes: a small card (ItemCard: icon, name, "+n") shows on the watch
-// only while it is bright ([UI] WatchItemCard), lower and smaller than a note, and is never queued or counted.
+// Everyday pick-ups (Backpack.Gains.cs) are not notes: they gather in the pick-up list (Watch.Pickups.cs), and each
+// gets a note at the spot it came from ([UI] PickupNote, SpotNote): the same look, standing there facing you, sized
+// for the distance, at the world's depth (hidden behind what is in front), 1.5 s; the same item again soon adds to
+// its amount, different items at one spot stack upwards.
 internal static partial class Watch
 {
 	private sealed class Note
@@ -49,11 +51,18 @@ internal static partial class Watch
 		public Gameloft.UI.AsyncRawImage Loader;
 		public Note Now;
 		public float At;
+		// a spot note: where it stands (world), how long it lives, the item and how many
+		public bool Fixed;
+		public Vector3 Where;
+		public float Life;
+		public int Id, Amount;
+		public string ItemName;
 	}
 
 	private static readonly Queue<Note> notes = new Queue<Note>();
 	private static readonly NoteView noteView = new NoteView { Name = "VR_WatchNote", Rise = 0.06f, Scale = 0.6f, Queue = 4600 };
-	private static readonly NoteView cardView = new NoteView { Name = "VR_WatchItemCard", Rise = 0.035f, Scale = 0.45f, Queue = 4590 };
+	private static readonly List<NoteView> spotNotes = new List<NoteView>();
+	private const float SpotLife = 1.5f;
 	private static int notesLogged;
 	private static string reminderLast;
 	private static float reminderAt = -100f;
@@ -172,20 +181,57 @@ internal static partial class Watch
 		}
 	}
 
-	/// <summary>Backpack.Gains: an everyday pick-up. Shown on the watch only while it is bright; never queued.</summary>
-	public static void ItemCard(string name, int amount, string iconAddress)
+	/// <summary>Backpack.Gains: a note at the spot an item came from ([UI] PickupNote), world position at.</summary>
+	public static void SpotNote(Vector3 at, int id, string name, int amount, string iconAddress)
 	{
-		if (!Plugin.Watch.Value || !Plugin.WatchItemCard.Value || !Shown || !Gestures.WristLook || bright < 0.9f)
-		{
-			return;
-		}
 		try
 		{
-			ShowNote(cardView, new Note { Title = "+" + amount + "  " + name, IconAddress = iconAddress });
+			NoteView v = spotNotes.Find(x => x.Now != null && x.Id == id && (x.Where - at).sqrMagnitude < 0.25f);
+			if (v != null)
+			{
+				v.Amount += amount;
+			}
+			else
+			{
+				v = spotNotes.Find(x => x.Now == null);
+				if (v == null)
+				{
+					if (spotNotes.Count >= 8)
+					{
+						return;
+					}
+					spotNotes.Add(v = new NoteView { Name = "VR_PickupNote", Fixed = true, Life = SpotLife, Queue = 4570 });
+				}
+				// above the others still standing at this spot
+				int below = spotNotes.FindAll(x => x != v && x.Now != null && (x.Where - at).sqrMagnitude < 0.36f).Count;
+				v.Id = id;
+				v.Amount = amount;
+				v.ItemName = name;
+				v.Where = at;
+				v.Rise = below;
+			}
+			ShowNote(v, new Note { Title = (string.IsNullOrEmpty(v.ItemName) ? "" : v.ItemName + "  ") + "+" + v.Amount, IconAddress = iconAddress });
 		}
 		catch (Exception ex)
 		{
-			Plugin.L.LogWarning("Watch: an item card: " + ex.Message);
+			Plugin.L.LogWarning("Watch: a pick-up note: " + ex.Message);
+		}
+	}
+
+	/// <summary>Each frame (Backpack.GainTick, whether the watch shows or not): the pick-up notes.</summary>
+	public static void SpotNotesTick()
+	{
+		foreach (NoteView v in spotNotes)
+		{
+			try
+			{
+				ViewTick(v);
+			}
+			catch (Exception ex)
+			{
+				Plugin.L.LogWarning("Watch: a pick-up note: " + ex.Message);
+				EndNote(v);
+			}
 		}
 	}
 
@@ -205,7 +251,6 @@ internal static partial class Watch
 	private static void Notes()
 	{
 		HideFlat(NotesOn);
-		ViewTick(cardView);
 		if (!NotesOn)
 		{
 			notes.Clear();
@@ -213,7 +258,8 @@ internal static partial class Watch
 			Badge(0);
 			return;
 		}
-		if (noteView.Now == null && notes.Count > 0 && Gestures.WristLook && bright > 0.9f)
+		// (never over the pick-up list: Watch.Pickups.cs)
+		if (noteView.Now == null && notes.Count > 0 && !listUp && Gestures.WristLook && bright > 0.9f)
 		{
 			ShowNote(noteView, notes.Dequeue());
 		}
@@ -246,6 +292,10 @@ internal static partial class Watch
 			v.Text = UiLook.Text(v.T, "", 0.16f, new Vector2(0.3f, 0.06f), Vector3.zero);
 			v.Text.alignment = TextAlignmentOptions.Left;
 			UiLook.OnTop(v.Text, v.Queue + 1);
+			if (v.Fixed)
+			{
+				v.Text.fontMaterial.SetFloat("unity_GUIZTestMode", (float)UnityEngine.Rendering.CompareFunction.LessEqual);
+			}
 			GameObject q = GameObject.CreatePrimitive(PrimitiveType.Quad);
 			Object.Destroy(q.GetComponent<Collider>());
 			q.name = "Icon";
@@ -253,6 +303,10 @@ internal static partial class Watch
 			v.Icon = q.transform;
 			v.Icon.SetParent(v.T, false);
 			v.IconMat = UiLook.OnTopMaterial(v.Queue + 1, Color.white);
+			if (v.Fixed)
+			{
+				v.IconMat.SetFloat("unity_GUIZTestMode", (float)UnityEngine.Rendering.CompareFunction.LessEqual);
+			}
 			q.GetComponent<MeshRenderer>().sharedMaterial = v.IconMat;
 		}
 		v.T.gameObject.SetActive(true);
@@ -274,7 +328,35 @@ internal static partial class Watch
 		{
 			LoadNoteIcon(v, n.IconAddress);
 		}
-		v.Back = Notice.Behind(v.Back, v.T, v.Queue - 1, v.Text, false);
+		if (v.Fixed)
+		{
+			v.Back?.Destroy();
+			v.Back = Notice.Brief(v.T, v.Queue - 1, v.Text, v.Life);
+			WorldDepth(v.T);
+		}
+		else
+		{
+			v.Back = Notice.Behind(v.Back, v.T, v.Queue - 1, v.Text, false);
+		}
+	}
+
+	// a spot note's back drawn at the world's depth too (its look's materials are made for it: Toast, the cloud)
+	private static void WorldDepth(Transform t)
+	{
+		foreach (Renderer r in t.GetComponentsInChildren<Renderer>(true))
+		{
+			if (r == null || r.GetComponent<TextMeshPro>() != null)
+			{
+				continue;
+			}
+			foreach (Material m in r.sharedMaterials)
+			{
+				if (m != null && m.shader != null && m.shader.name == "UI/Default")
+				{
+					m.SetFloat("unity_GUIZTestMode", (float)UnityEngine.Rendering.CompareFunction.LessEqual);
+				}
+			}
+		}
 	}
 
 	private static void LoadNoteIcon(NoteView v, string address)
@@ -305,9 +387,19 @@ internal static partial class Watch
 		float s = VRRig.S;
 		float t = Mathf.Clamp01((Time.unscaledTime - v.At) / 0.5f);
 		t = 1f - (1f - t) * (1f - t);
-		Vector3 from = spot != null && !spot.WasCollected ? spot.position : CardBase;
-		v.T.position = from + Vector3.up * ((0.03f + (v.Rise - 0.03f) * t) * s);
-		v.T.localScale = new Vector3(s, s, s) * v.Scale;
+		if (v.Fixed)
+		{
+			// standing at its spot (above the ones under it), a little up as it comes, big enough for the distance
+			float k = Mathf.Max(0.6f, (v.Where - VRRig.I.Head.position).magnitude / s * 0.45f);
+			v.T.localScale = new Vector3(s, s, s) * k;
+			v.T.position = v.Where + Vector3.up * ((0.02f * t + v.Rise * 0.08f) * k * s);
+		}
+		else
+		{
+			Vector3 from = spot != null && !spot.WasCollected ? spot.position : CardBase;
+			v.T.position = from + Vector3.up * ((0.03f + (v.Rise - 0.03f) * t) * s);
+			v.T.localScale = new Vector3(s, s, s) * v.Scale;
+		}
 		Vector3 look = v.T.position - VRRig.I.Head.position;
 		if (look.sqrMagnitude > 1e-6f)
 		{
