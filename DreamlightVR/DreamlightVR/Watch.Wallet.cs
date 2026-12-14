@@ -34,11 +34,13 @@ internal static partial class Watch
 		public int Id;
 	}
 
-	// the currencies in the HUD's order of importance: star coins, moonstones, then the rest as the game lists them
+	// the currencies in the HUD's order of importance: star coins, moonstones, then the rest as the game lists them.
+	// Not Pixel Dust (CurrencyItem.PixelDustCurrencyItem): it isn't spent, it is the Dreamsnaps designer level's points
+	// (ProfilePlayer.GetDesignerLevelForPixelDust), which the game shows only as that level
 	private static Item[] Currencies() => new[]
 	{
 		CurrencyItem.SoftCurrencyItem, CurrencyItem.HardCurrencyItem, CurrencyItem.DustCurrencyItem, CurrencyItem.DreamDustCurrencyItem,
-		CurrencyItem.MistCurrencyItem, CurrencyItem.PixelDustCurrencyItem, CurrencyItem.DaisyCoinItem, CurrencyItem.StoryBookMagicItem,
+		CurrencyItem.MistCurrencyItem, CurrencyItem.DaisyCoinItem, CurrencyItem.StoryBookMagicItem,
 		CurrencyItem.WishTokenCurrencyItem, CurrencyItem.TicketCurrencyItem, CurrencyItem.SocialCurrencyItem,
 	};
 
