@@ -125,29 +125,8 @@ internal sealed class Toast
 			return;
 		}
 		looked = true;
-		band = line = null;
-		try
-		{
-			foreach (Sprite s in Resources.FindObjectsOfTypeAll<Sprite>())
-			{
-				if (s == null)
-				{
-					continue;
-				}
-				if (band == null && s.name == "bg_popup_384")
-				{
-					band = s;
-				}
-				else if (line == null && s.name == "deco_line")
-				{
-					line = s;
-				}
-			}
-		}
-		catch (Exception ex)
-		{
-			Plugin.L.LogWarning("Toast: the game's sprites: " + ex.Message);
-		}
+		band = UiLook.GameSprite("bg_popup_384");
+		line = UiLook.GameSprite("deco_line");
 		Plugin.L.LogInfo("Toast: the game's notice band " + (band != null ? "bg_popup_384 (border " + band.border + ")" : "not loaded: our own")
 			+ ", top line " + (line != null ? "deco_line" : "none"));
 	}

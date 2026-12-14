@@ -599,8 +599,10 @@ internal static partial class Backpack
 	private static float noUntil, noShownAt;
 	private static bool noSoundLogged;
 	private static Toast noBack;
-	// the notice: in over a second (quick at first), 2 s full, out over a second (Toast)
-	private const float NoPulse = 0.06f, NoGap = 0.08f, NoLabelTime = 2f + 2f * Toast.FadeTime, ShakeTime = 0.3f;
+	private static CloudBack noCloud;
+	// the notice: as a toast in over a second (quick at first), 2 s full, out over a second (Toast); on the cloud its
+	// own older timing, 2 s, fading out over the last 0.4 s
+	private const float NoPulse = 0.06f, NoGap = 0.08f, NoLabelTime = 2f + 2f * Toast.FadeTime, NoCloudTime = 2f, ShakeTime = 0.3f;
 	private const string NotReady = "Not ready yet";
 
 	// refused: two short pulses, the game's own "can't drop" sound (BackpackContent.failDropOnClickSfx), and what to do
@@ -654,13 +656,28 @@ internal static partial class Backpack
 		noLabel.gameObject.SetActive(true);
 		noText.text = why;
 		// the toast behind the whole text (it faces away from you: +z is further), sized to it
-		noBack = Toast.Behind(noBack, noLabel, 4499, TextBox(0f, noText));
+		// or the tool cloud ([UI] NoticeLook Cloud)
+		noBack?.Destroy();
+		noBack = null;
+		if (noCloud?.T != null && !noCloud.T.WasCollected)
+		{
+			UnityEngine.Object.Destroy(noCloud.T.gameObject);
+		}
+		noCloud = null;
+		if (Plugin.NoticeLook.Value == "Cloud")
+		{
+			noCloud = CoverTexts(null, noLabel, 4500, noText);
+		}
+		else
+		{
+			noBack = Toast.Behind(null, noLabel, 4499, TextBox(0f, noText));
+		}
 		if (!was)
 		{
 			noLabel.position = NoSpot();
 			noShownAt = Time.unscaledTime;
 		}
-		noUntil = Time.unscaledTime + NoLabelTime;
+		noUntil = Time.unscaledTime + (noCloud != null ? NoCloudTime : NoLabelTime);
 	}
 
 	// each frame (UsePlace): the second pulses, the label facing you and fading
@@ -693,9 +710,10 @@ internal static partial class Backpack
 		{
 			noLabel.rotation = Quaternion.LookRotation(look, Vector3.up);
 		}
-		float a = Toast.Alpha(noShownAt, noUntil, now);
-		noText.color = UiLook.Faded(UiLook.Frame, a);
+		float a = noCloud != null ? Mathf.Clamp01((noUntil - now) / 0.4f) : Toast.Alpha(noShownAt, noUntil, now);
+		noText.color = UiLook.Faded(noCloud != null ? Color.white : UiLook.Frame, a);
 		noBack?.Fade(a);
+		FadeCloud(noCloud, a);
 	}
 
 	// 0.6 m in front of your eyes, a little below the middle of your view

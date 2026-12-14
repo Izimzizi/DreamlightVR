@@ -215,7 +215,7 @@ upright VR version is the same bar turned 90°, with the icon at the bottom (`en
 | Item card, style D (Art window) | the same | the art window on Periwinkle (`bg_tooltip`) with gold ornaments |
 | Markers (quest !, gift) | Slot markers (`BackpackSlotInventoryItem._questMarker` / gift; already the game's own images) | unchanged (they are the game's sprites); fallback glyphs in QuestGold / `Notify` |
 | Count labels | Slot count | Bold, InkDark on a Lavender r10 label |
-| Notices (the backpack's "no" and any later notice) | Toast (HudNotificationItem) | the toast look, decided 13 December: the game's band halves and gold top line (Band + GoldLine), Lavender text, in and out over 1 s (`Toast.cs`, done) |
+| Notices (the backpack's "no" and any later notice) | Toast (HudNotificationItem) | the toast look, decided 13 December: the game's band halves and gold top line (Band + GoldLine), Lavender text, in and out over 1 s (`Toast.cs`, done). For now `[UI] NoticeLook` switches back to the cloud to compare (temporary, until Izimzizi picks one) |
 | Page dots | none (built from the palette) | Lavender, the current one gold |
 | Page buttons | Round button (`btn_common_circle_120` / `_select`) | Lavender circle, gold when selected, InkDark number |
 | Tool ring | Tool wheel (RadialToolMenu) | its discs Lavender @low alpha, the picked one gold |

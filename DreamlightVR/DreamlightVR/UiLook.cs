@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -46,6 +47,8 @@ internal static class UiLook
 	// the quest mark (the HUD quest tracker's portrait gold) and the gift mark (icon_bg_gift_small)
 	public static readonly Color QuestMark = Hex(0xFFE29B);
 	public static readonly Color GiftMark = Hex(0x7088D8);
+	// the HUD quest tracker's backdrop tint (on its soft-edged bg_hud_quest)
+	public static readonly Color QuestBackdrop = new Color(0.011764706f, 0.019607844f, 0.14509805f, 1f);
 	public static readonly Color NumberBack = new Color(0x2A / 255f, 0x34 / 255f, 0x4F / 255f, 0.9f);
 
 	public static Color Hex(int rgb) => new Color((rgb >> 16 & 0xFF) / 255f, (rgb >> 8 & 0xFF) / 255f, (rgb & 0xFF) / 255f, 1f);
@@ -113,6 +116,47 @@ internal static class UiLook
 			t.font = f;
 		}
 		return t;
+	}
+
+	/// <summary>A text in the game's own font (a new text has none).</summary>
+	public static void UseGameFont(TMP_Text t)
+	{
+		TMP_FontAsset f = Font();
+		if (f != null)
+		{
+			t.font = f;
+		}
+	}
+
+	private static readonly Dictionary<string, Sprite> gameSprites = new Dictionary<string, Sprite>();
+
+	/// <summary>One of the game's UI sprites by name, from what is loaded (the HUD loads its own); null if it isn't.
+	/// Looked up again when not found before or gone.</summary>
+	public static Sprite GameSprite(string name)
+	{
+		if (gameSprites.TryGetValue(name, out Sprite s) && s != null && !s.WasCollected)
+		{
+			return s;
+		}
+		s = null;
+		try
+		{
+			foreach (Sprite x in Resources.FindObjectsOfTypeAll<Sprite>())
+			{
+				if (x != null && x.name == name)
+				{
+					s = x;
+					break;
+				}
+			}
+		}
+		catch (System.Exception ex)
+		{
+			Plugin.L.LogWarning("UI: the game's sprite " + name + ": " + ex.Message);
+		}
+		gameSprites[name] = s;
+		Plugin.L.LogInfo("UI: the game's sprite " + name + (s != null ? " (border " + s.border + ")" : ": not loaded"));
+		return s;
 	}
 
 	// the game's own font (a new text has none)

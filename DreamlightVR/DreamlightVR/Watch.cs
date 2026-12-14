@@ -57,7 +57,7 @@ namespace DreamlightVR;
 //
 // A check: once, 3 s after the watch first shows, a camera of ours draws it close up into
 // BepInEx\dreamlightvr_watch_check.png (CheckPicture).
-internal static class Watch
+internal static partial class Watch
 {
 	private const int DefaultWatch = 51100006;
 	// the pages' canvas, pixels across and its width (metres)
@@ -166,9 +166,9 @@ internal static class Watch
 
 	// the pages
 	private static Canvas pages;
-	private static RectTransform pagesRoot, questHolder, buffHolder;
+	private static RectTransform pagesRoot, questHolder, buffHolder, activityHolder;
 	private static CanvasGroup pagesGroup;
-	private static Image dot0, dot1;
+	private static Image dot0, dot1, dot2;
 	private static TextMeshProUGUI emptyText;
 	private static bool open;
 	private static int page;
@@ -1549,6 +1549,37 @@ internal static class Watch
 		Take("quest", hud._questTracker, questHolder, false);
 		BuffContent bc = hud._buffContent;
 		Take("buffs", bc != null ? bc.BuffTip : null, buffHolder, false);
+		Take("activity", hud._activityTracker, activityHolder, false);
+	}
+
+	// the activity tracker under the quest: its holder's top just under the quest tracker's visible parts
+	private static void UnderQuest()
+	{
+		if (!pieces.TryGetValue("quest", out Piece q) || q.T == null || q.T.WasCollected || activityHolder == null)
+		{
+			return;
+		}
+		float bottom = float.MaxValue;
+		foreach (Graphic g in q.T.GetComponentsInChildren<Graphic>(false))
+		{
+			if (g == null || !g.enabled)
+			{
+				continue;
+			}
+			RectTransform r = g.rectTransform;
+			Rect rect = r.rect;
+			bottom = Mathf.Min(bottom, questHolder.InverseTransformPoint(r.TransformPoint(rect.min)).y, questHolder.InverseTransformPoint(r.TransformPoint(rect.max)).y);
+		}
+		if (bottom < float.MaxValue && bottom > -2000f)
+		{
+			activityHolder.anchoredPosition = new Vector2(0f, bottom - 16f);
+		}
+		if (pieces.TryGetValue("activity", out Piece a) && a.T != null && !a.T.WasCollected)
+		{
+			// hung from its top middle (it grows downwards with what it tracks)
+			a.T.pivot = new Vector2(0.5f, 1f);
+			a.T.anchoredPosition = Vector2.zero;
+		}
 	}
 
 	// the game's piece into our holder (fit: scaled to the holder's width), kept as it was to give back
@@ -1660,9 +1691,10 @@ internal static class Watch
 			if (!slid && open && Mathf.Abs(drag) >= swipe)
 			{
 				slid = true;
-				page = 1 - page;
+				// towards the 9 o'clock side: the next page; back: the one before (round: quest, effects, wallet)
+				page = (page + (drag < 0f ? 1 : 2)) % 3;
 				Controls.Haptic(Hand.Main, 0.5f, 0.05f);
-				Plugin.L.LogInfo("Watch: slid " + (drag * 100f / s).ToString("F1") + " cm: " + (page == 0 ? "the tracked quest" : "the active effects"));
+				Plugin.L.LogInfo("Watch: slid " + (drag * 100f / s).ToString("F1") + " cm: " + (page == 0 ? "the tracked quest" : page == 1 ? "the active effects" : "the wallet"));
 			}
 		}
 		else if (touching)
@@ -1698,13 +1730,18 @@ internal static class Watch
 		// (named as a safe area: the effects list sizes itself by the nearest one above it, BuffTip.SetSafeArea, and
 		// without one it fails and stays see-through)
 		buffHolder = Child("Effects_SafeArea", pagesRoot, new Vector2(0f, 40f), new Vector2(PageWidth, PageWidth));
+		// the activity tracker hangs under the quest (UnderQuest), shown with it
+		activityHolder = Child("Activity", questHolder, Vector2.zero, new Vector2(PageWidth, 0f));
+		BuildWallet();
 		emptyText = Label(pagesRoot, "Empty", new Vector2(0f, 40f), 34f, UiLook.DescInk);
 		emptyText.rectTransform.sizeDelta = new Vector2(PageWidth, 60f);
-		// which page: two dots under them, the lit one gold (the game's selected colour)
+		// which page: three dots under them, the lit one gold (the game's selected colour)
 		dot0 = Round(pagesRoot, "Page0", 18f, UiLook.Frame);
 		dot1 = Round(pagesRoot, "Page1", 18f, UiLook.Frame);
-		dot0.rectTransform.anchoredPosition = new Vector2(-16f, -PageWidth * 0.5f + 40f);
-		dot1.rectTransform.anchoredPosition = new Vector2(16f, -PageWidth * 0.5f + 40f);
+		dot2 = Round(pagesRoot, "Page2", 18f, UiLook.Frame);
+		dot0.rectTransform.anchoredPosition = new Vector2(-32f, -PageWidth * 0.5f + 40f);
+		dot1.rectTransform.anchoredPosition = new Vector2(0f, -PageWidth * 0.5f + 40f);
+		dot2.rectTransform.anchoredPosition = new Vector2(32f, -PageWidth * 0.5f + 40f);
 		pages.gameObject.SetActive(false);
 		pieces.Remove("quest");
 		pieces.Remove("buffs");
@@ -1738,11 +1775,18 @@ internal static class Watch
 		questHolder.gameObject.SetActive(page == 0);
 		dot0.color = page == 0 ? UiLook.Gold : UiLook.Faded(UiLook.Frame, 0.4f);
 		dot1.color = page == 1 ? UiLook.Gold : UiLook.Faded(UiLook.Frame, 0.4f);
-		dot1.color = UiLook.Faded(UiLook.Frame, page == 1 ? 1f : 0.3f);
+		dot2.color = page == 2 ? UiLook.Gold : UiLook.Faded(UiLook.Frame, 0.4f);
+		walletHolder.gameObject.SetActive(page == 2);
 		string empty = null;
-		if (page == 0)
+		if (page == 2)
 		{
 			CloseBuffs();
+			Wallet();
+		}
+		else if (page == 0)
+		{
+			CloseBuffs();
+			UnderQuest();
 			Profile prof = BackpackContent.FullProfile;
 			bool any = pieces.TryGetValue("quest", out Piece q) && q.T != null && !q.T.WasCollected && q.T.gameObject.activeInHierarchy;
 			if (prof == null || !prof.HasTrackedMission || !any)

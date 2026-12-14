@@ -16,7 +16,8 @@ becomes that version's section, and the release notes on GitHub are taken from i
   UI's colours (cards, page buttons, the watch) switch from lavender and indigo to the game's navy, lavender-white
   and gold. `docs/HUD_TO_VR.md`: how each part of the 2D HUD moves into VR, proposed changes first. Notices (the
   backpack's "no") are in the game's toast look instead of the tool wheel cloud: its own band and gold line sprites
-  when loaded, light text, in over a second and out over a second.
+  when loaded, light text, in over a second and out over a second. `[UI] NoticeLook` Cloud brings the cloud back
+  for now (UI look page).
 
 - **A watch on your left wrist** ([UI] `Watch`, on): by default the red fitness watch (`[UI] WatchModel2`; Worn
   draws the one your character wears, else the Gray Watch), riding your forearm like a real watch (the wrist bends
@@ -26,7 +27,8 @@ becomes that version's section, and the release notes on GitHub are taken from i
   stood upright, the energy icon at the bottom joined to it (the game's own pictures, drawn as the HUD has them at
   that moment, so it fills, tweens, warns of low energy and shows the well-fed part as the flat bar does); dim until you look at your wrist, bright while you do. Any other wrist item gets the same display
   floating just over it. Tap the bright display with your right index finger to show the game's own quest tracker
-  over the watch; slide the finger across it for the active effects (as the d-pad's left shows them) and back. They
+  over the watch (with the game's activity tracker under it); slide the finger across it for the active effects (as
+  the d-pad's left shows them), again for your wallet (every currency you have, with the game's icons) and round. They
   hide when you lower the wrist. The backpack's item card can show over the watch instead of over the item
   (`[UI] BackpackItemCard` Watch). The Watch settings page fine-tunes how much of the forearm's twist it follows, its
   turn and place on the forearm, and how far a slide goes and how short a tap is. Once per game start the mod writes

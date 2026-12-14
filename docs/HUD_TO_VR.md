@@ -14,9 +14,10 @@ In order of work. Decisions taken by Izimzizi are marked **(decided)**.
    place. (watch11)
 3. **A wallet page on the watch**, after the active effects: star coins, Dreamlight, moonstones and the event
    tokens the HUD shows, with the game's icons and number format. Replaces the HUD's currency list and
-   CurrencyNotification totals. (watch12)
+   CurrencyNotification totals. (watch13: star coins always, every other currency while you have some, read with
+   ProfilePlayer.GetCurrencyAmount as the HUD does, verified in the game's code; the HUD itself lists star coins only)
 4. **The activity tracker** (tracked Dreamlight duty, event or collection progress) under the quest in the pop-up
-   over the watch. Replaces ActivityTracker. (watch12)
+   over the watch: the game's own ActivityTracker moved there, as the quest tracker is. (watch13)
 5. **Missed notifications:** a badge dot on the watch (the game's `icon_notification`). The notices play when the
    wrist is raised. Covers HudNotifications, HudGainItemNotif, level-up, friendship and unlock toasts, and the
    collection reminder. **(decided)** Notices are in the game's toast look, not the cloud **(decided
@@ -46,9 +47,9 @@ screen" (VrScreen). During play, with no menu open, that screen hangs further aw
 | Element | What it shows | Game class, data | In VR today | Readable |
 |---|---|---|---|---|
 | Energy | energy bar, well-fed part | ManaBar (`_manaBar`); ProfilePlayer.Mana, GetMaximumManaAmountForLevel, GetMaximumExceedingManaAmountForLevel; OnManaChanged | watch (and still on the VR screen) | yes (verified) |
-| Currencies | star coins, Dreamlight, moonstones, event tokens | `_currencyItems` list; CurrencyNotification (+gain, totals); currency items in the profile | VR screen | yes, profile items (the exact call is to confirm) |
+| Currencies | star coins, Dreamlight, moonstones, event tokens | `_currencyItems` list; CurrencyNotification (+gain, totals); currency items in the profile | watch, wallet page (watch13) | yes: ProfilePlayer.GetCurrencyAmount(item) (HudMenu.OnCurrencyItemDataHandler) |
 | Quest tracker | tracked quest, objectives | HudQuestTracker (`_questTracker`); Profile.TrackedMission, MissionSlot descriptions | watch (tap) | yes (verified) |
-| Activity tracker | tracked duty, event or collection progress; shortcuts | ActivityTracker (`_activityTracker`) | VR screen | probably, from the profile's task data (to confirm) |
+| Activity tracker | tracked duty, event or collection progress; shortcuts | ActivityTracker (`_activityTracker`) | watch, under the quest (watch13): the game's own piece | it reads itself (the piece is moved, not copied) |
 | Active effects | buff button, BuffTip list | BuffContent (`_buffContent`) | watch (slide) | yes |
 | Tool button, emote button | equipped tool, shortcuts | `_toolButton`, `_useToolShortcut`, `_useEmoteShortcut` | tool wheel is the VR ring; hints on the VR screen | n/a |
 | Button hints | dismount, dive, rise, sprint, salvage | ShortcutIndicator `_dismountShortcut` and the others | VR screen | n/a (context) |

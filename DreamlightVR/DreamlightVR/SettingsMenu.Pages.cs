@@ -165,6 +165,7 @@ internal static partial class SettingsMenu
 		// one look for every VR UI (backpack, tool wheel, watch...): UiLook
 		Options("Item card", Plugin.BackpackItemCard, "Where an item's card shows. AboveItem: over the item your hand is at. Watch: over your watch's face. Off: none.");
 		Slider("Card opacity", Plugin.BackpackCardOpacity, 0.05f, 0.2f, 1f, "0.00");
+		Options("Notices", Plugin.NoticeLook, "Toast: the game's notice band (blue, gold lines). Cloud: the tool wheel's purple cloud.");
 		Options("Card look", Plugin.BackpackCardStyle, "Collectible: the item's kind on a band. Art: the item's picture in a window.");
 		Options("Hovered item", Plugin.BackpackHoverMotion, "Sway: rocks and bobs gently. Spin: turns slowly. Off: still.");
 		Options("Markers", Plugin.BackpackMarkerPlace, "Front: a little in front of each item's middle. Clear: further, clear of the item. Beside: at its middle.");
