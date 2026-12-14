@@ -43,7 +43,7 @@ namespace DreamlightVR;
 // (local rotation (-x, -y, z, w), position (x, y, -z)).
 // The clone's body turns on its own, smoothly after your headset (the game's character snaps round in steps).
 // An outfit change (the game rebuilds its meshes) or a new character rebuilds the clone (checked once a second).
-internal static class FullBody
+internal static partial class FullBody
 {
 	private sealed class Arm
 	{
@@ -357,6 +357,7 @@ internal static class FullBody
 			}
 			return;
 		}
+		RecordTick();
 		if (Time.unscaledTime < checkAt)
 		{
 			return;
@@ -369,25 +370,17 @@ internal static class FullBody
 			{
 				return;
 			}
-			// an outfit change during one of the game's animations (putting on a present's garment during the task that
-			// opened the bag: watch22) waits for it to end: a body built mid-animation measured that pose, and the wrist
-			// came out stretched sideways until the next build; the body before stays meanwhile
-			if (built && sig != signature && HeldItem.PlayerBusy())
-			{
-				if (!busyWaitLogged)
-				{
-					busyWaitLogged = true;
-					Plugin.L.LogInfo("Full body: the outfit changed during the game's animation: building again once it ends");
-				}
-				return;
-			}
-			busyWaitLogged = false;
 			if (!built || sig != signature)
 			{
 				LogRebuild();
+				RecordArms("before");
 				Destroy(null);
 				signature = sig;
 				Build();
+				if (built)
+				{
+					RecordBuilt();
+				}
 			}
 		}
 		catch (Exception ex)
@@ -467,7 +460,6 @@ internal static class FullBody
 	private static int rebuildLogs;
 	private static int destroyLogs;
 	private static bool waitLogged;
-	private static bool busyWaitLogged;
 
 	private static void LogRebuild()
 	{

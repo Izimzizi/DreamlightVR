@@ -660,6 +660,16 @@ internal static partial class Backpack
 		giftHeld = true;
 		giftAt = Time.unscaledTime;
 		giftGoneAt = -1f;
+		// the hold is done: the backpack goes to your back now, not when the game's present comes
+		if (state != State.Away && root != null && !root.WasCollected && flyStart < 0f)
+		{
+			if (state == State.InHand)
+			{
+				state = State.Left;
+				hangAt = root.position;
+			}
+			FlyBack();
+		}
 	}
 
 	/// <summary>Backpack.Tick, every frame: the kept gift bag in the hand before the present comes, shrinking away after.</summary>
@@ -815,7 +825,7 @@ internal static partial class Backpack
 			g.T.rotation = !g.Card && Plugin.BackpackHoverMotion.Value == "Spin" ? Quaternion.AngleAxis(now * 30f, Vector3.up) * face : face;
 			foreach (Hand h in new[] { Hand.Main, Hand.Off })
 			{
-				if (gifts.Exists(x => x.HeldBy == h) || (presentFromBag && giftHeld && giftHand == h))
+				if (gifts.Exists(x => x.HeldBy == h) || (presentFromBag && giftHeld && giftHand == h) || held[(int)h] != null)
 				{
 					continue;
 				}

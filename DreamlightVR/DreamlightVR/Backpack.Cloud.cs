@@ -308,11 +308,20 @@ internal static partial class Backpack
 		hovered = null;
 	}
 
-	private static void CloudClose()
+	private static void CloudClose(bool keepHeld = false)
 	{
-		UseClose();
+		keepHeld &= held[0] != null || held[1] != null || flying.Count > 0;
+		if (!keepHeld)
+		{
+			UseClose();
+		}
 		ClearCloud();
 		TipDots(false);
+		if (keepHeld)
+		{
+			// the held items' models keep their prefabs and icons loaded; let go at the next close
+			return;
+		}
 		foreach (Loaded l in prefabs.Values)
 		{
 			try

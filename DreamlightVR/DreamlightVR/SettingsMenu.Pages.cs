@@ -84,6 +84,8 @@ internal static partial class SettingsMenu
 			"FullBody = your whole body (not the head): its arms reach your controllers, it leans and crouches with you. HandsOnly = just the hands. HandAndForearm = hands and forearms. Tools stay in your tools hand.");
 		Button("  Calibrate body (T-pose) ...", LeaveFor(BodyCalibration.Start),
 			"Arms straight out to the sides, hold both triggers for 2 s, let go to save: your arm length and shoulders for the full body.");
+		Button("  Rebuild body", () => FullBody.RebuildByHand(),
+			"Builds your body again from the character as it is now (if an arm looks wrong after changing clothes).");
 		Toggle("Room scale", Plugin.RoomScale, "Walk around your room and the character comes with you (where it can walk).");
 
 		NewPage("Controls");

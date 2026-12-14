@@ -51,7 +51,12 @@ In order of work. Decisions taken by Izimzizi are marked **(decided)**.
    of it and it floats; it shrinks away when the present is done. Garments get their own material
    (ClothingItemScript.materialRef, loaded apart: the prefab's meshes carry a plain white one) and colours
    (AvatarClothingColorConfig with the item's ColorSettings). Names sit on their notice back above the item. An
-   outfit change during the game's animation rebuilds the full body only once it ends.
+   outfit change rebuilds the full body as before (watch23's wait for the animation didn't help and is gone).
+   watch24: the backpack flies back the moment the trigger hold on a gift bag completes. Items gripped from the bag
+   stay in the hand when the bag is put away (over the shoulder, flown back): eat, use, throw to drop, or let go and
+   they fly over the shoulder into the bag; a game menu takes them back. The full body's arm chains (game and copy),
+   new bones and what the hands hold are recorded around every rebuild ("Full body record"), and [Body] Rebuild
+   body in the VR settings builds it again by hand.
 6. **Timers** (timed events, obstacle course, guardian trials) are projected from the watch like a hologram that
    stays on until the timer runs out, even when not looked at. **(decided)**
 7. **Menus open from a tablet taken from the hip.** It replaces the menu bar (MainMenuBar) and the inventory, map

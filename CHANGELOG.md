@@ -23,7 +23,11 @@ becomes that version's section, and the release notes on GitHub are taken from i
   bag, like eating, no longer puts the bag away.)
   (watch23: a gift bag opened from the backpack stays in your hand and its items float over it, while the backpack
   flies back to your back; garments show with their own textures and colours; item names sit on their notice back
-  above the item; putting a garment on no longer leaves the arm stretched.)
+  above the item.)
+  (watch24: the backpack flies to your back as soon as the gift bag's trigger hold completes. An item taken from the
+  backpack stays in your hand when the bag goes away: eat it, use it, throw it to drop it, or let go and it flies
+  back into the bag. "Rebuild body" in the VR settings' Body section builds your body again if an arm looks wrong
+  after changing clothes.)
 
 - **Items fly into the backpack** (`[UI] BackpackGainFlight`, on): an item you gain (picked up, harvested, fished,
   given, a reward) flies as its 3D model from your hand over your shoulder into the bag, with a light buzz; several

@@ -115,7 +115,7 @@ internal static partial class Backpack
 	{
 		try
 		{
-			CloudClose();
+			CloudClose(true);
 		}
 		catch (Exception ex)
 		{
@@ -186,14 +186,15 @@ internal static partial class Backpack
 		hangAt = Vector3.Lerp(flyFrom, to, e) + Vector3.up * (Mathf.Sin(t * Mathf.PI) * 0.3f * VRRig.S);
 	}
 
-	private static void PutAway()
+	// keepHeld: items in your hands stay there (over the shoulder, flown back); a menu or a failure takes them back
+	private static void PutAway(bool keepHeld = false)
 	{
 		bool was = state != State.Away;
 		flyStart = -1f;
 		state = State.Away;
 		try
 		{
-			CloudClose();
+			CloudClose(keepHeld);
 		}
 		catch (Exception ex)
 		{
@@ -229,6 +230,7 @@ internal static partial class Backpack
 		if (state == State.Away)
 		{
 			ModelTick();
+			AwayHeldTick();
 			return;
 		}
 		VRRig rig = VRRig.I;
@@ -276,7 +278,7 @@ internal static partial class Backpack
 					if (Gestures.AtShoulder(holder))
 					{
 						Controls.Haptic(holder, 0.4f, 0.05f);
-						PutAway();
+						PutAway(true);
 						return;
 					}
 					state = State.Left;
@@ -308,7 +310,7 @@ internal static partial class Backpack
 					{
 						Controls.Haptic(Hand.Main, 0.15f, 0.03f);
 						Controls.Haptic(Hand.Off, 0.15f, 0.03f);
-						PutAway();
+						PutAway(true);
 					}
 					return;
 				}
@@ -333,6 +335,18 @@ internal static partial class Backpack
 		WarmTick();
 		if (state == State.Away || root == null || root.WasCollected)
 		{
+			// items still in your hands with the bag away (or flying over the shoulder into it)
+			if (state == State.Away && (held[0] != null || held[1] != null || flying.Count > 0))
+			{
+				try
+				{
+					UsePlace();
+				}
+				catch (Exception ex)
+				{
+					Warn("place held", ex);
+				}
+			}
 			return;
 		}
 		try
