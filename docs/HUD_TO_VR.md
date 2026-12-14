@@ -46,7 +46,12 @@ In order of work. Decisions taken by Izimzizi are marked **(decided)**.
    offered: the menu has no "unequip", only the next Equip watch22: opened from the backpack, the bag stays out (in the hand or
    floating), its own items step back (hidden) and the present's rise out of its top, coming back read again after;
    the menu is also drawn at no size (its parent PopupStack canvas drew it far off in watch21); clothing shows as the
-   garment (bind pose, 28 cm), names are localised, cards don't spin.
+   garment (bind pose, 28 cm), names are localised, cards don't spin. watch23 (the player's flow): from the backpack, the gift bag stays in the hand
+   (its model kept), the backpack flies back to your back, the items float over the gift bag and follow it; let go
+   of it and it floats; it shrinks away when the present is done. Garments get their own material
+   (ClothingItemScript.materialRef, loaded apart: the prefab's meshes carry a plain white one) and colours
+   (AvatarClothingColorConfig with the item's ColorSettings). Names sit on their notice back above the item. An
+   outfit change during the game's animation rebuilds the full body only once it ends.
 6. **Timers** (timed events, obstacle course, guardian trials) are projected from the watch like a hologram that
    stays on until the timer runs out, even when not looked at. **(decided)**
 7. **Menus open from a tablet taken from the hip.** It replaces the menu bar (MainMenuBar) and the inventory, map

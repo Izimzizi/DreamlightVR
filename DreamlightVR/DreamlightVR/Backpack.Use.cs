@@ -510,13 +510,15 @@ internal static partial class Backpack
 			return;
 		}
 		Controls.Haptic(h, 0.35f, 0.05f);
-		// (a clothing bag is a "consumable" to the game: any use may open a present)
+		// (a clothing bag is a "consumable" to the game: any use may open a present; its model stays in the hand for it)
 		lastUseAt = Time.unscaledTime;
-		{
-			PresentOpenedFrom(hd.T != null && !hd.T.WasCollected ? hd.T.position : HandT(h).position);
-		}
+		PresentOpenedFrom(hd.T != null && !hd.T.WasCollected ? hd.T.position : HandT(h).position);
 		hd.Amount--;
 		Plugin.L.LogInfo("Backpack: item " + hd.Id + how + what + ", " + hd.Amount + " left in the hand");
+		if (!mouth && (what.StartsWith("consumable") || what.StartsWith("present")))
+		{
+			KeepGiftBag(h, hd);
+		}
 		if (hd.Amount <= 0)
 		{
 			Release(h);

@@ -369,6 +369,19 @@ internal static class FullBody
 			{
 				return;
 			}
+			// an outfit change during one of the game's animations (putting on a present's garment during the task that
+			// opened the bag: watch22) waits for it to end: a body built mid-animation measured that pose, and the wrist
+			// came out stretched sideways until the next build; the body before stays meanwhile
+			if (built && sig != signature && HeldItem.PlayerBusy())
+			{
+				if (!busyWaitLogged)
+				{
+					busyWaitLogged = true;
+					Plugin.L.LogInfo("Full body: the outfit changed during the game's animation: building again once it ends");
+				}
+				return;
+			}
+			busyWaitLogged = false;
 			if (!built || sig != signature)
 			{
 				LogRebuild();
@@ -454,6 +467,7 @@ internal static class FullBody
 	private static int rebuildLogs;
 	private static int destroyLogs;
 	private static bool waitLogged;
+	private static bool busyWaitLogged;
 
 	private static void LogRebuild()
 	{

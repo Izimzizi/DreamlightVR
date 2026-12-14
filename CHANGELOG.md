@@ -21,6 +21,9 @@ becomes that version's section, and the release notes on GitHub are taken from i
   model or their icon card; names are shown, not their ids. The backpack stays out while a present from it is open:
   its items step back and the present's rise out of its top, then the bag's items come back. Using an item from the
   bag, like eating, no longer puts the bag away.)
+  (watch23: a gift bag opened from the backpack stays in your hand and its items float over it, while the backpack
+  flies back to your back; garments show with their own textures and colours; item names sit on their notice back
+  above the item; putting a garment on no longer leaves the arm stretched.)
 
 - **Items fly into the backpack** (`[UI] BackpackGainFlight`, on): an item you gain (picked up, harvested, fished,
   given, a reward) flies as its 3D model from your hand over your shoulder into the bag, with a light buzz; several
