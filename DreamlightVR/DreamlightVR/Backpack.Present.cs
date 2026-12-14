@@ -23,9 +23,11 @@ namespace DreamlightVR;
 // CanBeEquipped / IsEquipped say which) and Close (OnCloseClicked). Its Update reads any button: a click opens or
 // skips, the cancel button closes.
 //
-// Here (postfix on PresentPopUp.OnPush, prefix on its Update; no struct arguments): its canvases are switched off
-// (given back when it closes, as for the hidden inventory: Backpack.Menu.cs) and its Update doesn't run, so your
-// buttons don't close it. The game isn't counted as in a menu meanwhile (Game, ScreenPlace) and both hands are the
+// Here (postfix on PresentPopUp.OnPush and OnPop, prefix on its Update; no struct arguments): its canvases are
+// switched off, every frame while it is open (watch20 did it once: the menu switches its canvases on again as it
+// takes focus, and its item preview makes a canvas of its own later, Preview/_CameraDepthTexture, which the VR screen
+// then drew: the flat menu was back), and given back when it closes, as for the hidden inventory (Backpack.Menu.cs);
+// its Update doesn't run, so your buttons don't close it. The game isn't counted as in a menu meanwhile (Game, ScreenPlace) and both hands are the
 // present's (OwnsHand).
 //  - The present: where you opened it (the item in your hand, from the backpack: already opened by the trigger hold
 //    there) or 0.45 m in front of you; one not opened yet opens with a trigger held at it for [UI] BackpackUseHold
@@ -81,6 +83,8 @@ internal static partial class Backpack
 		{
 			h.Patch(AccessTools.Method(typeof(PresentPopUp), "OnPush"), postfix: new HarmonyMethod(typeof(Backpack), nameof(PresentPushPost)));
 			h.Patch(AccessTools.Method(typeof(PresentPopUp), "Update"), prefix: new HarmonyMethod(typeof(Backpack), nameof(PresentUpdatePre)));
+			h.Patch(AccessTools.Method(typeof(PresentPopUp), "OnPop"), postfix: new HarmonyMethod(typeof(Backpack), nameof(PresentPopPost)));
+			Plugin.L.LogInfo("Backpack: the present menu's patches installed (OnPush, Update, OnPop)");
 		}
 		catch (Exception ex)
 		{
@@ -94,6 +98,23 @@ internal static partial class Backpack
 		presentFrom = at;
 		presentFromAt = Time.unscaledTime;
 	}
+
+	private static void PresentPopPost(PresentPopUp __instance)
+	{
+		try
+		{
+			if (present != null && __instance != null && __instance.Pointer == present.Pointer)
+			{
+				EndPresent("closed (OnPop)");
+			}
+		}
+		catch (Exception ex)
+		{
+			Warn("present pop", ex);
+		}
+	}
+
+	private static int presentRehidden;
 
 	private static bool PresentUpdatePre(PresentPopUp __instance) => present == null || __instance == null || __instance.Pointer != present.Pointer;
 
@@ -143,15 +164,28 @@ internal static partial class Backpack
 		}
 	}
 
+	// every canvas of the menu off (the first time, and any it turns on again or makes later)
 	private static void HidePresentMenu()
 	{
+		bool first = presentHidden.Count == 0;
 		foreach (Canvas c in present.GetComponentsInChildren<Canvas>(true))
 		{
 			if (c.enabled)
 			{
 				c.enabled = false;
-				presentHidden.Add(c);
+				if (!presentHidden.Exists(x => x.Pointer == c.Pointer))
+				{
+					presentHidden.Add(c);
+				}
+				if (!first && presentRehidden++ < 10)
+				{
+					Plugin.L.LogInfo("Backpack: the present menu's canvas " + Util.Path(c.transform) + " came on again: off");
+				}
 			}
+		}
+		if (first)
+		{
+			Plugin.L.LogInfo("Backpack: the present menu's " + presentHidden.Count + " canvas(es) off");
 		}
 	}
 
@@ -324,6 +358,7 @@ internal static partial class Backpack
 				EndPresent("the game closed it");
 				return;
 			}
+			HidePresentMenu();
 			if (presentClosing)
 			{
 				return;

@@ -15,6 +15,8 @@ becomes that version's section, and the release notes on GitHub are taken from i
   flat present menu. The items come out in front of you as 3D models; hold a piece against your chest until the ring
   fills to put it on, let go of an item to put it away (backpack items fly over your shoulder into the bag). When
   every item is gone the game's own Close runs. If anything fails the flat menu comes back.
+  (watch21: the flat present menu no longer shows through: its canvases are kept off every frame, as the game
+  turns them on again and its preview adds one later; a clothing bag opened from the backpack opens at once.)
 
 - **Items fly into the backpack** (`[UI] BackpackGainFlight`, on): an item you gain (picked up, harvested, fished,
   given, a reward) flies as its 3D model from your hand over your shoulder into the bag, with a light buzz; several

@@ -510,7 +510,7 @@ internal static partial class Backpack
 			return;
 		}
 		Controls.Haptic(h, 0.35f, 0.05f);
-		if (what.StartsWith("present"))
+		// (a clothing bag is a "consumable" to the game: any use may open a present)
 		{
 			PresentOpenedFrom(hd.T != null && !hd.T.WasCollected ? hd.T.position : HandT(h).position);
 		}

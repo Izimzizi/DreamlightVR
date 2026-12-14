@@ -274,7 +274,15 @@ internal static partial class Backpack
 	// keep: what went up is a gain (else only the counts are taken: the bag is out)
 	private static void CountGains(float now, bool keep)
 	{
-		ContainerInventory inv = BackpackContent.LocalPlayerBackpack;
+		ContainerInventory inv = null;
+		try
+		{
+			// (throws until the profile is loaded)
+			inv = BackpackContent.LocalPlayerBackpack;
+		}
+		catch
+		{
+		}
 		if (inv == null)
 		{
 			gainBase = false;
