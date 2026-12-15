@@ -73,7 +73,15 @@ In order of work. Decisions taken by Izimzizi are marked **(decided)**.
      draw its own pictures from our layout for Shortcut hints too.
 8. **No emote wheel in VR.** **(decided)**
 9. **Button hints** (dismount, dive, rise, sprint, salvage): shown by the hands or the controller markers when they
-   apply, not on the screen.
+   apply, not on the screen. watch26 (`ControllerHints.cs`, [UI] ControllerHints, ControllerHintSize): the HUD's own
+   hints (HudMenu's dismount, dive, rise, sprint and salvage hints with their texts, the tool-use hint, and every
+   hint in its mount and boat panels) are shown, while the game has them up, as rows beside the controller that has
+   the button in our layout (left: X, Y, left stick / trigger / bumper, d-pad, View, and Menu on Quest / Index;
+   right: the rest), outward of it and stacked upwards, with our button picture and the game's text and font, at
+   world depth; the flat one is drawn at no size meanwhile. Hints with no VR button and the emote hint stay as they
+   are; the HUD's other hints are listed in the log. The mount and boat panels' backgrounds stay on the screen (to
+   plan with step 10). World prompts: their button pictures are drawn [UI] PromptPictureSize (1.8) times the
+   game's size (logged with the angle they cover in your view).
 10. **Mount and boat panels, online icon, player selector:** on the tablet or the watch; to plan.
 11. **No HUD element floating in front of you** once all the above is in place: the HUD's screen in VR is turned off
     during play. **(decided)**

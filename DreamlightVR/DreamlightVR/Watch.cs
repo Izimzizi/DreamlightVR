@@ -186,6 +186,9 @@ internal static partial class Watch
 	}
 
 	private static HudMenu hud;
+
+	/// <summary>The game's HUD, once found (ControllerHints).</summary>
+	internal static HudMenu Hud => hud != null && !hud.WasCollected ? hud : null;
 	private static readonly Dictionary<string, Piece> pieces = new Dictionary<string, Piece>();
 	private static float hudLookAt;
 	private static bool buffOpenedByUs;

@@ -29,6 +29,9 @@ becomes that version's section, and the release notes on GitHub are taken from i
   back into the bag. "Rebuild body" in the VR settings' Body section builds your body again if an arm looks wrong
   after changing clothes.)
   (watch25: putting clothes on outside the wardrobe, like from a present, no longer leaves your wrists stretched.)
+  (watch26: the HUD's button hints (dismount, dive, rise, sprint, salvage, mount and boat controls) float beside the
+  controller with the button instead of on the screen; button pictures on world prompts are drawn bigger. Settings:
+  "Button hints by the controllers", "hint size", "button picture size".)
 
 - **Items fly into the backpack** (`[UI] BackpackGainFlight`, on): an item you gain (picked up, harvested, fished,
   given, a reward) flies as its 3D model from your hand over your shoulder into the bag, with a light buzz; several

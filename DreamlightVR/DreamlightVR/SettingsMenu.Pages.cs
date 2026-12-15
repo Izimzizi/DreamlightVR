@@ -234,7 +234,11 @@ internal static partial class SettingsMenu
 			"Interact buttons, progress circles, speech hang over what they belong to, when it is near you or you look at it.");
 		Slider("  prompt size", Plugin.WorldPromptSize, 0.0001f, 0.0001f, 0.005f, "0.####");
 		Slider("  show within (game units)", Plugin.PromptNear, 0.5f, 0f, 30f, "0.0");
+		Slider("  button picture size", Plugin.PromptPictureSize, 0.1f, 1f, 3f, "0.0");
 		Toggle("VR button pictures", Plugin.VRButtonPictures, "Button prompts show your VR controller's buttons. Off: Xbox pictures.");
+		Toggle("Button hints by the controllers", Plugin.ControllerHints,
+			"Dismount, dive, rise, sprint, salvage, mount and boat hints float beside the controller with the button, not on the screen.");
+		Slider("  hint size", Plugin.ControllerHintSize, 0.1f, 0.5f, 2.5f, "0.0");
 
 		NewPage("Picture");
 		Options("Anti-aliasing", Plugin.AntiAliasing,

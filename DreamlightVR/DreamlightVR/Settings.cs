@@ -61,6 +61,8 @@ public partial class Plugin
 	internal static ConfigEntry<float> BackpackCompanionX, BackpackCompanionY, BackpackCompanionZ, BackpackCompanionTurn, BackpackCompanionTilt, BackpackCardOpacity, BackpackSplitPull, BackpackCloudRadius /* BackpackCloudRadius2 */, BackpackCloudBand /* BackpackCloudBand2 */, BackpackCloudPuff /* BackpackCloudPuff2 */, BackpackCloudCount /* BackpackCloudCount2 */, BackpackCloudSpeed /* BackpackCloudSpeed2 */, BackpackCloudLife, BackpackCloudEvery;
 	internal static ConfigEntry<string> BackpackHold, BackpackHoldTurn, BackpackItemsPlace /* BackpackItemsPlace2 */, BackpackItemCard, BackpackCardStyle, BackpackCompanionPlace, BackpackFlyBack, BackpackHoverMotion, BackpackMarkerPlace, NoticeLook, BackpackSlotLook /* BackpackSlotLook2 */, BackpackLayout /* BackpackLayout2 */;
 	internal static ConfigEntry<float> BackpackSlotsPerPage /* BackpackSlotsPerPage4 */, BackpackSlotsPerRow /* BackpackSlotsPerRow3 */, BackpackPanelGap;
+	internal static ConfigEntry<bool> ControllerHints;
+	internal static ConfigEntry<float> ControllerHintSize, PromptPictureSize;
 	internal static ConfigEntry<bool> ToolRing, WorldPrompts, VRButtonPictures, TouchMenus, MenuTheater, Watch, WatchNotes, WatchPickupList;
 	internal static ConfigEntry<string> WatchModel;
 	internal static ConfigEntry<float> WatchAlong, WatchOut, WatchRound, WatchRoll, WatchTilt, WatchSpin, WatchTwistFollow;
@@ -405,6 +407,11 @@ public partial class Plugin
 		WorldPromptHeight = ui.Number("WorldPromptHeight", 0.3f, "How far above the top of their object prompts float (game units).");
 		PromptNear = ui.Number("PromptNear", 4f, "Prompts appear for things within this distance of your character (game units)...");
 		PromptLookAngle = ui.Number("PromptLookAngle", 10f, "...or when your gaze is within this angle of them (degrees).");
+		PromptPictureSize = ui.Number("PromptPictureSize", 1.8f,
+			"How much bigger the button pictures on prompts in the world are drawn than the game draws them (1 = the game's size).");
+		ControllerHints = ui.Flag("ControllerHints", true,
+			"The HUD's button hints (dismount, dive, rise, sprint, salvage, mount and boat controls) float beside the controller that has the button, not on the screen.");
+		ControllerHintSize = ui.Number("ControllerHintSize", 1f, "Size of the hints beside the controllers (1 = a 2.6 cm high row).");
 		VRButtonPictures = ui.Flag("VRButtonPictures", true,
 			"Button prompts show the VR controller's own buttons (Steam Frame, or Quest / Index) that do the action right now. Off = the game's Xbox pictures.");
 		UIDistance = ui.Number("Distance", 1.6f, "Distance of the HUD screen shown when no menu is open (metres).");
