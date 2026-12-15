@@ -223,6 +223,8 @@ internal static class ScreenPlace
 		{
 		case Spot.Hud:
 			Hud(head, fwd);
+			// [UI] FlatHudInPlay Hidden: not drawn in play unless something on it needs you (FlatHud)
+			mainOn = FlatHud.Draw();
 			break;
 		case Spot.Panel:
 			if (!placed)

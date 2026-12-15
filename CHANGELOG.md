@@ -34,6 +34,8 @@ becomes that version's section, and the release notes on GitHub are taken from i
   "Button hints by the controllers", "hint size", "button picture size".)
   (watch27: the obstacle course timer is projected above the watch while it runs, instead of on the screen; the
   watch settings have its switch, its size and "show a test timer".)
+  (watch28: "Flat HUD during play" in the Screen settings: Hidden takes the flat screen away during play, menus
+  and pop-ups still come up; Shown for now. A dot on the watch shows when you are online.)
 
 - **Items fly into the backpack** (`[UI] BackpackGainFlight`, on): an item you gain (picked up, harvested, fished,
   given, a reward) flies as its 3D model from your hand over your shoulder into the bag, with a light buzz; several

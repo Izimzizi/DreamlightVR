@@ -62,6 +62,7 @@ public partial class Plugin
 	internal static ConfigEntry<string> BackpackHold, BackpackHoldTurn, BackpackItemsPlace /* BackpackItemsPlace2 */, BackpackItemCard, BackpackCardStyle, BackpackCompanionPlace, BackpackFlyBack, BackpackHoverMotion, BackpackMarkerPlace, NoticeLook, BackpackSlotLook /* BackpackSlotLook2 */, BackpackLayout /* BackpackLayout2 */;
 	internal static ConfigEntry<float> BackpackSlotsPerPage /* BackpackSlotsPerPage4 */, BackpackSlotsPerRow /* BackpackSlotsPerRow3 */, BackpackPanelGap;
 	internal static ConfigEntry<bool> ControllerHints, WatchTimer;
+	internal static ConfigEntry<string> FlatHudInPlay;
 	internal static ConfigEntry<float> WatchTimerSize;
 	internal static ConfigEntry<float> ControllerHintSize, PromptPictureSize;
 	internal static ConfigEntry<bool> ToolRing, WorldPrompts, VRButtonPictures, TouchMenus, MenuTheater, Watch, WatchNotes, WatchPickupList;
@@ -417,6 +418,9 @@ public partial class Plugin
 		ControllerHintSize = ui.Number("ControllerHintSize", 1f, "Size of the hints beside the controllers (1 = a 2.6 cm high row).");
 		VRButtonPictures = ui.Flag("VRButtonPictures", true,
 			"Button prompts show the VR controller's own buttons (Steam Frame, or Quest / Index) that do the action right now. Off = the game's Xbox pictures.");
+		FlatHudInPlay = ui.Choice("FlatHudInPlay", "Shown",
+			"The flat HUD screen in front of you during play (no menu open). Hidden: not drawn; the watch, hints, notes and timer still work, menus and pop-ups still come up within reach, and the screen comes back for a tutorial or message the game puts up.",
+			"Shown", "Hidden");
 		UIDistance = ui.Number("Distance", 1.6f, "Distance of the HUD screen shown when no menu is open (metres).");
 		UIWidth = ui.Number("Width", 1.6f, "Width of the HUD screen (metres).");
 		UIHeightOffset = ui.Number("HeightOffset", -0.1f, "Height of the HUD screen relative to your eyes (metres).");

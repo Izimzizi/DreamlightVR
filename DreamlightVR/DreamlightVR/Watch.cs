@@ -228,6 +228,7 @@ internal static partial class Watch
 			Pages();
 			Notes();
 			TimerTick();
+			OnlineTick();
 			CheckPicture();
 		}
 		catch (Exception ex)
