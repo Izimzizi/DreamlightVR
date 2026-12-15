@@ -116,3 +116,33 @@ mode (section 6).
 - Free: both hips. The left hip, taken with the off hand (the watch hand) and worked with the main hand's index
   finger, matches the 8 December idea (tablet in the controller hand, the other hand's finger), and keeps the tool
   hand free. Left-handed players: mirror it.
+
+## Measured (watch29 record, 15 December)
+
+From `BepInEx/dreamlightvr_tablet_record.txt` after opening the inventory, wardrobe, catalog, map, duties, collection,
+quest log, events, premium shop, settings, a conversation, storage, a stall shop and cooking (1920 x 1080 window).
+
+- Every menu is on the MenuStack canvas, CanvasScaler ScaleWithScreenSize, reference 1920 x 1080, match height,
+  scale 1: the layout is the same at any window height; the UI texture is 1920 x 1080.
+- Text (font size on the texture): body and list text 20 to 28 px (medians 21.7 to 28, 2.0 to 2.6 % of the height);
+  the smallest real text 12 to 15 px (the settings' game guide list, the quest log's filter names), the inventory's
+  "Eat:" / "Sell:" 20 px. The 11 to 13 px ones in wardrobe, catalog and map are our own VR button letters (VR_Glyph),
+  which we can make bigger.
+- In degrees at 40 cm (picture height from the texture's 16:9 inside the tablet): 25 x 16 cm (19.9 deg): body 0.40 to
+  0.52, smallest 0.22 to 0.37; 30 x 19 cm (23.8 deg): body 0.48 to 0.62, smallest 0.26 to 0.44; 35 x 22 cm
+  (27.7 deg): body 0.56 to 0.72, smallest 0.31 to 0.51. Today's panel (0.7 m at 0.5 m, 43 deg high) gives body text
+  0.8 to 1.1 deg.
+- Touch targets: list rows and filter headers are 50 px high (4.6 %), map harvest icons 58 px, inventory slots 100 px,
+  scrollbars 8 px wide. 50 px is 0.65 cm on the 25 x 16 tablet, 0.78 cm on 30 x 19, 0.91 cm on 35 x 22; a fingertip
+  wants about 1 cm or more.
+- Phone parts that read raw touches: the inventory and storage (BackpackSlotInventoryItem x49-50,
+  InventoryDragAndDrop), wardrobe, catalog, map, cooking (CookingMenu, RecipeContent), duties (MobileHoldCommand x6:
+  hold-to-claim buttons). Collection, quest log, events, settings, shops: none.
+- Phone layouts: real, with their sprites, but they are HUD touch controls (HudMobile: joystick, camera pad, use-tool,
+  interact, run, ride, report buttons, a mobile energy bar and menu / inventory / tool buttons, all inactive) and, on
+  the menu bar, only a close button (btn_close, 100 px) and a "Default Settings" button. MobileMainMenuBar is the same
+  bar (UiRoot/MainMenuBar). No bigger phone versions of the menus themselves were found.
+- Opening by code: at HUD start `UiRoot.MainMenuBar` already exists (inactive, its 9 tab buttons, map, events and shop
+  buttons there; IsEventsMenuAllowed and IsInGameShopAllowed true), so HandleMainMenuRedirection has what it needs
+  before the bar was ever opened (**not called yet**).
+- Recorded too early (opened data still loading a second in): duties (0 buttons), events (0), premium shop (no text).
