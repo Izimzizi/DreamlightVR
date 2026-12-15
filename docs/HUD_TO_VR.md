@@ -77,6 +77,17 @@ In order of work. Decisions taken by Izimzizi are marked **(decided)**.
      (VrGlyphs, for ShortcutIndicator) don't cover: it shows the game's own gamepad picture, A, while our layout had
      Track on View only. watch16 adds Track on A in "[UI] Menus In MenuNav" (View still works); the tablet should
      draw its own pictures from our layout for Shortcut hints too.
+   watch30 (`Tablet.cs`, [UI] Tablet, TabletWidth 0.35, TabletTilt, TabletRight, TabletUp, TabletButtonPictures; see
+   docs/TABLET_RESEARCH.md for the measurements and decisions): grip at the left hip with the off hand takes it (a
+   buzz in the zone; not while that hand holds an item, the bag, a present or a tool, or the tool wheel is open);
+   letting go flies it back at once, closing a menu open on it the game's way (the menu bar's exit, else the menu's
+   PopSelf, until play shows). Home: map, quests, duties, collection, events, shop, community (the bar's
+   HandleMainMenuRedirection / RedirectFromType), wardrobe, furniture, mounts (the HUD's own redirects), settings
+   (RedirectFromType MenuSettings); greyed when the game doesn't allow it (events, shop, community, the map button).
+   A menu opened from it shows on its screen (ScreenPlace Spot.Tablet) while held, with its pop-ups; our button
+   pictures in it 1.5x; the button under the screen closes it to home. Stations, shops and conversations stay on the
+   panel; wardrobe and mounts keep the theater. Camera and storage: no safe call found yet. Step 3 (not yet): tap to
+   track, long press (the duties' hold-to-claim), drag and drop, map zoom.
 8. **No emote wheel in VR.** **(decided)**
 9. **Button hints** (dismount, dive, rise, sprint, salvage): shown by the hands or the controller markers when they
    apply, not on the screen. watch26 (`ControllerHints.cs`, [UI] ControllerHints, ControllerHintSize): the HUD's own

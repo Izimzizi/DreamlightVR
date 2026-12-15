@@ -23,7 +23,8 @@ internal static class ScreenPlace
 		Theater,
 		Hud,
 		Panel,
-		Dialogue
+		Dialogue,
+		Tablet
 	}
 
 	public static Spot Current { get; private set; } = Spot.Off;
@@ -77,6 +78,12 @@ internal static class ScreenPlace
 	/// <summary>The type name of the game's menu or pop-up on top ("" when only the HUD shows).</summary>
 	public static string TopMenu => topName;
 
+	/// <summary>The game's menu or pop-up on top (null when only the HUD shows).</summary>
+	public static Menu TopMenuRef => topRef != null && !topRef.WasCollected ? topRef : null;
+
+	/// <summary>The type name of the main menu stack's top under any pop-up ("" when the HUD is on top).</summary>
+	public static string MainMenuName { get; private set; } = "";
+
 	private static Menu FindTop()
 	{
 		UiRoot root = BaseUiRoot.Instance?.TryCast<UiRoot>();
@@ -113,6 +120,17 @@ internal static class ScreenPlace
 		}
 		catch
 		{
+		}
+		try
+		{
+			UiRoot root = top != null ? BaseUiRoot.Instance?.TryCast<UiRoot>() : null;
+			MenuStack main = root?._menuStack;
+			Menu m = main != null && !main.IsHudOnTop ? main.Top : null;
+			MainMenuName = m != null && m.isActiveAndEnabled ? m.GetIl2CppType().Name : "";
+		}
+		catch
+		{
+			MainMenuName = "";
 		}
 		IntPtr p = top != null ? top.Pointer : IntPtr.Zero;
 		if (p == topMenu)
@@ -155,6 +173,11 @@ internal static class ScreenPlace
 		{
 			return Spot.Panel;
 		}
+		// a menu opened from the tablet in your hand (and its pop-ups): on its screen
+		if (top != null && Tablet.ShowsMenu)
+		{
+			return Spot.Tablet;
+		}
 		if (top == null)
 		{
 			// an item picker (seeds...) of the game is up: within reach, so it can be pressed
@@ -175,7 +198,7 @@ internal static class ScreenPlace
 			return;
 		}
 		Spot spot = Pick();
-		bool menu = spot == Spot.Panel || spot == Spot.Dialogue;
+		bool menu = spot == Spot.Panel || spot == Spot.Dialogue || spot == Spot.Tablet;
 		if (spot == Spot.Hud && !Fresh && Time.unscaledTime - lastMenu < 0.3f)
 		{
 			// between two menus the game shows the HUD for a moment: keep the panel
@@ -237,6 +260,12 @@ internal static class ScreenPlace
 		case Spot.Dialogue:
 			Dialogue(rig, holder, head, fwd, out mainOn, out bubbleOn);
 			break;
+		case Spot.Tablet:
+			VrScreen.Main.Show(true);
+			VrScreen.Bubble.Show(false);
+			Tablet.ScreenPose(out Vector3 tp, out Quaternion tr, out float tw);
+			VrScreen.Main.Place(tp, tr, tw, new Rect(0f, 0f, 1f, 1f));
+			return;
 		}
 		VrScreen.Main.Show(mainOn);
 		VrScreen.Bubble.Show(bubbleOn);

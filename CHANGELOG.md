@@ -38,6 +38,9 @@ becomes that version's section, and the release notes on GitHub are taken from i
   and pop-ups still come up; Shown for now. A dot on the watch shows when you are online.)
   (watch29: a record for the tablet, BepInEx/dreamlightvr_tablet_record.txt: the text and button sizes of each menu
   opened, and the phone layout pieces in the game; nothing visible changes.)
+  (watch30: the tablet at your left hip: grip there with the off hand to take it, let go and it flies back. Its
+  home screen opens the game's menus (map, quests, duties, collection, events, shop, community, wardrobe, furniture,
+  mounts, settings), shown on it while you hold it; the button under its screen closes them. Settings: Tablet page.)
 
 - **Items fly into the backpack** (`[UI] BackpackGainFlight`, on): an item you gain (picked up, harvested, fished,
   given, a reward) flies as its 3D model from your hand over your shoulder into the bag, with a light buzz; several

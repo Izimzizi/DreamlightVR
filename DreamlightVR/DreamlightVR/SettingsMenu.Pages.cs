@@ -211,6 +211,14 @@ internal static partial class SettingsMenu
 		Slider("  a tap moves at most (cm)", Plugin.WatchTapTravel, 0.1f, 0.2f, 2f, "0.0");
 		Slider("  a tap lasts at most (s)", Plugin.WatchTapTime, 0.05f, 0.15f, 1f, "0.00");
 
+		NewPage("Tablet");
+		Toggle("Tablet at the left hip", Plugin.Tablet, "Grip at your left hip with the off hand to take it; let go and it flies back. Its buttons open the game's menus on it.");
+		Slider("  tablet size (m wide)", Plugin.TabletWidth, 0.01f, 0.25f, 0.45f, "0.00");
+		Slider("  tilt back (degrees)", Plugin.TabletTilt, 2f, -30f, 45f, "0");
+		Slider("  held: corner right of the hand (cm)", Plugin.TabletRight, 0.5f, -10f, 10f, "0.0");
+		Slider("  held: corner up from the hand (cm)", Plugin.TabletUp, 0.5f, -10f, 10f, "0.0");
+		Slider("  button pictures in menus on it", Plugin.TabletButtonPictures, 0.1f, 1f, 3f, "0.0");
+
 		NewPage("Tool wheel");
 		Toggle("Real tools in a ring", Plugin.ToolRing, "Hold the tool button: your tools float around your hand; reach into one to pick it.");
 		Slider("  ring size (m)", Plugin.ToolRingRadius, 0.01f, 0.06f, 0.3f, "0.00");

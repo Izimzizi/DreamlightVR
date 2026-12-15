@@ -39,6 +39,9 @@ internal static partial class Backpack
 	/// <summary>The bag is out (in a hand or left in the world).</summary>
 	public static bool Out => state != State.Away;
 
+	/// <summary>That hand holds an item from the bag (also with the bag put away).</summary>
+	public static bool HandHolds(Hand h) => held[(int)h] != null;
+
 	/// <summary>That hand's grip and trigger belong to the bag: it holds it, or it is near the bag left in the world.</summary>
 	public static bool OwnsHand(Hand h)
 	{

@@ -85,7 +85,8 @@ internal static class FingerTouch
 
 	private static void Step(Finger f, VRRig rig, EventSystem es)
 	{
-		if (!On || rig == null || !rig.TrackingValid || es == null || ScreenPlace.Current == ScreenPlace.Spot.Hud)
+		// the hand holding the tablet doesn't press its screen
+		if (!On || rig == null || !rig.TrackingValid || es == null || ScreenPlace.Current == ScreenPlace.Spot.Hud || (f.Hand == Hand.Off && Tablet.Held))
 		{
 			Lift(f, es);
 			ShowDot(f, false, Vector3.zero, false);

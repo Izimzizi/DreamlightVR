@@ -61,7 +61,8 @@ public partial class Plugin
 	internal static ConfigEntry<float> BackpackCompanionX, BackpackCompanionY, BackpackCompanionZ, BackpackCompanionTurn, BackpackCompanionTilt, BackpackCardOpacity, BackpackSplitPull, BackpackCloudRadius /* BackpackCloudRadius2 */, BackpackCloudBand /* BackpackCloudBand2 */, BackpackCloudPuff /* BackpackCloudPuff2 */, BackpackCloudCount /* BackpackCloudCount2 */, BackpackCloudSpeed /* BackpackCloudSpeed2 */, BackpackCloudLife, BackpackCloudEvery;
 	internal static ConfigEntry<string> BackpackHold, BackpackHoldTurn, BackpackItemsPlace /* BackpackItemsPlace2 */, BackpackItemCard, BackpackCardStyle, BackpackCompanionPlace, BackpackFlyBack, BackpackHoverMotion, BackpackMarkerPlace, NoticeLook, BackpackSlotLook /* BackpackSlotLook2 */, BackpackLayout /* BackpackLayout2 */;
 	internal static ConfigEntry<float> BackpackSlotsPerPage /* BackpackSlotsPerPage4 */, BackpackSlotsPerRow /* BackpackSlotsPerRow3 */, BackpackPanelGap;
-	internal static ConfigEntry<bool> ControllerHints, WatchTimer;
+	internal static ConfigEntry<bool> ControllerHints, WatchTimer, Tablet;
+	internal static ConfigEntry<float> TabletWidth, TabletTilt, TabletRight, TabletUp, TabletButtonPictures;
 	internal static ConfigEntry<string> FlatHudInPlay;
 	internal static ConfigEntry<float> WatchTimerSize;
 	internal static ConfigEntry<float> ControllerHintSize, PromptPictureSize;
@@ -348,6 +349,12 @@ public partial class Plugin
 		Watch = ui.Flag("Watch", true,
 			"A watch on your left wrist: your energy and a quest mark on its screen, bright while you look at it; tap it with your right index finger for the quest you track, slide across it for the active effects.");
 		WatchNotes = ui.Flag("WatchNotes", true, "Notes from the watch: the game's pop-ups (notifications, currency gained, new items) buzz your wrist and rise from the watch when you look at it (a badge counts the ones waiting) instead of showing on the flat screen. Off: the flat pop-ups are back.");
+		Tablet = ui.Flag("Tablet", true, "A tablet at your left hip: grip there with the off hand to take it out, let go and it goes back. Its home screen opens the game's menus (map, quests, duties, collection, events, shop, wardrobe, furniture, mounts, settings), shown on it while you hold it.");
+		TabletWidth = ui.Number("TabletWidth", 0.35f, "The tablet's width (metres; its screen has the game window's shape).");
+		TabletTilt = ui.Number("TabletTilt", 10f, "The tablet tipped back from facing your eyes (degrees; + its top away from you).");
+		TabletRight = ui.Number("TabletRight", 0f, "Where your hand holds the tablet: its lower left corner moved right of the hand (cm).");
+		TabletUp = ui.Number("TabletUp", 0f, "Where your hand holds the tablet: its lower left corner moved up from the hand (cm).");
+		TabletButtonPictures = ui.Number("TabletButtonPictures", 1.5f, "Our controller button pictures in a menu on the tablet, this much bigger.");
 		WatchTimer = ui.Flag("WatchTimer", true, "A timer the game shows over play (the obstacle course's) is projected above the watch while it runs, instead of on the flat screen. Off: the flat one.");
 		WatchTimerSize = ui.Number("WatchTimerSize", 1f, "Size of the timer projected from the watch (1 = 12 cm wide).");
 		WatchPickupList = ui.Flag("WatchPickupList", true, "Items you gain gather on the watch while your wrist is down; raise it and the list shows (icon, name, +amount, newest first), cleared when you lower it again or tap the watch.");

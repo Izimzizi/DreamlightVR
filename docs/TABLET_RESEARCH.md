@@ -146,3 +146,17 @@ quest log, events, premium shop, settings, a conversation, storage, a stall shop
   buttons there; IsEventsMenuAllowed and IsInGameShopAllowed true), so HandleMainMenuRedirection has what it needs
   before the bar was ever opened (**not called yet**).
 - Recorded too early (opened data still loading a second in): duties (0 buttons), events (0), premium shop (no text).
+
+## Decisions (15 December) and what watch30 built
+
+- Left hip, taken with the off (watch) hand, tapped with the main hand's index finger.
+- The game's own menus behind a home screen of large icons. Phone layouts dropped: they hold only the HUD's touch
+  controls, no phone versions of the menus.
+- Size: 35 x 22 cm by default (the window's shape, 35 cm wide), setting 25 to 45 cm: the record shows 30 x 19 too
+  small for rows and normal text.
+- Letting go: back to the hip at once, never floating.
+- Station menus (cooking, crafting, stall shops, gifts) stay on the panel at arm's reach for now.
+- Our button pictures (the smallest text measured) drawn 1.5x on the tablet.
+- Step 3, later: tap a row to track, long press (the duties' hold-to-claim buttons: a plain tap is what a mouse
+  click does on PC), drag and drop, map zoom.
+- The game's own phone / tablet model was not looked for in depth: the slab is ours (navy body, gold line).
