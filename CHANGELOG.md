@@ -36,6 +36,8 @@ becomes that version's section, and the release notes on GitHub are taken from i
   watch settings have its switch, its size and "show a test timer".)
   (watch28: "Flat HUD during play" in the Screen settings: Hidden takes the flat screen away during play, menus
   and pop-ups still come up; Shown for now. A dot on the watch shows when you are online.)
+  (watch29: a record for the tablet, BepInEx/dreamlightvr_tablet_record.txt: the text and button sizes of each menu
+  opened, and the phone layout pieces in the game; nothing visible changes.)
 
 - **Items fly into the backpack** (`[UI] BackpackGainFlight`, on): an item you gain (picked up, harvested, fished,
   given, a reward) flies as its 3D model from your hand over your shoulder into the bag, with a light buzz; several

@@ -123,6 +123,7 @@ internal static class ScreenPlace
 		topRef = top;
 		topName = top != null ? top.GetIl2CppType().Name : "";
 		turnedToSpeaker = false;
+		TabletRecord.Top(top, topName);
 		if (top != null)
 		{
 			Plugin.L.LogInfo("VR screen: menu " + topName);
