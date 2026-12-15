@@ -1778,12 +1778,29 @@ internal static partial class FullBody
 			bones[i] = arr[i];
 		}
 		Transform rt = d.transform;
+		// the hands and feet in their rest place while the shape is baked: in play the game's hand bones are where
+		// HeldItem last put them (at your controllers: 0.6-0.8 m from the forearm, the rest is 0.283), and a bake then
+		// froze a stretched wrist into the copy's mesh; built in a menu (the wardrobe) they were at rest, so that build
+		// was right (watch24's record: "measured ... fore 0.611" after a present's equip, 0.283 after the wardrobe)
+		List<(Transform t, Vector3 p, Quaternion r)> ends = RestEnds(d, bones);
 		Mesh baseM = new Mesh();
-		d.BakeMesh(baseM, true);
+		try
+		{
+			d.BakeMesh(baseM, true);
+		}
+		finally
+		{
+			// (given back after the weights are measured below too)
+		}
 		Vector3[] v0 = baseM.vertices;
 		int n = v0.Length;
 		if (n == 0)
 		{
+			foreach ((Transform t, Vector3 p, Quaternion r) in ends)
+			{
+				t.localPosition = p;
+				t.localRotation = r;
+			}
 			UnityEngine.Object.Destroy(baseM);
 			how = "nothing baked";
 			return false;
@@ -1851,6 +1868,17 @@ internal static partial class FullBody
 			}
 		}
 		UnityEngine.Object.Destroy(tmp);
+		Matrix4x4 rlAt = rt.localToWorldMatrix;
+		Il2CppStructArray<Matrix4x4> bindAt = new Il2CppStructArray<Matrix4x4>(nb);
+		for (int i = 0; i < nb; i++)
+		{
+			bindAt[i] = bones[i] != null ? bones[i].worldToLocalMatrix * rlAt : Matrix4x4.identity;
+		}
+		foreach ((Transform t, Vector3 p, Quaternion r) in ends)
+		{
+			t.localPosition = p;
+			t.localRotation = r;
+		}
 		bw = new Il2CppStructArray<BoneWeight>(n);
 		int none = 0;
 		float sumOff = 0f;
@@ -1884,18 +1912,66 @@ internal static partial class FullBody
 				weight0 = bwt[o] / sum, weight1 = bwt[o + 1] / sum, weight2 = bwt[o + 2] / sum, weight3 = bwt[o + 3] / sum
 			};
 		}
-		Matrix4x4 rl = rt.localToWorldMatrix;
-		Il2CppStructArray<Matrix4x4> bind = new Il2CppStructArray<Matrix4x4>(nb);
-		for (int i = 0; i < nb; i++)
-		{
-			bind[i] = bones[i] != null ? bones[i].worldToLocalMatrix * rl : Matrix4x4.identity;
-		}
-		baseM.bindposes = bind;
+		// the bind poses of the pose it was baked in (the hands and feet at rest)
+		baseM.bindposes = bindAt;
 		mesh = baseM;
 		pos = v0;
 		how = " (measured: " + n + " vertices, " + nb + " bones, weights summed 1 within " + sumOff.ToString("0.00") + (none > 0 ? ", " + none + " on no bone" : "") + ")";
 		return true;
 	}
+
+	// The hand and foot bones put at their rest place under their parents (from the mesh's own bind poses: the parent's
+	// bind times the inverse of the bone's is the bone's rest in its parent); what they were, to give back.
+	private static readonly string[] endBones = { "Bip001 L Hand", "Bip001 R Hand", "Bip001 L Foot", "Bip001 R Foot" };
+
+	private static List<(Transform t, Vector3 p, Quaternion r)> RestEnds(SkinnedMeshRenderer d, Transform[] bones)
+	{
+		var saved = new List<(Transform, Vector3, Quaternion)>();
+		try
+		{
+			var bind = d.sharedMesh.bindposes;
+			if (bind == null || bind.Length != bones.Length)
+			{
+				return saved;
+			}
+			var at = new Dictionary<IntPtr, int>();
+			for (int i = 0; i < bones.Length; i++)
+			{
+				if (bones[i] != null)
+				{
+					at[bones[i].Pointer] = i;
+				}
+			}
+			var moved = new List<string>();
+			for (int i = 0; i < bones.Length; i++)
+			{
+				Transform b = bones[i];
+				if (b == null || Array.IndexOf(endBones, b.name) < 0 || b.parent == null || !at.TryGetValue(b.parent.Pointer, out int pi))
+				{
+					continue;
+				}
+				Matrix4x4 local = bind[pi] * bind[i].inverse;
+				Vector3 restP = local.GetColumn(3);
+				Quaternion restR = local.rotation;
+				float off = (b.localPosition - restP).magnitude;
+				saved.Add((b, b.localPosition, b.localRotation));
+				b.localPosition = restP;
+				b.localRotation = restR;
+				moved.Add(b.name + " " + off.ToString("F3") + " m");
+			}
+			if (restLogs++ < 10)
+			{
+				Plugin.L.LogInfo("Full body: baked with the hands and feet at rest (they were off it by: " + string.Join(", ", moved) + ")");
+			}
+		}
+		catch (Exception ex)
+		{
+			Plugin.L.LogInfo("Full body: hands and feet not put at rest for the bake: " + ex.Message);
+		}
+		return saved;
+	}
+
+	private static int restLogs;
 
 	// The clone of a game bone (made with its parents the first time).
 	private static Transform CloneOf(Transform g)

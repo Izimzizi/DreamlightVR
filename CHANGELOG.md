@@ -28,6 +28,7 @@ becomes that version's section, and the release notes on GitHub are taken from i
   backpack stays in your hand when the bag goes away: eat it, use it, throw it to drop it, or let go and it flies
   back into the bag. "Rebuild body" in the VR settings' Body section builds your body again if an arm looks wrong
   after changing clothes.)
+  (watch25: putting clothes on outside the wardrobe, like from a present, no longer leaves your wrists stretched.)
 
 - **Items fly into the backpack** (`[UI] BackpackGainFlight`, on): an item you gain (picked up, harvested, fished,
   given, a reward) flies as its 3D model from your hand over your shoulder into the bag, with a light buzz; several

@@ -56,7 +56,10 @@ In order of work. Decisions taken by Izimzizi are marked **(decided)**.
    stay in the hand when the bag is put away (over the shoulder, flown back): eat, use, throw to drop, or let go and
    they fly over the shoulder into the bag; a game menu takes them back. The full body's arm chains (game and copy),
    new bones and what the hands hold are recorded around every rebuild ("Full body record"), and [Body] Rebuild
-   body in the VR settings builds it again by hand.
+   body in the VR settings builds it again by hand. watch25: the cause, from that record: the copy's mesh is baked in the
+   pose at build time, and in play the game's hand bones are where the mod last put them (0.6-0.8 m from the
+   forearm instead of 0.283), so a build outside a menu froze a stretched wrist into it; the bake now puts the hands
+   and feet at their rest place (from the mesh's bind poses) first.
 6. **Timers** (timed events, obstacle course, guardian trials) are projected from the watch like a hologram that
    stays on until the timer runs out, even when not looked at. **(decided)**
 7. **Menus open from a tablet taken from the hip.** It replaces the menu bar (MainMenuBar) and the inventory, map
