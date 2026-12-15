@@ -61,7 +61,8 @@ public partial class Plugin
 	internal static ConfigEntry<float> BackpackCompanionX, BackpackCompanionY, BackpackCompanionZ, BackpackCompanionTurn, BackpackCompanionTilt, BackpackCardOpacity, BackpackSplitPull, BackpackCloudRadius /* BackpackCloudRadius2 */, BackpackCloudBand /* BackpackCloudBand2 */, BackpackCloudPuff /* BackpackCloudPuff2 */, BackpackCloudCount /* BackpackCloudCount2 */, BackpackCloudSpeed /* BackpackCloudSpeed2 */, BackpackCloudLife, BackpackCloudEvery;
 	internal static ConfigEntry<string> BackpackHold, BackpackHoldTurn, BackpackItemsPlace /* BackpackItemsPlace2 */, BackpackItemCard, BackpackCardStyle, BackpackCompanionPlace, BackpackFlyBack, BackpackHoverMotion, BackpackMarkerPlace, NoticeLook, BackpackSlotLook /* BackpackSlotLook2 */, BackpackLayout /* BackpackLayout2 */;
 	internal static ConfigEntry<float> BackpackSlotsPerPage /* BackpackSlotsPerPage4 */, BackpackSlotsPerRow /* BackpackSlotsPerRow3 */, BackpackPanelGap;
-	internal static ConfigEntry<bool> ControllerHints;
+	internal static ConfigEntry<bool> ControllerHints, WatchTimer;
+	internal static ConfigEntry<float> WatchTimerSize;
 	internal static ConfigEntry<float> ControllerHintSize, PromptPictureSize;
 	internal static ConfigEntry<bool> ToolRing, WorldPrompts, VRButtonPictures, TouchMenus, MenuTheater, Watch, WatchNotes, WatchPickupList;
 	internal static ConfigEntry<string> WatchModel;
@@ -346,6 +347,8 @@ public partial class Plugin
 		Watch = ui.Flag("Watch", true,
 			"A watch on your left wrist: your energy and a quest mark on its screen, bright while you look at it; tap it with your right index finger for the quest you track, slide across it for the active effects.");
 		WatchNotes = ui.Flag("WatchNotes", true, "Notes from the watch: the game's pop-ups (notifications, currency gained, new items) buzz your wrist and rise from the watch when you look at it (a badge counts the ones waiting) instead of showing on the flat screen. Off: the flat pop-ups are back.");
+		WatchTimer = ui.Flag("WatchTimer", true, "A timer the game shows over play (the obstacle course's) is projected above the watch while it runs, instead of on the flat screen. Off: the flat one.");
+		WatchTimerSize = ui.Number("WatchTimerSize", 1f, "Size of the timer projected from the watch (1 = 12 cm wide).");
 		WatchPickupList = ui.Flag("WatchPickupList", true, "Items you gain gather on the watch while your wrist is down; raise it and the list shows (icon, name, +amount, newest first), cleared when you lower it again or tap the watch.");
 		WatchModel = ui.Text("WatchModel2", "51100000", "(Testing) The watch drawn on your wrist: a wrist item's ID, any the game has, worn or not (51100000: the red fitness watch, whose screen the display lies on; any other gets the display floating over it), or Worn (the one you wear, else the Gray Watch).");
 		WatchTwistFollow = ui.Number("WatchTwistFollow", 100f, "How much of the forearm's twist the watch turns with (%: 0 = none, 100 = as the drawn forearm, up to 200 = more).");

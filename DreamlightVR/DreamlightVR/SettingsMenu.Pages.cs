@@ -186,6 +186,9 @@ internal static partial class SettingsMenu
 		NewPage("Watch");
 		Toggle("Watch on your left wrist", Plugin.Watch, "Your energy and a quest mark on its screen; bright while you look at it. Tap it with your right index finger for the quest you track; slide across it for the active effects.");
 		Toggle("  pick-up list on the watch", Plugin.WatchPickupList, "Items you gain gather while your wrist is down; raise it to see the list. Lower it again or tap the watch to clear it.");
+		Toggle("  timer projected from the watch", Plugin.WatchTimer, "A running timer (the obstacle course's) floats above the watch until it ends. Off: the flat one.");
+		Slider("    timer size", Plugin.WatchTimerSize, 0.1f, 0.5f, 2.5f, "0.0");
+		Button("    show a test timer", () => Watch.TestTimer(), "Runs a 30 s timer on the game's own obstacle course display, nothing else in the game changes.");
 		Toggle("  notes from the watch", Plugin.WatchNotes, "The game's pop-ups buzz your wrist and rise from the watch when you look at it; a badge counts those waiting. Off: they show on the flat screen.");
 		Add(new Row
 		{

@@ -227,6 +227,7 @@ internal static partial class Watch
 			Touch();
 			Pages();
 			Notes();
+			TimerTick();
 			CheckPicture();
 		}
 		catch (Exception ex)
@@ -257,6 +258,7 @@ internal static partial class Watch
 		EndNote(noteView);
 		Badge(0);
 		GiveBackAll();
+		TimerShow(false);
 	}
 
 	private static void Show(Canvas c, bool on)

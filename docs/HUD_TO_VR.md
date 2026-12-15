@@ -61,7 +61,13 @@ In order of work. Decisions taken by Izimzizi are marked **(decided)**.
    forearm instead of 0.283), so a build outside a menu froze a stretched wrist into it; the bake now puts the hands
    and feet at their rest place (from the mesh's bind poses) first.
 6. **Timers** (timed events, obstacle course, guardian trials) are projected from the watch like a hologram that
-   stays on until the timer runs out, even when not looked at. **(decided)**
+   stays on until the timer runs out, even when not looked at. **(decided)** watch27 (`Watch.Timer.cs`, [UI] WatchTimer, WatchTimerSize):
+   the only timer the HUD shows over play is the obstacle course's (HudMenu._obstacleCourseHud: 3-2-1-GO, the time
+   gauge, the collected count, fed by its view model; it stays 7 s after the finish). Guardian trials put no timer on
+   the HUD (only notifications). The game's piece itself is taken onto a small canvas over the watch (as the quest
+   tracker), so it stays live and the flat one is gone; it floats 6 cm over the face, upright, facing you, slightly
+   see-through, with a faint light cone from the face, whatever the wrist does; the wrist buzzes when it goes. A
+   "show a test timer" row runs 30 s through the HUD's own calls (OnShowCountdown, Finish).
 7. **Menus open from a tablet taken from the hip.** It replaces the menu bar (MainMenuBar) and the inventory, map
    and other menu buttons. **(decided)** What the tablet must do, from testing the flat menus (watch14):
    - a finger tap on a duty, event or collection row tracks it (on the flat menu a row tap only selects it);

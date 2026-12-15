@@ -32,6 +32,8 @@ becomes that version's section, and the release notes on GitHub are taken from i
   (watch26: the HUD's button hints (dismount, dive, rise, sprint, salvage, mount and boat controls) float beside the
   controller with the button instead of on the screen; button pictures on world prompts are drawn bigger. Settings:
   "Button hints by the controllers", "hint size", "button picture size".)
+  (watch27: the obstacle course timer is projected above the watch while it runs, instead of on the screen; the
+  watch settings have its switch, its size and "show a test timer".)
 
 - **Items fly into the backpack** (`[UI] BackpackGainFlight`, on): an item you gain (picked up, harvested, fished,
   given, a reward) flies as its 3D model from your hand over your shoulder into the bag, with a light buzz; several
