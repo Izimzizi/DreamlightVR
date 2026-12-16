@@ -11,8 +11,8 @@ namespace DreamlightVR;
 //
 // Reach to your left hip with the off hand and a light buzz says it is there; grip and the tablet comes out into that
 // hand, held at its lower left corner, its face turned to your eyes as you take it, then fixed in the hand (tilt and
-// offsets in the settings). Let go and it
-// flies straight back to the hip (it never floats); a game menu open on it is closed the game's way first.
+// offsets in the settings). Let go and it flies straight back to the hip (it never floats); a game menu open on it
+// is closed the game's way first.
 // Home: large round buttons for the menus the game opens from its main menu bar (map, quests, duties, collection,
 // events, shop, community, settings, through HandleMainMenuRedirection / MainMenuBar.RedirectFromType, the calls of
 // the game's own tabs) and from the HUD (wardrobe, furniture, mounts), with the bar's own tab icons; a button the
