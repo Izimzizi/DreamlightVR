@@ -175,6 +175,9 @@ internal static partial class Watch
 	private static TextMeshProUGUI emptyText;
 	private static bool open;
 	private static int page;
+	// the armband's own page to lay out (Watch.ArmPages.cs: 0 tracker, 1 effects; else none), and what is tracked
+	private static int ownWhich = -1;
+	private static bool ownQuest, ownActivity;
 	private static float lowSince = -1f;
 
 	// the finger on the face: where it came in (along the face's left-right), whether it slid
@@ -1852,6 +1855,12 @@ internal static partial class Watch
 				TouchStop.Fired(Hand.Main);
 				Scroll(moved.y > 0f ? 1 : -1);
 			}
+			else if (!slid && open && Mathf.Abs(drag) >= Plugin.WatchSlideTravel.Value * 0.01f && armApplied && OwnSideways())
+			{
+				// a sideways slide while an effect's description is open closes it; the page stays
+				slid = true;
+				TouchStop.Fired(Hand.Main);
+			}
 			else if (!slid && open && Mathf.Abs(drag) >= Plugin.WatchSlideTravel.Value * 0.01f)
 			{
 				slid = true;
@@ -1884,7 +1893,8 @@ internal static partial class Watch
 			open = !open;
 			Controls.Haptic(Hand.Off, 0.2f, 0.03f);
 		}
-		Plugin.L.LogInfo("Watch: a tap (" + how + ", " + dwell.ToString("F2") + " s on the glass, " + (travel * 100f).ToString("F1") + " cm sideways): " + (listUp ? "pick-up list cleared" : armApplied ? "nothing (the armband's pages are always shown)" : "pages " + (open ? "shown" : "hidden")));
+		bool own = !listUp && armApplied && OwnTap(touchFrom);
+		Plugin.L.LogInfo("Watch: a tap (" + how + ", " + dwell.ToString("F2") + " s on the glass, " + (travel * 100f).ToString("F1") + " cm sideways): " + (listUp ? "pick-up list cleared" : own ? "on the effects page" : armApplied ? "nothing (the armband's pages are always shown)" : "pages " + (open ? "shown" : "hidden")));
 	}
 
 	// ---- the pages over the watch ----
@@ -1962,6 +1972,7 @@ internal static partial class Watch
 		}
 		if (list)
 		{
+			ownWhich = -1;
 			questHolder.gameObject.SetActive(false);
 			walletHolder.gameObject.SetActive(false);
 			emptyText.gameObject.SetActive(false);
@@ -1977,6 +1988,7 @@ internal static partial class Watch
 		dot2.color = page == 2 ? UiLook.Gold : UiLook.Faded(UiLook.Frame, 0.4f);
 		walletHolder.gameObject.SetActive(page == 2);
 		string empty = null;
+		ownWhich = page;
 		if (page == 2)
 		{
 			CloseBuffs();
@@ -1997,20 +2009,24 @@ internal static partial class Watch
 			{
 				Middle("activity", activityHolder);
 			}
-			else
+			else if (!armApplied)
 			{
 				empty = "Nothing tracked";
 			}
+			ownWhich = 0;
+			ownQuest = quest;
+			ownActivity = !quest && activity;
 		}
 		else
 		{
 			OpenBuffs();
 			Centre("buffs", buffHolder, "BuffDetailList");
 			FitBuffs();
-			if (!pieces.ContainsKey("buffs") || TestNoEffects)
+			if (!armApplied && (!pieces.ContainsKey("buffs") || TestNoEffects))
 			{
 				empty = "No active effects";
 			}
+			ownWhich = 1;
 		}
 		emptyText.gameObject.SetActive(empty != null);
 		if (TestNoEffects && page == 1)

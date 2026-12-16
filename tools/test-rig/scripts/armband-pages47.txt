@@ -1,0 +1,103 @@
+# armband-pages47: the armband's own tracker and effects pages (watch47), from his save's tracked duty and effects,
+# then stand-ins for what the save lacks (a long quest, many effects, long names); the wallet. Each capture also
+# saves NAME_arm.png, the armband cut out of the left eye at full size. Nothing in the save is changed.
+head 0 1.2 0 0 0
+hand R 0.25 -0.55 0.05 0 0 0
+hand L -0.25 -0.55 0.05 0 0 0
+presstill world A 4 240
+wait 3
+stick R 1 0 0.3
+wait 0.6
+stick R 1 0 0.3
+wait 0.6
+stick R 1 0 0.3
+wait 0.6
+stick R 1 0 0.3
+wait 1
+head 0 1.2 0 0 35
+hand L -0.02 -0.28 0.30 0 90 -90
+wait 2
+state
+armpage 0
+wait 2
+capture t_real
+check armband
+standin quest 2
+wait 1
+capture t_q2
+armtext
+standin quest 9 long
+wait 1
+capture t_q9
+armtext
+slide arm:0,-1.5 arm:0,1.5 1.2
+wait 1
+expect armpage 0
+capture t_q9_d1
+armtext
+slide arm:0,-1.5 arm:0,1.5 1.2
+wait 1
+capture t_q9_d2
+armtext
+slide arm:0,1.5 arm:0,-1.5 1.2
+wait 1
+capture t_q9_u1
+armtext
+standin quest off
+wait 1
+armpage 1
+wait 2
+capture fx_real
+check armband
+standin effects 2
+wait 1.5
+armpage 1
+capture fx2
+armtext
+tap arm:0,0.94
+wait 1
+capture fx2_open
+armtext
+tap arm:0,0
+wait 1
+capture fx2_closed
+armtext
+standin effects 6 long
+wait 1.5
+armpage 1
+capture fx6
+check armband
+slide arm:0,-1.5 arm:0,1.5 1.2
+wait 1
+expect armpage 1
+capture fx6_d1
+armtext
+slide arm:0,-1.5 arm:0,1.5 1.2
+wait 1
+capture fx6_d2
+armtext
+slide arm:0,1.5 arm:0,-1.5 1.2
+wait 1
+capture fx6_u1
+armtext
+tap arm:0,0.24
+wait 1
+capture fx6_open
+armtext
+slide arm:0,-1.5 arm:0,1.5 1.2
+wait 1
+capture fx6_open_d1
+armtext
+slide arm:3,-1 arm:-3,-1 0.9
+wait 1
+expect armpage 1
+capture fx6_closed
+armtext
+standin effects off
+wait 1.5
+armpage 2
+wait 2
+capture wallet
+check armband
+state
+quit

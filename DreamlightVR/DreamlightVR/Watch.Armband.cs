@@ -495,8 +495,12 @@ internal static partial class Watch
 		// the wallet and the effects spilled over the bar and past the slate), and no text under 4 mm (MinText): a page
 		// that doesn't fit at that size shows its top part, with a mark at the edge with more, and a slide up or down
 		// moves through it (Scroll)
-		float roomW = ArmPageWidth - 24f, roomH = pageH - 44f, centreY = 12f;
+		// (watch47: the room from just under the bar to just over the page dots, 30 px narrower than watch46's so the
+		// gold more marks sit beside the text, not on it)
+		float roomW = ArmPageWidth - 60f, roomH = pageH - 30f, centreY = 11f;
 		mmPerPx = k / VRRig.S * 1000f;
+		// the text size of our own pages: the 4 mm least (capitals about 0.7 of the size), a hair over it
+		fontPx = MinText / (0.7f * Mathf.Max(0.01f, mmPerPx)) * 1.02f;
 		// the pages in a room of their own, cut at its edges: not over the bar, the page dots or the marks
 		if (clipRoom == null || clipRoom.WasCollected)
 		{
@@ -518,20 +522,43 @@ internal static partial class Watch
 		emptyText.overflowMode = TextOverflowModes.Ellipsis;
 		emptyText.rectTransform.sizeDelta = new Vector2(roomW, roomH);
 		emptyText.rectTransform.anchoredPosition = Vector2.zero;
-		if (TestRig.On && TestRig.StandIn != null && emptyText.gameObject.activeSelf && page == 0)
-		{
-			emptyText.text = TestRig.StandIn;
-		}
 		bool above = false, below = false;
-		foreach (RectTransform h in new[] { questHolder, buffHolder, walletHolder })
+		// the tracker and effects pages are our own (Watch.ArmPages.cs): the game's pieces stay live under their
+		// holders, not drawn
+		Undrawn(questHolder);
+		Undrawn(buffHolder);
+		string ownEmpty = null;
+		if (ownWhich == 0 && !OwnTracker(ownQuest, ownActivity, roomW, roomH))
 		{
-			if (h != null && h.gameObject.activeSelf)
+			ownEmpty = TestRig.On && TestRig.StandIn != null ? TestRig.StandIn : "Nothing tracked";
+		}
+		else if (ownWhich == 1 && !OwnEffects(roomW, roomH))
+		{
+			ownEmpty = "No active effects";
+		}
+		else if (ownWhich != 0 && ownWhich != 1)
+		{
+			OwnPage(-1);
+		}
+		if (ownWhich == 0 || ownWhich == 1)
+		{
+			emptyText.gameObject.SetActive(ownEmpty != null);
+			if (ownEmpty != null)
 			{
-				FitPage(h, roomW, roomH, centreY, out above, out below);
+				emptyText.text = ownEmpty;
 			}
 		}
-		MoreMark(ref moreUp, "▲", 12f + roomH * 0.5f - 6f, above);
-		MoreMark(ref moreDown, "▼", 12f - roomH * 0.5f + 6f, below);
+		if (walletHolder != null && walletHolder.gameObject.activeSelf)
+		{
+			FitPage(walletHolder, roomW, roomH, centreY, out above, out below);
+		}
+		if (OwnMore(out bool ownAbove, out bool ownBelow))
+		{
+			above = ownAbove;
+			below = ownBelow;
+		}
+		MoreMark(ref moreUp, "▲", centreY + roomH * 0.5f - 12f, above);
+		MoreMark(ref moreDown, "▼", centreY - roomH * 0.5f + 12f, below);
 	}
 
 	private static RectTransform clipRoom;
@@ -546,16 +573,22 @@ internal static partial class Watch
 		if (t == null || t.WasCollected)
 		{
 			t = Label(pagesRoot, "More" + mark, Vector2.zero, 22f, UiLook.Gold);
-			t.rectTransform.sizeDelta = new Vector2(60f, 26f);
+			t.rectTransform.sizeDelta = new Vector2(26f, 26f);
 		}
 		t.text = mark;
-		t.rectTransform.anchoredPosition = new Vector2(ArmPageWidth * 0.5f - 22f, y);
+		// in the margin right of the room (watch47: watch46's sat over the text's right end)
+		t.rectTransform.anchoredPosition = new Vector2(ArmPageWidth * 0.5f - 16f, y);
 		t.gameObject.SetActive(on);
 	}
 
 	/// <summary>A slide up (+1) or down (-1) on the armband's page: through a page taller than the screen.</summary>
 	private static void Scroll(int dir)
 	{
+		if (armApplied && OwnScroll(dir))
+		{
+			ArmPageLayout();
+			return;
+		}
 		float was = scroll;
 		scroll = Mathf.Clamp(scroll + dir * scrollStep, 0f, scrollMax);
 		atEnd = scroll >= scrollMax - 0.5f;
@@ -695,8 +728,9 @@ internal static partial class Watch
 		int n = 0;
 		foreach (TMPro.TextMeshProUGUI t in pagesRoot.GetComponentsInChildren<TMPro.TextMeshProUGUI>(false))
 		{
-			// the more marks (▲ ▼) are symbols, not text
-			if (t == null || !t.enabled || string.IsNullOrEmpty(t.text) || t.color.a < 0.1f || t == moreUp || t == moreDown)
+			// the more marks (▲ ▼) are symbols, not text; the game's pieces under their holders aren't drawn
+			if (t == null || !t.enabled || string.IsNullOrEmpty(t.text) || t.color.a < 0.1f || t == moreUp || t == moreDown
+				|| t.transform.IsChildOf(questHolder) || t.transform.IsChildOf(buffHolder))
 			{
 				continue;
 			}
@@ -707,6 +741,7 @@ internal static partial class Watch
 		}
 		r.Add(n == 0 ? "FAIL armband text: none shown on page " + page : (small >= 4f ? "PASS" : "FAIL") + " armband text: " + n + " lines, capital height " + big.ToString("F1") + " mm the biggest, "
 			+ small.ToString("F1") + " mm the smallest (want 4 mm or more for all)");
+		r.Add("INFO armband text drawn: " + TestOwnText());
 		r.Add("INFO armband: " + armLast);
 		return r;
 	}
@@ -769,6 +804,9 @@ internal static partial class Watch
 		}
 		set.Clear();
 		TestNoEffects = n == 0;
+		TestLongNames = longText && n > 0;
+		fxOpen = -1;
+		ownScroll = 0f;
 		if (n < 0)
 		{
 			foreach (BuffItemModel m in realEffects)
@@ -788,6 +826,7 @@ internal static partial class Watch
 			m.Percentage = src.Percentage;
 			m.IconAddress = src.IconAddress;
 			m.EndTime = src.EndTime;
+			m.CharacterIconAddress = src.CharacterIconAddress;
 			m.NumberOfUsesLeft = src.NumberOfUsesLeft;
 			m.UseCountDownTimerStyle = src.UseCountDownTimerStyle;
 			m.UseGoldenVisuals = src.UseGoldenVisuals;
