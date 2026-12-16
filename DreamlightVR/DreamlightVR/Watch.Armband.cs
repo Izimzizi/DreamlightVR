@@ -469,4 +469,26 @@ internal static partial class Watch
 		r.Add("INFO armband: " + armLast);
 		return r;
 	}
+
+	/// <summary>The test rig's target on the arm display: x, y cm from its face's middle (x along its width, y up),
+	/// and its outward way.</summary>
+	internal static bool TestFace(float x, float y, out Vector3 at, out Vector3 normal)
+	{
+		at = normal = Vector3.zero;
+		if (spot == null || spot.WasCollected || !Shown)
+		{
+			return false;
+		}
+		float s = VRRig.S * 0.01f;
+		at = spot.position + spot.right * (x * s) + spot.up * (y * s);
+		normal = -spot.forward;
+		return true;
+	}
+
+	internal static int TestPage => page;
+
+	internal static void TestRebuild() => armDirty = true;
+
+	internal static string TestState => (armApplied ? "armband" : "watch") + " page " + page + " (" + (page == 0 ? "tracker" : page == 1 ? "effects" : "wallet") + "), pages shown "
+		+ (pages != null && !pages.WasCollected && pages.gameObject.activeSelf) + ", lit " + bright.ToString("F2");
 }

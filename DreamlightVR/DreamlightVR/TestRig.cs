@@ -23,6 +23,9 @@ namespace DreamlightVR;
 //   capture NAME                    (both eyes, to [Test] Output\<run>\NAME_L.png / _R.png)
 //   check armband|screen|tablet     settings                (opens / closes the VR settings)
 //   log TEXT                        quit                    (the game quits: the end of a run)
+//   tap T     rest T S     slide T1 T2 S     (the right index tip; T: tablet:NAME, tablet:screen:X,Y, arm:X,Y cm)
+//   garment ID|0|off  (on the mod's body copy only)     rebuild  (the arm display measured and built again)
+//   expect menu NAME|none     expect home     expect armpage N     state
 internal static class TestRig
 {
 	public static bool Running { get; private set; }
@@ -46,6 +49,22 @@ internal static class TestRig
 	private static readonly Vector3[] handPos = new Vector3[2];
 	private static readonly Quaternion[] handRot = new Quaternion[2];
 
+	// The scripted fingertip: the right index tip brought to a target and moved along a path (from above it onto it,
+	// pressed in, held, slid, lifted) at a finger's speed. Each frame the right hand is moved by how far the drawn tip
+	// still is from where it should be (the hand's pose and the finger's bend are the mod's own).
+	private sealed class Stroke
+	{
+		public Vector3 From, To, Normal;
+		public float Press, Hold, Slide;
+		public float Start;
+		public string What;
+	}
+
+	private static Stroke stroke;
+	private static Vector3 tipFix;
+	private static int strokeFrames;
+	private const float Above = 0.03f, Speed = 0.15f, Depth = 0.004f;
+
 	// the script's buttons: held until a time (or on)
 	private static readonly Dictionary<string, float> heldUntil = new Dictionary<string, float>();
 	private static readonly Vector2[] stick = new Vector2[2];
@@ -68,6 +87,11 @@ internal static class TestRig
 			return;
 		}
 		float now = Time.unscaledTime;
+		string g = FullBody.TestGarmentTick();
+		if (g != null)
+		{
+			Line(g);
+		}
 		if (waitFor != null)
 		{
 			bool ok = waitFor == "world" ? InWorld : waitFor == "title" ? Game.LocalPlayer == null : true;
@@ -188,6 +212,30 @@ internal static class TestRig
 			stick[sh] = new Vector2(F(a[2]), F(a[3]));
 			stickUntil[sh] = now + F(a[4]);
 			break;
+		case "tap":
+		case "rest":
+			// tap TARGET / rest TARGET SECONDS
+			StartStroke(a[1], a[1], c == "rest" ? F(a[2]) : 0.08f, 0f, cmd);
+			break;
+		case "slide":
+			// slide TARGET_A TARGET_B SECONDS
+			StartStroke(a[1], a[2], 0.05f, F(a[3]), cmd);
+			break;
+		case "expect":
+			Expect(a);
+			break;
+		case "state":
+			Line("state: " + Tablet.TestState + "; " + Watch.TestState + "; menu " + (ScreenPlace.TopMenu == "" ? "none" : ScreenPlace.TopMenu) + ", the VR screen at " + ScreenPlace.Current);
+			break;
+		case "garment":
+			// garment ID|0|off: drawn on the mod's body copy only (the save's outfit isn't touched)
+			Line(FullBody.TestGarment(a[1]));
+			break;
+		case "rebuild":
+			// the armband built again (its lift measured again, e.g. over a garment)
+			Watch.TestRebuild();
+			Line("arm display built again");
+			break;
 		case "set":
 			Set(a[1], a[2], string.Join(" ", a, 3, a.Length - 3));
 			break;
@@ -213,6 +261,126 @@ internal static class TestRig
 			Line("FAIL unknown command '" + cmd + "'");
 			break;
 		}
+	}
+
+	// a target: tablet:NAME (or tablet:screen:x,y), arm:x,y (cm on the arm display's face)
+	private static bool Target(string t, out Vector3 at, out Vector3 normal, out string why)
+	{
+		at = normal = Vector3.zero;
+		why = "";
+		int k = t.IndexOf(':');
+		string kind = k < 0 ? t : t.Substring(0, k).ToLowerInvariant(), rest = k < 0 ? "" : t.Substring(k + 1);
+		if (kind == "tablet")
+		{
+			bool ok = Tablet.TestTarget(rest, out at, out normal, out string names);
+			why = ok ? "" : "no " + rest + " on the tablet (there: " + names + ")";
+			return ok;
+		}
+		if (kind == "arm")
+		{
+			string[] xy = rest.Split(',');
+			bool ok = Watch.TestFace(F(xy[0]), F(xy[1]), out at, out normal);
+			why = ok ? "" : "the arm display isn't shown";
+			return ok;
+		}
+		why = "unknown target " + t;
+		return false;
+	}
+
+	private static void StartStroke(string a, string b, float hold, float slide, string what)
+	{
+		if (!Target(a, out Vector3 pa, out Vector3 na, out string why) || !Target(b, out Vector3 pb, out _, out why))
+		{
+			Line("FAIL " + what + ": " + why);
+			return;
+		}
+		stroke = new Stroke { From = pa, To = pb, Normal = na.normalized, Hold = hold, Slide = slide, Start = Time.unscaledTime, What = what };
+		// the script waits for the stroke: down, held, slid, up
+		waitUntil = Time.unscaledTime + StrokeTime(stroke) + 0.2f;
+		Line(what + ": from " + (pa - VRRig.I.Head.position).magnitude.ToString("F2") + " m from the head");
+	}
+
+	private static float StrokeTime(Stroke s) => 2f * (Above + Depth) / Speed + s.Hold + s.Slide + 0.3f;
+
+	// where the tip should be now on the stroke (world)
+	private static bool StrokeAt(out Vector3 want)
+	{
+		want = Vector3.zero;
+		Stroke s = stroke;
+		if (s == null)
+		{
+			return false;
+		}
+		float t = Time.unscaledTime - s.Start;
+		float down = (Above + Depth) / Speed;
+		float s0 = 0.3f, s1 = s0 + down, s2 = s1 + s.Hold * 0.5f, s3 = s2 + s.Slide, s4 = s3 + s.Hold * 0.5f, s5 = s4 + down;
+		float S = VRRig.S;
+		Vector3 path;
+		float off;
+		if (t < s0)
+		{
+			path = s.From;
+			off = Above;
+		}
+		else if (t < s1)
+		{
+			path = s.From;
+			off = Mathf.Lerp(Above, -Depth, (t - s0) / down);
+		}
+		else if (t < s2)
+		{
+			path = s.From;
+			off = -Depth;
+		}
+		else if (t < s3)
+		{
+			path = Vector3.Lerp(s.From, s.To, (t - s2) / Mathf.Max(1e-3f, s.Slide));
+			off = -Depth;
+		}
+		else if (t < s4)
+		{
+			path = s.To;
+			off = -Depth;
+		}
+		else if (t < s5)
+		{
+			path = s.To;
+			off = Mathf.Lerp(-Depth, Above, (t - s4) / down);
+		}
+		else
+		{
+			stroke = null;
+			return false;
+		}
+		want = path + s.Normal * (off * S);
+		return true;
+	}
+
+	private static void Expect(string[] a)
+	{
+		string what = a[1].ToLowerInvariant();
+		string want = a.Length > 2 ? string.Join(" ", a, 2, a.Length - 2) : "";
+		string got;
+		bool ok;
+		switch (what)
+		{
+		case "menu":
+			got = ScreenPlace.TopMenu == "" ? "none" : ScreenPlace.TopMenu;
+			ok = string.Equals(got, want, StringComparison.OrdinalIgnoreCase);
+			break;
+		case "home":
+			got = Tablet.TestHome ? "home page" : "not the home page";
+			ok = Tablet.TestHome;
+			break;
+		case "armpage":
+			got = Watch.TestPage.ToString();
+			ok = got == want;
+			break;
+		default:
+			Line("FAIL unknown expect " + what);
+			return;
+		}
+		Line((ok ? "PASS" : "FAIL") + " expect " + what + " " + want + ": " + got);
 	}
 
 	private static void Set(string section, string key, string value)
@@ -253,6 +421,33 @@ internal static class TestRig
 			{
 				(h == 0 ? rig.LeftHand : rig.RightHand).SetLocalPositionAndRotation(rig.Head.localPosition + yaw * handPos[h], yaw * handRot[h]);
 			}
+		}
+		// the fingertip on its stroke: the right hand pointing into the face, placed so that the drawn tip (where it
+		// sits in the hand, measured each frame: the mod's hand pose and finger bend) comes to the stroke's point
+		if (StrokeAt(out Vector3 want))
+		{
+			Transform hand = rig.RightHand;
+			Transform holder = hand.parent;
+			Vector3 n = holder.InverseTransformDirection(stroke.Normal);
+			Vector3 upOnFace = Vector3.ProjectOnPlane(Vector3.up, n);
+			hand.localRotation = Quaternion.LookRotation(-n, upOnFace.sqrMagnitude > 1e-4f ? upOnFace : Vector3.forward);
+			bool tipOk = TouchStop.Tip(Hand.Main, out Vector3 tip);
+			if ((strokeFrames++ % 20) == 0)
+			{
+				Line("  finger: want " + (holder.InverseTransformPoint(want) - rig.Head.localPosition).ToString("F2") + " from the head (room m), the drawn tip " + (tipOk ? "" : "not ready, ")
+					+ (holder.InverseTransformPoint(tip) - rig.Head.localPosition).ToString("F2") + ", the hand " + (hand.localPosition - rig.Head.localPosition).ToString("F2"));
+			}
+			if (tipOk)
+			{
+				Vector3 inHand = hand.InverseTransformPoint(tip);
+				tipFix = tipFix == Vector3.zero ? inHand : Vector3.Lerp(tipFix, inHand, 0.2f);
+			}
+			Vector3 off = tipFix == Vector3.zero ? new Vector3(0f, 0f, 0.09f) : tipFix;
+			hand.localPosition = holder.InverseTransformPoint(want) - hand.localRotation * Vector3.Scale(off, hand.localScale);
+		}
+		else
+		{
+			tipFix = Vector3.zero;
 		}
 	}
 

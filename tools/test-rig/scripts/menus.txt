@@ -1,0 +1,67 @@
+# menus: the state after arriving; the tablet's menus by the fingertip (look only)
+head 0 1.2 0 0 0
+hand R 0.25 -0.55 0.05 0 0 0
+hand L -0.25 -0.55 0.05 0 0 0
+presstill world A 4 240
+wait 1
+state
+capture arrive_1s
+wait 2
+state
+capture arrive_3s
+wait 3
+state
+capture arrive_6s
+check screen
+stick R 1 0 0.3
+wait 0.6
+stick R 1 0 0.3
+wait 0.6
+stick R 1 0 0.3
+wait 0.6
+stick R 1 0 0.3
+wait 1
+hand L -0.20 -0.60 -0.18 0 0 0
+wait 1
+hold LG on
+wait 1
+head 0 1.2 0 0 30
+hand L -0.12 -0.22 0.30 0 0 0
+wait 2
+state
+capture e_tablet
+tap tablet:Map
+wait 2.5
+state
+expect menu MapMenu
+capture e_map
+rest tablet:zoom+ 1.2
+capture e_zoom_in
+rest tablet:zoom- 1.2
+capture e_zoom_out
+tap tablet:Home
+wait 2
+state
+expect home
+capture e_home
+tap tablet:Dreamlight
+wait 2.5
+state
+capture e_duties
+tap tablet:Back
+wait 2
+state
+capture e_back
+tap tablet:Home
+wait 2
+tap tablet:Events
+wait 2.5
+state
+capture e_events
+tap tablet:Home
+wait 2
+expect home
+hold LG off
+wait 2
+log menus done
+quit
