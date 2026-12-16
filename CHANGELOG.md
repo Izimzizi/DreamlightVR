@@ -55,6 +55,9 @@ becomes that version's section, and the release notes on GitHub are taken from i
   not drawn flat while the watch shows them; the VR settings show as their own panel in front of you, without the
   HUD round them; a recentre, ours or SteamVR's (a new floor or recentre in SteamVR now recentres and takes the floor
   again), puts the menu panel and the HUD screen in front of you again.)
+  (watch34: the held tablet turns only with your hand (its turn in the hand taken as you take it); its home page
+  shows again after Home: the VR screen elsewhere (the flat HUD) was drawn over it, and for 0.3 s the screen on it
+  showed the HUD.)
 
 - **Items fly into the backpack** (`[UI] BackpackGainFlight`, on): an item you gain (picked up, harvested, fished,
   given, a reward) flies as its 3D model from your hand over your shoulder into the bag, with a light buzz; several

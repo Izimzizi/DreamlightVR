@@ -10,7 +10,8 @@ namespace DreamlightVR;
 // The tablet from the hip ([UI] Tablet...; docs/TABLET_RESEARCH.md, decided 15 December; step 7 of HUD_TO_VR.md).
 //
 // Reach to your left hip with the off hand and a light buzz says it is there; grip and the tablet comes out into that
-// hand, held at its lower left corner, its face turned to your eyes (tilt and offsets in the settings). Let go and it
+// hand, held at its lower left corner, its face turned to your eyes as you take it, then fixed in the hand (tilt and
+// offsets in the settings). Let go and it
 // flies straight back to the hip (it never floats); a game menu open on it is closed the game's way first.
 // Home: large round buttons for the menus the game opens from its main menu bar (map, quests, duties, collection,
 // events, shop, community, settings, through HandleMainMenuRedirection / MainMenuBar.RedirectFromType, the calls of
@@ -49,6 +50,7 @@ internal static class Tablet
 	private static Vector3 backFrom;
 	private static Quaternion backRot;
 	private static bool nearBuzzed, closing;
+	private static ScreenPlace.Spot lastSpot = ScreenPlace.Spot.Off;
 	private static float closeUntil;
 	private static IntPtr lastPopped;
 	private static float iconsAt;
@@ -150,6 +152,8 @@ internal static class Tablet
 				{
 					Plugin.L.LogInfo("Tablet: grip in the grab spot, " + FromHead(rig, hand.position, hip, yaw));
 					Make();
+					TakeTurn(rig, hand);
+					lastSpot = ScreenPlace.Spot.Off;
 					state = State.Held;
 					Controls.Haptic(Hand.Off, 0.35f, 0.04f);
 					Plugin.L.LogInfo("Tablet: taken from the hip");
@@ -173,6 +177,19 @@ internal static class Tablet
 			Place(rig, hand);
 			Show(true);
 			bool menu = ScreenPlace.Current == ScreenPlace.Spot.Tablet;
+			// over the VR screen, except when the screen is on it: the screen elsewhere (the flat HUD 1.6 m away, a
+			// panel) was drawn over the home page in watch32 (a renderer's sorting order counts before distance, and
+			// neither writes depth), which looked like the HUD on the tablet after Home
+			int order = menu ? -10 : 210;
+			if (canvas.sortingOrder != order)
+			{
+				canvas.sortingOrder = order;
+			}
+			if (ScreenPlace.Current != lastSpot)
+			{
+				lastSpot = ScreenPlace.Current;
+				Plugin.L.LogInfo("Tablet: held, the VR screen " + (menu ? "on it (a menu of the tablet: " + ScreenPlace.MainMenuName + ")" : "elsewhere (" + lastSpot + "), the home page shown over it"));
+			}
 			if (home.gameObject.activeSelf == menu)
 			{
 				home.gameObject.SetActive(!menu);
@@ -285,22 +302,44 @@ internal static class Tablet
 
 	private static float Scale() => Mathf.Clamp(Plugin.TabletWidth.Value, 0.2f, 0.6f) * VRRig.S / (Width + 2f * Bezel);
 
-	// held at its lower left corner, its face turned to your eyes and tipped back by the tilt
+	// Held at its lower left corner like a thing in your hand: its turn in the hand is taken once, as you take it
+	// (its face then turned to your eyes), and from then on it turns only with the hand (watch33 turned it to your
+	// eyes every frame, so it turned in the hand as you turned your head). The tilt and the corner's place in the
+	// hand stay live settings, in the hand's space. Placed in the frame's pose update (FollowHand, from ScreenPlace),
+	// after the hands are read, so it doesn't trail the hand; the VR screen on it takes the same pose.
+	private static Quaternion inHand = Quaternion.identity;
+
+	private static void TakeTurn(VRRig rig, Transform hand)
+	{
+		float k = Scale();
+		Vector2 half = new Vector2((Width + 2f * Bezel) * 0.5f, (Height + Bezel + Chin) * 0.5f) * k;
+		Vector3 grip = Grip(hand);
+		Vector3 eye = rig.Head.position;
+		Quaternion rot = Quaternion.LookRotation(grip - eye, Vector3.up);
+		Vector3 to = grip + rot * new Vector3(half.x, half.y, 0f) - eye;
+		rot = Quaternion.LookRotation(to.sqrMagnitude > 1e-6f ? to : rig.Head.forward, Vector3.up);
+		inHand = Quaternion.Inverse(hand.rotation) * rot;
+	}
+
+	private static Vector3 Grip(Transform hand) => hand.position + hand.rotation * new Vector3(Plugin.TabletRight.Value, Plugin.TabletUp.Value, 0f) * 0.01f * VRRig.S;
+
 	private static void Place(VRRig rig, Transform hand)
 	{
 		float k = Scale();
-		float s = VRRig.S;
-		Vector3 eye = rig.Head.position;
 		Vector2 half = new Vector2((Width + 2f * Bezel) * 0.5f, (Height + Bezel + Chin) * 0.5f) * k;
-		Vector3 grip = hand.position + hand.rotation * new Vector3(Plugin.TabletRight.Value, Plugin.TabletUp.Value, 0f) * 0.01f * s;
-		Quaternion tilt = Quaternion.Euler(Plugin.TabletTilt.Value, 0f, 0f);
-		Quaternion rot = Quaternion.LookRotation(grip - eye, Vector3.up) * tilt;
-		Vector3 centre = grip + rot * new Vector3(half.x, half.y, 0f);
-		Vector3 to = centre - eye;
-		rot = Quaternion.LookRotation(to.sqrMagnitude > 1e-6f ? to : rig.Head.forward, Vector3.up) * tilt;
-		centre = grip + rot * new Vector3(half.x, half.y, 0f);
-		root.SetPositionAndRotation(centre, rot);
+		Quaternion rot = hand.rotation * inHand * Quaternion.Euler(Plugin.TabletTilt.Value, 0f, 0f);
+		root.SetPositionAndRotation(Grip(hand) + rot * new Vector3(half.x, half.y, 0f), rot);
 		root.localScale = new Vector3(k, k, k);
+	}
+
+	/// <summary>ScreenPlace, in the frame's pose update: the held tablet put in the hand where it is now.</summary>
+	public static void FollowHand()
+	{
+		VRRig rig = VRRig.I;
+		if (state == State.Held && root != null && !root.WasCollected && rig != null)
+		{
+			Place(rig, rig.OffHand);
+		}
 	}
 
 	private static void Show(bool on)
@@ -324,9 +363,10 @@ internal static class Tablet
 		go.layer = 5;
 		canvas = go.AddComponent<Canvas>();
 		canvas.renderMode = RenderMode.WorldSpace;
-		// under the VR screen's quad (sorting order 0): a renderer's sorting order counts before its render queue, so at
-		// 210 the tablet's dark screen was drawn over the menu on it (watch31: the map black the whole time)
-		canvas.sortingOrder = -10;
+		// under the VR screen's quad (sorting order 0) while a menu is on it, over it otherwise (Step): a renderer's
+		// sorting order counts before its render queue, so at 210 the tablet's dark screen was drawn over the menu on
+		// it (watch31: the map black the whole time)
+		canvas.sortingOrder = 210;
 		root = go.GetComponent<RectTransform>();
 		root.sizeDelta = new Vector2(Width + 2f * Bezel, Height + Bezel + Chin);
 		VrScreen.Own(canvas);

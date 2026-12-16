@@ -215,11 +215,14 @@ internal static class ScreenPlace
 		{
 			return;
 		}
+		// the held tablet first, where the hand is this frame: the screen on it takes its pose
+		Tablet.FollowHand();
 		Spot spot = Pick();
 		bool menu = spot == Spot.Panel || spot == Spot.Dialogue || spot == Spot.Tablet;
-		if (spot == Spot.Hud && !Fresh && Time.unscaledTime - lastMenu < 0.3f)
+		if (spot == Spot.Hud && Current != Spot.Tablet && !Fresh && Time.unscaledTime - lastMenu < 0.3f)
 		{
-			// between two menus the game shows the HUD for a moment: keep the panel
+			// between two menus the game shows the HUD for a moment: keep the panel (not the tablet: kept there, the
+			// screen on it showed the game's HUD after Home closed its menu)
 			spot = Current;
 			menu = true;
 		}
