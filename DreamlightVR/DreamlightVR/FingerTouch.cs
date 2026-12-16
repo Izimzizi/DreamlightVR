@@ -59,7 +59,8 @@ internal static class FingerTouch
 		}
 	}
 
-	private static bool On => VRRig.Ready && Plugin.TouchMenus.Value && ScreenPlace.Current != ScreenPlace.Spot.Off;
+	// not while the VR settings are open: their own panel is over the screen, and they take the controllers only
+	private static bool On => VRRig.Ready && Plugin.TouchMenus.Value && ScreenPlace.Current != ScreenPlace.Spot.Off && !SettingsMenu.Open;
 
 	private static void Update()
 	{

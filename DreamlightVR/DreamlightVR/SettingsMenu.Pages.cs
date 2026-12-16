@@ -213,18 +213,18 @@ internal static partial class SettingsMenu
 		Slider("  round the forearm (cm)", Plugin.WatchRound, 0.2f, -4f, 4f, "0.0");
 		Heading("Touch");
 		Slider("  slide to turn the page (cm)", Plugin.WatchSlideTravel, 0.1f, 0.5f, 4f, "0.0");
+		Slider("  a slide may start this far outside (cm)", Plugin.WatchSwipeStart, 0.5f, 0f, 6f, "0.0");
 		Slider("  a tap moves at most (cm)", Plugin.WatchTapTravel3, 0.1f, 0.2f, 2f, "0.0");
 		Slider("  a tap rests on the glass (s)", Plugin.WatchTapDwell, 0.02f, 0.04f, 0.5f, "0.00");
 
 		NewPage("Tablet");
 		Toggle("Tablet at the left hip", Plugin.Tablet, "Grip at your left hip with the off hand to take it; let go and it flies back. Its buttons open the game's menus on it.");
 		Slider("  tablet size (m wide)", Plugin.TabletWidth, 0.01f, 0.25f, 0.45f, "0.00");
-		Options("  tablet model", Plugin.TabletModel, "Slate: a slim navy slab held by its left edge. Storybook: a closed hardcover book held by its spine.");
 		Toggle("  show it at the hip", Plugin.TabletAtHip, "The tablet at your left hip while you aren't holding it.");
-		Slider("  held: tipped back (degrees)", Plugin.TabletTilt2, 2f, -45f, 45f, "0");
-		Slider("  held: turned round the edge (degrees)", Plugin.TabletGripTurn, 2f, -60f, 60f, "0");
-		Slider("  grip: toward the palm (cm)", Plugin.TabletGripPalm, 0.1f, -4f, 4f, "0.0");
-		Slider("  grip: along the fingers (cm)", Plugin.TabletGripAlong, 0.1f, -4f, 4f, "0.0");
+		Slider("  held: tipped back (degrees)", Plugin.TabletTilt3, 2f, -60f, 60f, "0");
+		Slider("  held: turned round the edge (degrees)", Plugin.TabletGripTurn2, 2f, -90f, 90f, "0");
+		Slider("  grip: edge out of the fist (cm)", Plugin.TabletGripPalm2, 0.1f, -4f, 4f, "0.0");
+		Slider("  grip: toward its back (cm)", Plugin.TabletGripAlong2, 0.1f, -4f, 4f, "0.0");
 		Slider("  grip: height on the edge", Plugin.TabletGripHeight, 0.02f, -0.45f, 0.45f, "0.00");
 		Slider("  button pictures in menus on it", Plugin.TabletButtonPictures, 0.1f, 1f, 3f, "0.0");
 		Slider("  grab spot: below your head (m)", Plugin.TabletGrabBelow, 0.01f, 0.25f, 0.9f, "0.00");

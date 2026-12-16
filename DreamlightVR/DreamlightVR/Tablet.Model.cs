@@ -4,24 +4,22 @@ using UnityEngine.Rendering;
 
 namespace DreamlightVR;
 
-// The tablet's body ([UI] TabletModel, watch38): a solid model built here, round the screen and the finger-button strip
-// (the canvas lies on its front), held where the hand closes on it.
-//
-// - Slate: a rounded slab 1 cm thick, navy, a thin gold line round its front, a 4 cm thumb rest on the left with an
-//   oval dimple, the screen set 0.5 mm into the front; on the back an inset line and a gold four-point star.
-// - Storybook: a closed hardcover book 2.4 cm thick: navy covers 3 mm thick standing 3 mm proud of a light page block,
-//   a round slate-blue spine on the left with three gold bands, gold corner caps, a light page round the screen on
-//   the front, a gold border and star on the back.
+// The tablet's body (watch38): a solid model built here, round the screen and the finger-button strip (the canvas
+// lies on its front), held where the hand closes on it: a rounded slab 1 cm thick, navy, a thin gold line round its
+// front, a 4 cm thumb rest on the left with an oval dimple, the screen set 0.5 mm into the front; on the back an inset
+// line and a gold four-point star. (watch38 also had a Storybook model; dropped after the test, the slate kept.)
 // Sizes: the "tablet size" setting sets the width and height (the canvas), the thickness and the frames are real
 // centimetres. Drawn with the game's own lit shader for clothing (PBR/PBR Clothing, what the watch on your wrist is
 // drawn with), so it takes the world's light: its colour is its main texture times _Tint, metallic and smoothness
 // from its maps texture's x and z (read from the shader's disassembly, .decomp/shaders/pbr_clothing). Our colours are
 // a small swatch texture the mesh's UVs point into; one swatch row of maps (gold a little metallic).
 //
-// Held by its edge (the slate's left edge, the book's spine), at the middle of its height: the edge lies along the
-// hand's grip line (thumb side), the body runs the way the knuckles point, the front faces the palm's way (the thumb
-// on it, the fingers on the back), placed on the hand's grip frame the way the hand is on its controller
-// (HeldItem.GripPoseOn). The fingers close until their pads meet the back, the thumb until it meets the front
+// Held by its left edge, at the middle of its height, as a handle is held: the edge in the fist along the hand's grip
+// line (thumb side up), the body running the palm's way out of the fist, the knuckles behind it (the fingers on its
+// back, the thumb on its front, which faces back along the knuckles' way: toward you with the controller pointing
+// ahead), placed on the hand's grip frame the way the hand is on its controller (HeldItem.GripPoseOn). watch38 had the
+// front facing the palm's way, which put it 90 degrees off (the test's own fix: turned round the edge 60, the slider's
+// most, and tipped 24). The fingers close until their pads meet the back, the thumb until it meets the front
 // (Fingers, FingerGrip), from the model's real thickness.
 internal static partial class Tablet
 {
@@ -48,22 +46,17 @@ internal static partial class Tablet
 	// the built model, in its own space (the canvas's place and turn, metres): its outline, faces and grip
 	private static float bodyL, bodyR, bodyB, bodyT, faceZ, backZ;
 	private static Vector2 recessMin, recessMax;
-	private static bool book;
-
 	private static float S => VRRig.S;
-
-	private static bool BookNow => Plugin.TabletModel.Value == "Storybook";
 
 	// ---- placing ----
 
 	// the grip point on the model: its edge, at the grip height, half way through
 	private static Vector3 GripLocal => new Vector3(bodyL, (bodyB + bodyT) * 0.5f + (bodyT - bodyB) * Mathf.Clamp(Plugin.TabletGripHeight.Value, -0.45f, 0.45f), (faceZ + backZ) * 0.5f);
 
-	// where that point sits from the hand's grip point, in the hand's grip frame (x the palm's way, z the knuckles'):
-	// the slate's 1 cm slab with flat fingers lies a little behind the middle of the fist with its edge in the palm;
-	// the book's spine (2.4 cm round) sits in the fist like a handle
-	private static Vector3 GripFromHand => (book ? new Vector3(0f, 0f, -1.2f) : new Vector3(-1.6f, 0f, -0.8f)) * 0.01f
-		+ new Vector3(Plugin.TabletGripPalm.Value, 0f, Plugin.TabletGripAlong.Value) * 0.01f;
+	// where that point sits from the hand's grip point (the middle of the fist), in the hand's grip frame (x the palm's
+	// way, z the knuckles'): the slab through the middle of the fist, its edge against the palm (1.5 cm back, a
+	// handle's radius)
+	private static Vector3 GripFromHand => new Vector3(-1.5f + Plugin.TabletGripPalm2.Value, 0f, Plugin.TabletGripAlong2.Value) * 0.01f;
 
 	private static void Place(VRRig rig, Transform hand)
 	{
@@ -71,10 +64,9 @@ internal static partial class Tablet
 		root.localScale = new Vector3(k, k, k);
 		BuildModel();
 		HeldItem.GripPoseOn(true, out Vector3 g, out Quaternion w);
-		// the tablet in the hand's frame: its right along the knuckles, its up along the grip line, its front the
-		// palm's way; then turned round its edge and tipped back (both round the grip point)
-		Quaternion rot = w * Quaternion.LookRotation(Vector3.left, Vector3.up)
-			* Quaternion.AngleAxis(Plugin.TabletGripTurn.Value, Vector3.up) * Quaternion.AngleAxis(Plugin.TabletTilt2.Value, Vector3.right);
+		// the tablet in the hand's frame: its right the palm's way, its up along the grip line, its back the knuckles'
+		// way; then turned round its edge and tipped back (both round the grip point)
+		Quaternion rot = w * Quaternion.AngleAxis(Plugin.TabletGripTurn2.Value, Vector3.up) * Quaternion.AngleAxis(Plugin.TabletTilt3.Value, Vector3.right);
 		Vector3 at = g + w * GripFromHand * S;
 		root.SetPositionAndRotation(at - rot * GripLocal, rot);
 		PlaceModel();
@@ -161,10 +153,9 @@ internal static partial class Tablet
 	/// Fingers: the held tablet's front and back faces for the hand on that bone (each a point and its outward way):
 	/// the thumb closes to the front, the fingers to the back. False: the tablet isn't in that hand.
 	/// </summary>
-	internal static bool FingerGrip(Transform bone, out Vector3 frontAt, out Vector3 frontOut, out Vector3 backAt, out Vector3 backOut, out bool isBook)
+	internal static bool FingerGrip(Transform bone, out Vector3 frontAt, out Vector3 frontOut, out Vector3 backAt, out Vector3 backOut)
 	{
 		frontAt = frontOut = backAt = backOut = Vector3.zero;
-		isBook = book;
 		if (state != State.Held || model == null || model.WasCollected || !model.gameObject.activeSelf || bone == null || !HeldItem.OnLeftController(bone))
 		{
 			return false;
@@ -175,6 +166,22 @@ internal static partial class Tablet
 		frontOut = -model.forward;
 		backOut = model.forward;
 		return true;
+	}
+
+	/// <summary>Fingers' record: a world point in the tablet's own axes (cm from the left edge's grip point: x along its
+	/// width, y up, z toward its back) and how far it is from the nearer face (+ outside the body).</summary>
+	internal static string InTablet(Vector3 world)
+	{
+		if (model == null || model.WasCollected)
+		{
+			return "-";
+		}
+		Vector3 l = model.InverseTransformPoint(world);
+		Vector3 g = GripLocal;
+		float toFront = (faceZ - l.z) / S, toBack = (l.z - backZ) / S;
+		float face = Mathf.Abs(toFront) < Mathf.Abs(toBack) ? toFront : toBack;
+		return "(" + ((l.x - g.x) / S * 100f).ToString("F1") + ", " + ((l.y - g.y) / S * 100f).ToString("F1") + ", " + ((l.z - g.z) / S * 100f).ToString("F1") + ") cm, "
+			+ (face * 100f).ToString("F1") + " cm " + (Mathf.Abs(toFront) < Mathf.Abs(toBack) ? "from the front" : "from the back");
 	}
 
 	// the body is solid for the finger from in front, outside the screen's part (the screen has its own touch)
@@ -219,15 +226,13 @@ internal static partial class Tablet
 
 	private static void BuildModel()
 	{
-		bool b = BookNow;
 		float k = Scale();
-		string key = (b ? "book " : "slate ") + k.ToString("F6");
+		string key = "slate " + k.ToString("F6");
 		if (key == modelKey && model != null && !model.WasCollected)
 		{
 			return;
 		}
 		modelKey = key;
-		book = b;
 		if (model == null || model.WasCollected)
 		{
 			GameObject go = new GameObject("VR_TabletModel");
@@ -248,41 +253,26 @@ internal static partial class Tablet
 		float sy0 = ((Chin - Bezel) * 0.5f - Height * 0.5f) * k, sy1 = ((Chin - Bezel) * 0.5f + Height * 0.5f) * k;
 		float cm = 0.01f * S, mm = 0.001f * S;
 		MeshBuild m = new MeshBuild();
-		if (!b)
-		{
-			// the slab round the screen and the strip under it: 4 cm left (the thumb rest), 1 cm top and right, the strip
-			// the bottom
-			recessMin = new Vector2(-sx - 1.5f * mm, -ch + 8f * k);
-			recessMax = new Vector2(sx + 1.5f * mm, sy1 + 1.5f * mm);
-			bodyL = -sx - 4f * cm;
-			bodyR = sx + 1f * cm;
-			bodyT = sy1 + 1f * cm;
-			bodyB = -ch - 0.5f * cm;
-			faceZ = -0.5f * mm;
-			backZ = faceZ + 1f * cm;
-			Slate(m, cm, mm);
-		}
-		else
-		{
-			// a light page 1 cm round the screen (the strip on it), the cover's edge 6 mm round that, the spine left
-			recessMin = new Vector2(-sx - 1f * cm, -ch);
-			recessMax = new Vector2(sx + 1f * cm, sy1 + 1f * cm);
-			bodyL = recessMin.x - 0.6f * cm - 3f * cm;
-			bodyR = recessMax.x + 0.6f * cm;
-			bodyT = recessMax.y + 0.6f * cm;
-			bodyB = recessMin.y - 0.6f * cm;
-			faceZ = -0.5f * mm;
-			backZ = faceZ + 2.4f * cm;
-			Book(m, cm, mm);
-		}
+		// the slab round the screen and the strip under it: 4 cm left (the thumb rest), 1 cm top and right, the strip
+		// the bottom
+		recessMin = new Vector2(-sx - 1.5f * mm, -ch + 8f * k);
+		recessMax = new Vector2(sx + 1.5f * mm, sy1 + 1.5f * mm);
+		bodyL = -sx - 4f * cm;
+		bodyR = sx + 1f * cm;
+		bodyT = sy1 + 1f * cm;
+		bodyB = -ch - 0.5f * cm;
+		faceZ = -0.5f * mm;
+		backZ = faceZ + 1f * cm;
+		Slate(m, cm, mm);
+
 		Mesh old = modelFilter.sharedMesh;
-		modelFilter.sharedMesh = m.Make(b ? "VR_TabletStorybook" : "VR_TabletSlate");
+		modelFilter.sharedMesh = m.Make("VR_TabletSlate");
 		if (old != null && !old.WasCollected)
 		{
 			Object.Destroy(old);
 		}
-		Plugin.L.LogInfo("Tablet: model " + (b ? "Storybook" : "Slate") + ", " + ((bodyR - bodyL) / S * 100f).ToString("F1") + " x " + ((bodyT - bodyB) / S * 100f).ToString("F1")
-			+ " x " + ((backZ - faceZ) / S * 100f).ToString("F1") + " cm, " + m.Count + " vertices, held at its " + (b ? "spine" : "left edge"));
+		Plugin.L.LogInfo("Tablet: model Slate, " + ((bodyR - bodyL) / S * 100f).ToString("F1") + " x " + ((bodyT - bodyB) / S * 100f).ToString("F1")
+			+ " x " + ((backZ - faceZ) / S * 100f).ToString("F1") + " cm, " + m.Count + " vertices, held at its left edge");
 	}
 
 	private static void Slate(MeshBuild m, float cm, float mm)
@@ -306,54 +296,6 @@ internal static partial class Tablet
 		// the back: an inset line and a gold star
 		m.Ring(Loop.Round(body, r, 15f * mm), Loop.Round(body, r, 17f * mm), backZ + 0.15f * mm, Vector3.forward, Swatch.NavyLight);
 		m.Star(new Vector2((bodyL + bodyR) * 0.5f, (bodyB + bodyT) * 0.5f), 2f * cm, backZ + 0.2f * mm, Vector3.forward, Swatch.Gold);
-	}
-
-	private static void Book(MeshBuild m, float cm, float mm)
-	{
-		float t = backZ - faceZ, rs = t * 0.5f, cover = 3f * mm, proud = 3f * mm, spine = 3f * cm, corner = 0.5f * cm;
-		float zr = 0.3f * mm;
-		float cl = bodyL + rs;
-		Rect covers = new Rect(cl, bodyB, bodyR - cl, bodyT - bodyB);
-		Loop coverLoop = Loop.Round(covers, corner, 0f, rightOnly: true);
-		Rect pageR = new Rect(recessMin, recessMax - recessMin);
-		Loop page = Loop.Round(pageR, 2f * mm, 0f);
-		// front cover: its face with the page set in, its edges, its inside
-		m.Ring(coverLoop, page, faceZ, Vector3.back, Swatch.Navy);
-		m.Wall(coverLoop, faceZ, faceZ + cover, false, Swatch.Navy);
-		m.Cap(coverLoop, faceZ + cover, Vector3.forward, Swatch.Navy);
-		m.Wall(page, faceZ, zr, true, Swatch.Navy);
-		m.Cap(page, zr, Vector3.back, Swatch.Page);
-		// back cover
-		m.Wall(coverLoop, backZ - cover, backZ, false, Swatch.Navy);
-		m.Cap(coverLoop, backZ - cover, Vector3.back, Swatch.Navy);
-		m.Cap(coverLoop, backZ, Vector3.forward, Swatch.Navy);
-		// the page block between, 3 mm in from the covers' edges
-		m.Box(new Vector3(cl, bodyB + proud, faceZ + cover), new Vector3(bodyR - proud, bodyT - proud, backZ - cover), Swatch.Page);
-		// the spine: half round over the whole thickness, its flat part on both covers, three gold bands
-		Vector2 axis = new Vector2(cl, faceZ + rs);
-		m.HalfRound(axis, rs, bodyB, bodyT, Swatch.Spine);
-		m.Quad2(new Vector2(cl, bodyB), new Vector2(bodyL + spine, bodyT), faceZ - 0.15f * mm, Vector3.back, Swatch.Spine);
-		m.Quad2(new Vector2(cl, bodyB), new Vector2(bodyL + spine, bodyT), backZ + 0.15f * mm, Vector3.forward, Swatch.Spine);
-		float h = bodyT - bodyB;
-		foreach (float at in new[] { bodyB + h * 0.12f, bodyB + h * 0.5f, bodyT - h * 0.12f })
-		{
-			float y0 = at - 2f * mm, y1 = at + 2f * mm;
-			m.HalfRound(axis, rs + 0.25f * mm, y0, y1, Swatch.Gold, caps: false);
-			m.Quad2(new Vector2(cl, y0), new Vector2(bodyL + spine, y1), faceZ - 0.25f * mm, Vector3.back, Swatch.Gold);
-			m.Quad2(new Vector2(cl, y0), new Vector2(bodyL + spine, y1), backZ + 0.25f * mm, Vector3.forward, Swatch.Gold);
-		}
-		// gold corner caps on the outer corners, front and back
-		float leg = 3f * cm, cut = corner * 0.293f;
-		foreach (float z in new[] { faceZ - 0.2f * mm, backZ + 0.2f * mm })
-		{
-			Vector3 n = z < 0f ? Vector3.back : Vector3.forward;
-			m.Tri(new Vector3(bodyR - cut, bodyT - cut, z), new Vector3(bodyR - leg, bodyT, z), new Vector3(bodyR, bodyT - leg, z), n, Swatch.Gold);
-			m.Tri(new Vector3(bodyR - cut, bodyB + cut, z), new Vector3(bodyR - leg, bodyB, z), new Vector3(bodyR, bodyB + leg, z), n, Swatch.Gold);
-		}
-		// the back: a gold border 1.5 cm in and a gold star
-		Rect backR = new Rect(bodyL + spine, bodyB, bodyR - bodyL - spine, bodyT - bodyB);
-		m.Ring(Loop.Round(backR, corner, 15f * mm), Loop.Round(backR, corner, 17f * mm), backZ + 0.15f * mm, Vector3.forward, Swatch.Gold);
-		m.Star(new Vector2((bodyL + spine + bodyR) * 0.5f, (bodyB + bodyT) * 0.5f), 2.25f * cm, backZ + 0.2f * mm, Vector3.forward, Swatch.Gold);
 	}
 
 	// the game's lit clothing shader with our swatches (the watch's material's shader if it can't be found by name);

@@ -1724,7 +1724,7 @@ internal static partial class Watch
 	private static Contact contact;
 	private static float touchAt, travel, drag, depthMax;
 	private static Vector2 touchFrom;
-	private static bool tapped, wasAbove;
+	private static bool tapped, wasAbove, onFace;
 
 	private static void Touch()
 	{
@@ -1737,6 +1737,12 @@ internal static partial class Watch
 		Vector2 at = new Vector2(Vector3.Dot(rel, f.right), Vector3.Dot(rel, f.up)) / s;
 		float hw = faceHalfW * f.lossyScale.x / s, hh = faceHalfH * f.lossyScale.x / s;
 		bool inside = Mathf.Abs(at.x) < hw + 0.006f && Mathf.Abs(at.y) < hh + 0.006f;
+		// [UI] WatchSwipeStart: a slide may start this far either side of the face (across it, the way it slides): the
+		// face is 1.5 cm across, and watch39's slides that began beside it were refused ("came in from behind or the
+		// side", 16 times) or cancelled ("off the face") before the 1.2 cm a slide needs. Taps stay on the face.
+		float swipe = Mathf.Max(0f, Plugin.WatchSwipeStart.Value) * 0.01f;
+		bool zone = Mathf.Abs(at.x) < hw + 0.006f + swipe && Mathf.Abs(at.y) < hh + 0.006f;
+		inside = zone;
 		if (ready && inside && off < 0.12f && off > -0.1f)
 		{
 			TouchStop.Near(Hand.Main);
@@ -1762,12 +1768,14 @@ internal static partial class Watch
 			{
 				// under the face without having come from above: never a touch
 				contact = Contact.Behind;
-				Plugin.L.LogInfo("Watch: a finger came in from behind or the side (" + (off * 100f).ToString("F1") + " cm under the face): no touch");
+				Plugin.L.LogInfo("Watch touch: refused, the finger came in from behind or the side (" + (off * 100f).ToString("F1") + " cm under the face, at ("
+					+ (at.x * 100f).ToString("F1") + ", " + (at.y * 100f).ToString("F1") + ") cm" + (wasAbove ? "" : ", not seen above the face first") + ")");
 				break;
 			}
 			contact = Contact.On;
 			touchAt = Time.unscaledTime;
 			touchFrom = at;
+			onFace = Mathf.Abs(at.x) < hw + 0.006f;
 			travel = drag = depthMax = 0f;
 			tapped = slid = false;
 			TouchStop.Contact(Hand.Main, tip - normal * off * s, normal);
@@ -1794,18 +1802,18 @@ internal static partial class Watch
 			}
 			else if (off > 0.004f)
 			{
-				if (!slid && !tapped && travel <= Plugin.WatchTapTravel3.Value * 0.01f && bright > 0.9f)
+				if (!slid && !tapped && onFace && travel <= Plugin.WatchTapTravel3.Value * 0.01f && bright > 0.9f)
 				{
 					// a quick tap: lifted before the dwell, without sliding
 					Tap(dwell, "lifted");
 				}
-				end = slid ? "a slide" : tapped ? "a tap" : "nothing (" + (travel > Plugin.WatchTapTravel3.Value * 0.01f ? "moved too far for a tap" : "the display not lit") + ")";
+				end = slid ? "a slide" : tapped ? "a tap" : "nothing (" + (!onFace ? "started beside the face and didn't slide far enough" : travel > Plugin.WatchTapTravel3.Value * 0.01f ? "moved too far for a tap, not far enough for a slide" : "the display not lit") + ")";
 			}
 			if (end != null)
 			{
 				contact = Contact.Away;
 				wasAbove = off > 0f;
-				Plugin.L.LogInfo("Watch: finger off after " + dwell.ToString("F2") + " s, " + (travel * 100f).ToString("F1") + " cm sideways, " + (depthMax * 100f).ToString("F1")
+				Plugin.L.LogInfo((slid || tapped ? "Watch: finger off after " : "Watch touch: refused, finger off after ") + dwell.ToString("F2") + " s, " + (travel * 100f).ToString("F1") + " cm sideways, " + (depthMax * 100f).ToString("F1")
 					+ " cm deep at most, ended at (" + (at.x * 100f).ToString("F1") + ", " + (at.y * 100f).ToString("F1") + "): " + end);
 				break;
 			}
@@ -1822,7 +1830,7 @@ internal static partial class Watch
 				TouchStop.Fired(Hand.Main);
 				Plugin.L.LogInfo("Watch: slid " + (drag * 100f).ToString("F1") + " cm: " + (page == 0 ? "the tracked quest" : page == 1 ? "the active effects" : "the wallet"));
 			}
-			else if (!slid && !tapped && dwell >= Plugin.WatchTapDwell.Value && travel <= Plugin.WatchTapTravel3.Value * 0.01f && bright > 0.9f)
+			else if (!slid && !tapped && onFace && dwell >= Plugin.WatchTapDwell.Value && travel <= Plugin.WatchTapTravel3.Value * 0.01f && bright > 0.9f)
 			{
 				Tap(dwell, "on the glass");
 			}

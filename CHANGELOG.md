@@ -75,6 +75,10 @@ becomes that version's section, and the release notes on GitHub are taken from i
   (watch39: the tablet's body is drawn (it was invisible: made before the game's clothing shader was loaded, on the
   fallback shader without vertex colours); the VR settings box is opaque, so the HUD no longer shows through it;
   the settings' section list fits its column, rows at least 2 cm, scrolling with ▲ / ▼ past that.)
+  (watch40: the Slate is the tablet (the Storybook is gone); it sits in the hand as a handle does, its face toward
+  you with the controller pointing ahead (it was 90 degrees off); the VR settings are their own panel, no longer on
+  the game's screen, so opening and closing them leaves the HUD alone; a slide on the watch may start up to 3 cm
+  beside its face (Watch > "a slide may start this far outside").)
 
 - **Items fly into the backpack** (`[UI] BackpackGainFlight`, on): an item you gain (picked up, harvested, fished,
   given, a reward) flies as its 3D model from your hand over your shoulder into the bag, with a light buzz; several

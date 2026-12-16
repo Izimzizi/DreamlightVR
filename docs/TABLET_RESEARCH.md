@@ -171,3 +171,8 @@ quest log, events, premium shop, settings, a conversation, storage, a stall shop
   move it. The thumb closes until its pad meets the front, the fingers until theirs meet the back (Fingers, the
   handle wrap with a face instead of a bar). Drawn with PBR/PBR Clothing: colour = _MainTex x _Tint, metallic and
   smoothness from _MapsTex x and z, decals at uv1 (black); from its disassembly, .decomp/shaders/pbr_clothing.)
+  (watch40: Storybook dropped. The held turn was 90 degrees off: the face pointed the palm's way, the test tuned it
+  with the turn slider at its 60 degree end and 24 degrees of tilt. Now held as a handle: the edge in the fist along
+  the grip line, the body running the palm's way, the face back along the knuckles' way, the edge 1.5 cm back from
+  the middle of the fist. "Fingers on the tablet:" lines record the curls, each pad in the tablet's axes and its
+  distance to its face, and the middle of the fist, once a second while held.)

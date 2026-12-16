@@ -77,9 +77,11 @@ internal static class Fingers
 	private const float Speed = 18f;
 
 	/// <summary>The poses a joint can be tuned in (FingerEditor, ddvvr_finger_poses.txt).</summary>
-	internal enum PoseKind { Open, Closed, Point, ThumbsUp, Ok, TabletSlate, TabletBook }
+	internal enum PoseKind { Open, Closed, Point, ThumbsUp, Ok, TabletSlate }
 
-	internal static readonly string[] PoseNames = { "open", "closed", "point", "thumbsup", "ok", "tabletslate", "tabletbook" };
+	internal static readonly string[] PoseNames = { "open", "closed", "point", "thumbsup", "ok", "tabletslate" };
+
+	private static float tabletLogAt;
 
 	// a fingertip's pad (with skin) from a tablet's face it rests on
 	private const float TabletPad = 0.006f;
@@ -101,11 +103,11 @@ internal static class Fingers
 
 	/// <summary>Your own turns on top of each pose, per pose and joint: x = roll along the finger, y = sideways,
 	/// z = bend (negative closes), degrees, in the left hand's axes (the right hand gets the mirror).</summary>
-	internal static readonly Vector3[,] Tweak = new Vector3[7, 6];
+	internal static readonly Vector3[,] Tweak = new Vector3[6, 6];
 
 	/// <summary>Your own moves of each joint, per pose and joint, in millimetres along the joint's own rest axes
 	/// (x = along the finger toward the tip, y = up / down, z = sideways), left hand's axes (the right gets the mirror).</summary>
-	internal static readonly Vector3[,] Move = new Vector3[7, 6];
+	internal static readonly Vector3[,] Move = new Vector3[6, 6];
 
 	private static Quaternion Tw(PoseKind k, int i) => Quaternion.Euler(Tweak[(int)k, i]);
 
@@ -218,9 +220,8 @@ internal static class Fingers
 		// holding the tablet (Tablet.Model.cs): the thumb closes to its front, the fingers to its back, in that
 		// model's own pose (FingerEditor)
 		Vector3 fAt = Vector3.zero, fOut = Vector3.zero, bAt = Vector3.zero, bOut = Vector3.zero;
-		bool isBook = false;
-		bool onTablet = !onHandle && global::DreamlightVR.Tablet.FingerGrip(bone, out fAt, out fOut, out bAt, out bOut, out isBook);
-		PoseKind tk = onTablet && isBook ? PoseKind.TabletBook : PoseKind.TabletSlate;
+		bool onTablet = !onHandle && global::DreamlightVR.Tablet.FingerGrip(bone, out fAt, out fOut, out bAt, out bOut);
+		const PoseKind tk = PoseKind.TabletSlate;
 		h.Tablet = onTablet ? (int)tk : -1;
 		FingerPoses.Poll();
 		int c = HeldItem.OnLeftController(bone) ? 0 : 1;
@@ -409,6 +410,21 @@ internal static class Fingers
 				h.J[i].localPosition = h.Pos[i] + p;
 				h.Moved[i] = mm.sqrMagnitude > 1e-6f;
 			}
+		}
+		if (onTablet && Time.unscaledTime >= tabletLogAt)
+		{
+			// the record while the tablet is held (once a second): the pose, each pad in the tablet's axes and its
+			// distance to its face, the palm (the hand's grip point, the middle of the fist) from the edge
+			tabletLogAt = Time.unscaledTime + 1f;
+			string palm = "-";
+			HeldItem.GripFrame gf = HeldItem.Grip(bone);
+			if (gf != null && gf.Ok)
+			{
+				palm = global::DreamlightVR.Tablet.InTablet(bone.position + bone.rotation * gf.G);
+			}
+			Plugin.L.LogInfo("Fingers on the tablet: pose " + PoseNames[(int)tk] + ", curl thumb " + h.Thumb.ToString("F2") + " / index " + h.Index.ToString("F2") + " / others " + h.Middle.ToString("F2")
+				+ "; thumb tip " + global::DreamlightVR.Tablet.InTablet(Tip(h, 1)) + "; index tip " + global::DreamlightVR.Tablet.InTablet(Tip(h, 3)) + "; middle tip "
+				+ global::DreamlightVR.Tablet.InTablet(Tip(h, 5)) + "; the middle of the fist " + palm + " (pads stop " + (TabletPad * 100f).ToString("F1") + " cm out)");
 		}
 		if (onHandle)
 		{

@@ -76,9 +76,6 @@ internal static class ScreenPlace
 		placed = false;
 	}
 
-	// [UI] the VR settings: only their own box of the screen (SettingsMenu.Panel: anchors 0.1..0.9 x 0.04..0.96), at
-	// the panel's size per pixel, so the game's HUD around it isn't drawn with it
-	private static readonly Rect SettingsPart = new Rect(0.1f, 0.04f, 0.8f, 0.92f);
 	private static string armReason = "";
 
 	/// <summary>Put the screen in front of you again (a menu opened, the view was recentred).</summary>
@@ -187,10 +184,6 @@ internal static class ScreenPlace
 		}
 		ReadTop();
 		Menu top = topRef;
-		if (SettingsMenu.Open)
-		{
-			return Spot.Panel;
-		}
 		// a menu opened from the tablet in your hand (and its pop-ups): on its screen
 		if (top != null && Tablet.ShowsMenu)
 		{
@@ -284,11 +277,6 @@ internal static class ScreenPlace
 				AtArm(head, fwd);
 			}
 			Full();
-			if (SettingsMenu.Open)
-			{
-				width = Plugin.PanelWidth.Value * SettingsPart.width;
-				part = SettingsPart;
-			}
 			ArmReason();
 			break;
 		case Spot.Dialogue:
@@ -317,7 +305,7 @@ internal static class ScreenPlace
 	// on it), with the reason
 	private static void ArmReason()
 	{
-		string why = topRef != null ? "" : SettingsMenu.Open ? "the VR settings (only their box shown)" : WorldPrompts.PickerUp ? "an item picker of the game"
+		string why = topRef != null ? "" : WorldPrompts.PickerUp ? "an item picker of the game"
 			: Game.InMenu && !Game.InWorld ? "the game not in play (" + Game.View + ")" : "between two menus";
 		if (why != armReason)
 		{

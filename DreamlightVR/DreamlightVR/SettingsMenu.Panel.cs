@@ -5,7 +5,9 @@ using UnityEngine.UI;
 
 namespace DreamlightVR;
 
-// The settings menu's panel: a uGUI canvas on the VR screen camera, built once, and the text drawn into it.
+// The settings menu's panel: a uGUI canvas of its own in the world (watch40; it was on the VR screen camera, drawn on
+// the game's flat screen with its HUD), built once, and the text drawn into it. It is 1920 x 1080 units like the
+// screen it was on, its box the middle 0.8 x 0.92, so the box is [UI] PanelWidth x 0.8 wide as before.
 internal static partial class SettingsMenu
 {
 	private const int RowsShown = 15;
@@ -28,6 +30,41 @@ internal static partial class SettingsMenu
 		{
 			panel.SetActive(on);
 		}
+	}
+
+	// Its place: in front of you as it opens (and after a recentre), at the panel's distance and height, 10 cm nearer
+	// than a game menu's panel there, kept in the rig's holder space so it stays put in your room. Nothing of the VR
+	// screen (the game's HUD, a game menu) is moved, shown or hidden by it.
+	private static Vector3 placeAt;
+	private static Quaternion placeRot;
+	private static bool placed, recentreHooked;
+
+	private static void PlacePanel()
+	{
+		VRRig rig = VRRig.I;
+		if (panel == null || rig == null || rig.Holder == null || rig.Head == null)
+		{
+			return;
+		}
+		if (!recentreHooked)
+		{
+			recentreHooked = true;
+			VRRig.Recentred += () => placed = false;
+		}
+		Transform holder = rig.Holder;
+		if (!placed)
+		{
+			Vector3 head = holder.InverseTransformPoint(rig.Head.position);
+			Vector3 fwd = holder.InverseTransformDirection(rig.Head.forward);
+			fwd.y = 0f;
+			fwd = fwd.sqrMagnitude > 1e-6f ? fwd.normalized : Vector3.forward;
+			placeAt = head + fwd * Mathf.Max(0.25f, Plugin.PanelDistance.Value - 0.1f) + Vector3.up * Plugin.PanelHeight.Value;
+			placeRot = Quaternion.LookRotation(placeAt - head, Vector3.up);
+			placed = true;
+		}
+		float k = Plugin.PanelWidth.Value * VRRig.S / 1920f;
+		panel.transform.SetPositionAndRotation(holder.TransformPoint(placeAt), holder.rotation * placeRot);
+		panel.transform.localScale = new Vector3(k, k, k);
 	}
 
 	// ---- Drawing ----
@@ -178,25 +215,26 @@ internal static partial class SettingsMenu
 		{
 			return true;
 		}
-		if (VrScreen.Cam == null)
+		if (VRRig.I == null || VRRig.I.Holder == null)
 		{
 			return false;
 		}
 		panel = new GameObject("DreamlightVR_SettingsMenu");
 		KeepOnReset.Keep(panel);
+		// the UI layer: drawn by the eyes' UI pass (UiPass), in front of the world it is in front of
 		panel.layer = 5;
 		Canvas c = panel.AddComponent<Canvas>();
-		c.renderMode = RenderMode.ScreenSpaceCamera;
-		c.worldCamera = VrScreen.Cam;
-		c.planeDistance = 0.5f;
+		c.renderMode = RenderMode.WorldSpace;
 		c.sortingOrder = 32000;
+		panel.GetComponent<RectTransform>().sizeDelta = new Vector2(1920f, 1080f);
+		VrScreen.Own(c);
 		Font f = UIFont();
 		Vector2 topL = new Vector2(0f, 1f), topR = Vector2.one, botL = Vector2.zero, botR = new Vector2(1f, 0f);
 
+		// opaque, the quest backdrop's deep blue in a thin gold line (the design language)
+		Box("Frame", panel.transform, new Vector2(0.1f, 0.04f), new Vector2(0.9f, 0.96f), new Vector2(-4f, -4f), new Vector2(4f, 4f), UiLook.GoldLine);
 		Transform back = Box("Background", panel.transform, new Vector2(0.1f, 0.04f), new Vector2(0.9f, 0.96f), Vector2.zero, Vector2.zero,
-			// opaque: the VR screen shows just this box (ScreenPlace.SettingsPart), and at 0.9 the game's HUD on the same
-			// screen showed through it (watch38: the emote wheel's icon behind the settings)
-			new Color(0.03f, 0.03f, 0.06f, 1f)).transform;
+			UiLook.QuestBackdrop).transform;
 		Label("Title", back, topL, topR, new Vector2(36f, -78f), new Vector2(-36f, -14f), 40, TextAnchor.MiddleLeft, f).text =
 			"<b>DreamlightVR  -  settings</b>";
 		Box("TitleLine", back, topL, topR, new Vector2(24f, -84f), new Vector2(-24f, -82f), Line);

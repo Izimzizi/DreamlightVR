@@ -734,6 +734,7 @@ internal static partial class FullBody
 			+ ", fingers " + armL.OtherFingers.Count + " / " + armR.OtherFingers.Count + ", thumb " + (armL.HasThumb ? "L" : "-") + (armR.HasThumb ? "R" : "-")
 			+ ", eyes " + (gameEyeL != null && gameEyeR != null ? "yes" : "no") + ", body turn " + (gameBody != null ? gameBody.name : "-")
 			+ "; built in a menu " + Game.InMenu + ", cutscene " + Game.CutsceneOn + ", equipped " + EquippedName());
+		SleeveRecord();
 	}
 
 	// The rig has one bone for the middle, ring and little fingers (Finger2) beside the index (Finger1); some skin

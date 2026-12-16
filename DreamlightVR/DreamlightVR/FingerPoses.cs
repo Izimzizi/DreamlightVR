@@ -38,9 +38,9 @@ internal static class FingerPoses
 		"ok Finger21 0 1.8 9.4"
 	};
 
-	private static readonly Vector3[,] defTweak = new Vector3[7, 6];
+	private static readonly Vector3[,] defTweak = new Vector3[6, 6];
 
-	private static readonly Vector3[,] defMove = new Vector3[7, 6];
+	private static readonly Vector3[,] defMove = new Vector3[6, 6];
 
 	private static bool defaultsRead;
 

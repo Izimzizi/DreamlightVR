@@ -232,7 +232,8 @@ One touch behaviour for every surface a finger presses: the watch face, the tabl
   top and right, the strip as the bottom; back: a #3A466A line 1.5 cm in, a 4 cm gold four-point star. Storybook:
   2.4 cm, navy covers 3 mm proud of a #F6F7FD page block, a round #5F629F spine 3 cm wide with three 4 mm gold bands,
   3 cm gold corner caps, a light page 1 cm round the screen; back: a gold border 1.5 cm in, a 4.5 cm gold star.
-- The VR settings box (watch39): opaque; its section column fits, sections at most 66 px and at least 2 cm on the
+- The VR settings box (watch39; its own world panel since watch40, the quest backdrop's deep blue in a thin gold
+  line): opaque; its section column fits, sections at most 66 px and at least 2 cm on the
   panel, scrolling with the picked section and gold ▲ / ▼ cues past that.
 - Hover: the game's hover (highlight, tooltip) only within [Hands] TouchHover, 1 cm, of the screen (watch35; it came
   at the 12 cm pointing distance).
