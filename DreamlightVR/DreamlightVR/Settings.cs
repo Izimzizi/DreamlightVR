@@ -63,7 +63,7 @@ public partial class Plugin
 	internal static ConfigEntry<float> BackpackSlotsPerPage /* BackpackSlotsPerPage4 */, BackpackSlotsPerRow /* BackpackSlotsPerRow3 */, BackpackPanelGap;
 	internal static ConfigEntry<bool> ControllerHints, WatchTimer, Tablet;
 	internal static ConfigEntry<float> TabletWidth, TabletTilt, TabletRight, TabletUp, TabletButtonPictures, TabletGrabBelow, TabletGrabLeft, TabletGrabForward, TabletGrabSize;
-	internal static ConfigEntry<bool> ShowTabletZone;
+	internal static ConfigEntry<bool> ShowTabletZone, TabletBar;
 	internal static ConfigEntry<string> FlatHudInPlay;
 	internal static ConfigEntry<float> WatchTimerSize;
 	internal static ConfigEntry<float> ControllerHintSize, PromptPictureSize;
@@ -363,6 +363,7 @@ public partial class Plugin
 		TabletGrabLeft = ui.Number("TabletGrabLeft", 0.20f, "Where you grip to take the tablet: this far left of your head (metres, across the way your body faces).");
 		TabletGrabForward = ui.Number("TabletGrabForward", 0.12f, "Where you grip to take the tablet: this far in front of your head (metres, the way your body faces).");
 		TabletGrabSize = ui.Number("TabletGrabSize", 0.20f, "How near that spot your hand must be to take the tablet (metres).");
+		TabletBar = ui.Flag("TabletBar", true, "Finger buttons on the tablet: under a menu on it, Back, Home and a button for each of the menu's button hints (and the map's zoom), so it needs no controller buttons.");
 		ShowTabletZone = ui.Flag("ShowTabletZone", false, "(Testing) A ring where you grip to take the tablet, gold when your hand is in it.");
 		PointNearTouch = ui.Flag("PointNearTouch", true, "A hand that holds nothing points (index straight, the others closed) within 12 cm of something to touch: the watch face, the tablet, a menu screen.");
 		TouchHover = ui.Number("TouchHover", 1f, "A menu under your fingertip reacts to it (its highlight, its tooltip) only this near the screen (cm); a press is at contact.");

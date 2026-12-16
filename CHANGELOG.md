@@ -65,6 +65,9 @@ becomes that version's section, and the release notes on GitHub are taken from i
   it; the flat bar is now only not drawn); a tap on a duty, event or collection entry tracks it (Hands > "tap a duty,
   event or collection to track it"); "Finger survey:" log lines record each menu's button hints, toward a tablet
   worked by finger alone.)
+  (watch37: finger buttons on the tablet (Tablet > "finger buttons on the tablet"): under a menu on it, a bar on its
+  chin with Back, Home and a button for each of the menu's button hints, labelled with the game's text and our
+  button picture; hold actions hold while the finger rests; on the map, zoom buttons.)
 
 - **Items fly into the backpack** (`[UI] BackpackGainFlight`, on): an item you gain (picked up, harvested, fished,
   given, a reward) flies as its 3D model from your hand over your shoulder into the bag, with a light buzz; several

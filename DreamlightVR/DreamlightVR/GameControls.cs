@@ -567,6 +567,15 @@ internal static class GameControls
 		axis[1] = move.y;
 		axis[2] = right.x;
 		axis[3] = right.y;
+		// the tablet's bar: a button or a stick held by the finger (Tablet.Bar.cs)
+		if (Tablet.BarAxis >= 0 && Tablet.BarAxis < axis.Length)
+		{
+			axis[Tablet.BarAxis] = Tablet.BarAxisValue;
+		}
+		if (Tablet.BarEl >= 5 && Tablet.BarEl < button.Length)
+		{
+			button[Tablet.BarEl] = true;
+		}
 		if (calibrating)
 		{
 			return;

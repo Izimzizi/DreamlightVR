@@ -227,6 +227,7 @@ internal static partial class SettingsMenu
 		Slider("  grab spot: left of your head (m)", Plugin.TabletGrabLeft, 0.01f, -0.1f, 0.5f, "0.00");
 		Slider("  grab spot: in front of your head (m)", Plugin.TabletGrabForward, 0.01f, -0.2f, 0.4f, "0.00");
 		Slider("  grab spot: size (m)", Plugin.TabletGrabSize, 0.01f, 0.08f, 0.4f, "0.00");
+		Toggle("  finger buttons on the tablet", Plugin.TabletBar, "Under a menu on it: Back, Home and a button for each of the menu's button hints.");
 		Toggle("  show the grab spot", Plugin.ShowTabletZone, "(Testing) A ring where you grip to take the tablet, gold when your hand is in it.");
 
 		NewPage("Tool wheel");

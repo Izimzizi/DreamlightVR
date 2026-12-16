@@ -73,6 +73,9 @@ In order of work. Decisions taken by Izimzizi are marked **(decided)**.
    - a finger tap on a duty, event or collection row tracks it (on the flat menu a row tap only selects it); watch36
      (`FingerSurvey.cs`, [Hands] TapToTrack): after the tap's click, the menu's Track hint is fired a frame later;
      "Finger survey:" lines record, per menu, the selected item's kind and every button hint with its actions;
+     watch37 (`Tablet.Bar.cs`, [UI] TabletBar): the tablet's action bar, Back, Home and one button per hint of the
+     open menu (fired as a tap on the hint; a hold action held on our controller while the finger rests), the map's
+     zoom actions as hold buttons on our controller; logged as "Tablet bar:";
    - the footer hints ("Track Duty", "Reset Filters"...) keep working by finger: the game's hints (Shortcut) take no
      clicks, only their button, so a tap does what the button does (FingerTouch.TapShortcut, watch14);
    - button pictures match what the buttons do. The duties menu's Track hint is a Shortcut, which our button pictures

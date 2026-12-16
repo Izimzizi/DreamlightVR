@@ -25,9 +25,9 @@ namespace DreamlightVR;
 // way the drawn body faces, else your head), so it is in front of the left hip standing and over the left thigh
 // seated (watch30 put it at 45 % of your standing eye height below the head: at the seat when seated). A grip there
 // with the hand not free, or a low grip outside it, is logged with the hand's place from the head.
-internal static class Tablet
+internal static partial class Tablet
 {
-	private const float Bezel = 60f, Chin = 150f, Width = 1920f, Height = 1080f;
+	private const float Bezel = 60f, Chin = 200f, Width = 1920f, Height = 1080f;
 
 	private enum State { Away, Held, Back }
 
@@ -199,10 +199,13 @@ internal static class Tablet
 			{
 				Home();
 			}
+			ActionBar(menu);
 			HomeButton(menu);
 			if (!Controls.Held(Hand.Off, Btn.Grip))
 			{
 				Plugin.L.LogInfo("Tablet: let go, back to the hip" + (ScreenPlace.Current == ScreenPlace.Spot.Tablet ? " (its menu closed)" : ""));
+				ReleaseBar();
+				down = false;
 				if (ScreenPlace.Current == ScreenPlace.Spot.Tablet)
 				{
 					StartClose();
@@ -381,6 +384,7 @@ internal static class Tablet
 		homeButton = Rect("HomeButton", root, new Vector2(0f, -(Height + Bezel + Chin) * 0.5f + Chin * 0.5f), new Vector2(110f, 110f));
 		Disc(homeButton, 110f, UiLook.Navy2);
 		Disc(homeButton, 70f, UiLook.Frame).gameObject.name = "Mark";
+		MakeBar();
 		Items();
 		Plugin.L.LogInfo("Tablet: made, " + (Plugin.TabletWidth.Value * 100f).ToString("F0") + " cm wide, " + items.Count + " buttons");
 	}
@@ -602,6 +606,7 @@ internal static class Tablet
 	private static bool above, down;
 	private static Item downOn;
 	private static bool downHome;
+	private static BarButton downBar;
 	private static Vector3 downAt;
 
 	private static Item ItemAt(Vector2 local)
@@ -651,7 +656,8 @@ internal static class Tablet
 		// the home button under a menu; the whole slab otherwise
 		Vector2 hb = homeButton.anchoredPosition;
 		bool onHomeButton = inside && (new Vector2(local.x, local.y) - hb).magnitude < 80f;
-		bool mine = menu ? onHomeButton : inside;
+		BarButton onBar = menu && inside && !onHomeButton ? BarAt(new Vector2(local.x, local.y)) : null;
+		bool mine = menu ? onHomeButton || onBar != null : inside;
 		if (inside && front < 0.12f && front > -0.1f)
 		{
 			TouchStop.Near(Hand.Main);
@@ -680,15 +686,21 @@ internal static class Tablet
 			down = true;
 			downAt = surface;
 			downHome = menu;
+			downBar = onBar;
 			downOn = menu ? null : ItemAt(new Vector2(local.x, local.y));
 			TouchStop.Contact(Hand.Main, surface, normal);
-			Plugin.L.LogInfo("Tablet: contact on " + (menu ? "the home button" : downOn != null ? downOn.Name : "the home screen") + "; " + TouchStop.Where(Hand.Main, FingerPoint.Of(Hand.Main)));
+			Plugin.L.LogInfo("Tablet: contact on " + (onBar != null ? "the bar's " + onBar.Name : menu ? "the home button" : downOn != null ? downOn.Name : "the home screen") + "; " + TouchStop.Where(Hand.Main, FingerPoint.Of(Hand.Main)));
+			if (onBar != null)
+			{
+				BarPress(onBar);
+			}
 			return;
 		}
 		float slid = (surface - downAt).magnitude / s;
 		if (!ready || front < -TouchStop.MaxDepth || slid > 0.015f || downHome != menu)
 		{
 			down = above = false;
+			ReleaseBar();
 			Plugin.L.LogInfo("Tablet: touch cancelled (" + (!ready ? "the hand lost" : front < -TouchStop.MaxDepth ? "too deep" : slid > 0.015f ? "slid off" : "the screen changed") + ")");
 			return;
 		}
@@ -700,7 +712,12 @@ internal static class Tablet
 		{
 			down = false;
 			above = true;
-			if (downHome)
+			if (downBar != null)
+			{
+				TouchStop.Fired(Hand.Main);
+				BarLift(downBar);
+			}
+			else if (downHome)
 			{
 				TouchStop.Fired(Hand.Main);
 				Plugin.L.LogInfo("Tablet: home pressed, closing " + ScreenPlace.MainMenuName);
