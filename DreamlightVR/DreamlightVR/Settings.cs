@@ -69,7 +69,8 @@ public partial class Plugin
 	internal static ConfigEntry<bool> ToolRing, WorldPrompts, VRButtonPictures, TouchMenus, MenuTheater, Watch, WatchNotes, WatchPickupList;
 	internal static ConfigEntry<string> WatchModel;
 	internal static ConfigEntry<float> WatchAlong, WatchOut, WatchRound, WatchRoll, WatchTilt, WatchSpin, WatchTwistFollow;
-	internal static ConfigEntry<float> WatchSwipe, WatchTapTravel, WatchTapTime;
+	internal static ConfigEntry<float> WatchSlideTravel, WatchTapTravel2, WatchTapDwell;
+	internal static ConfigEntry<bool> PointNearTouch, ShowTouchPoint;
 	internal static ConfigEntry<bool> MenusInFirstPerson, HudOnScreen;
 	internal static ConfigEntry<float> ToolCloudScale /* ToolCloudScale2 */, ToolRingRadius, ToolRingModelSize;
 	internal static ConfigEntry<float> WorldPromptSize, WorldPromptHeight, PromptNear, PromptLookAngle;
@@ -355,6 +356,8 @@ public partial class Plugin
 		TabletRight = ui.Number("TabletRight", 0f, "Where your hand holds the tablet: its lower left corner moved right of the hand (cm).");
 		TabletUp = ui.Number("TabletUp", 0f, "Where your hand holds the tablet: its lower left corner moved up from the hand (cm).");
 		TabletButtonPictures = ui.Number("TabletButtonPictures", 1.5f, "Our controller button pictures in a menu on the tablet, this much bigger.");
+		PointNearTouch = ui.Flag("PointNearTouch", true, "A hand that holds nothing points (index straight, the others closed) within 12 cm of something to touch: the watch face, the tablet, a menu screen.");
+		ShowTouchPoint = ui.Flag("ShowTouchPoint", false, "(Testing) A bright dot at the exact point each hand touches with (the drawn index fingertip).");
 		WatchTimer = ui.Flag("WatchTimer", true, "A timer the game shows over play (the obstacle course's) is projected above the watch while it runs, instead of on the flat screen. Off: the flat one.");
 		WatchTimerSize = ui.Number("WatchTimerSize", 1f, "Size of the timer projected from the watch (1 = 12 cm wide).");
 		WatchPickupList = ui.Flag("WatchPickupList", true, "Items you gain gather on the watch while your wrist is down; raise it and the list shows (icon, name, +amount, newest first), cleared when you lower it again or tap the watch.");
@@ -366,9 +369,9 @@ public partial class Plugin
 		WatchRoll = ui.Number("WatchRoll", 0f, "The watch turned round the forearm (degrees), to bring its face towards you.");
 		WatchTilt = ui.Number("WatchTilt2", 4f, "The watch tipped towards the hand or the elbow (degrees; + the face towards the hand).");
 		WatchSpin = ui.Number("WatchSpin2", -4f, "The watch turned on its face (degrees; + clockwise).");
-		WatchSwipe = ui.Number("WatchSwipe", 2.5f, "How far your fingertip slides across the face to turn the page (cm).");
-		WatchTapTravel = ui.Number("WatchTapTravel", 0.8f, "A tap moves at most this far on the face (cm); more is a slide, never a tap.");
-		WatchTapTime = ui.Number("WatchTapTime", 0.4f, "A tap lasts at most this long (seconds).");
+		WatchSlideTravel = ui.Number("WatchSlideTravel", 1.2f, "A finger on the face sliding this far sideways turns the page (cm).");
+		WatchTapTravel2 = ui.Number("WatchTapTravel2", 0.6f, "A tap moves at most this far sideways on the face (cm).");
+		WatchTapDwell = ui.Number("WatchTapDwell", 0.12f, "A finger resting this long on the face is a tap, fired while it is still there (seconds).");
 		NoticeLook = ui.Choice("NoticeLook", "Toast", "What notices (the backpack's \"no\") sit on: Toast = the game's own notice band (blue, gold lines), Cloud = the tool wheel's purple cloud.", "Toast", "Cloud");
 		BackpackCardStyle = ui.Choice("BackpackCardStyle", "Collectible", "The item card's look: Collectible = a band with the item's kind over a deep blue face, Art = a window with the item's inventory picture over it.", "Collectible", "Art");
 		BackpackCompanionPlace = ui.Choice("BackpackCompanionPlace", "Lower", "Where the companion's slots are: Lower = under the items with a gap around the bag's handle (to grab it), Handle = at the handle's height, Left / Right = a column beside the items.", "Lower", "Handle", "Left", "Right");

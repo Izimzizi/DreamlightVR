@@ -125,6 +125,9 @@ internal static partial class SettingsMenu
 			+ "(up / down along the finger, left / right toward the palm), A / B = next / previous joint, trigger + A = reset joint, "
 			+ "stick click = save, trigger + B = cancel.");
 
+		Toggle("Point when near things to touch", Plugin.PointNearTouch, "A free hand points within 12 cm of the watch face, the tablet or a menu screen.");
+		Toggle("  show the finger touch point", Plugin.ShowTouchPoint, "(Testing) A bright dot at the exact point each hand touches with.");
+
 		NewPage("Tools");
 		Toggle("Item plays the game's animation", Plugin.ItemAnimDetach,
 			"While used (watering, digging...) the item leaves your hand, plays the game's animation, then comes back.");
@@ -207,9 +210,9 @@ internal static partial class SettingsMenu
 		Slider("  out from the skin (cm)", Plugin.WatchOut, 0.1f, -2f, 3f, "0.0");
 		Slider("  round the forearm (cm)", Plugin.WatchRound, 0.2f, -4f, 4f, "0.0");
 		Heading("Touch");
-		Slider("  slide to turn the page (cm)", Plugin.WatchSwipe, 0.25f, 1f, 6f, "0.00");
-		Slider("  a tap moves at most (cm)", Plugin.WatchTapTravel, 0.1f, 0.2f, 2f, "0.0");
-		Slider("  a tap lasts at most (s)", Plugin.WatchTapTime, 0.05f, 0.15f, 1f, "0.00");
+		Slider("  slide to turn the page (cm)", Plugin.WatchSlideTravel, 0.1f, 0.5f, 4f, "0.0");
+		Slider("  a tap moves at most (cm)", Plugin.WatchTapTravel2, 0.1f, 0.2f, 2f, "0.0");
+		Slider("  a tap rests on the glass (s)", Plugin.WatchTapDwell, 0.02f, 0.04f, 0.5f, "0.00");
 
 		NewPage("Tablet");
 		Toggle("Tablet at the left hip", Plugin.Tablet, "Grip at your left hip with the off hand to take it; let go and it flies back. Its buttons open the game's menus on it.");

@@ -45,7 +45,7 @@ internal static class Tablet
 	private static float backStart;
 	private static Vector3 backFrom;
 	private static Quaternion backRot;
-	private static bool nearBuzzed, fingerIn, closing;
+	private static bool nearBuzzed, closing;
 	private static float closeUntil;
 	private static IntPtr lastPopped;
 	private static float iconsAt;
@@ -491,13 +491,24 @@ internal static class Tablet
 
 	// ---- the finger on the home screen and the home button ----
 
-	private static bool Pressed(RectTransform t, float radius)
+	// The same touch as the menus (TouchStop, FingerTouch): the slab is solid for the drawn finger, a ring shows where
+	// it will land, meeting the surface from in front presses (a tick, a flash), and letting go there is the click (a
+	// second tick); sliding 1.5 cm off it, or going 6 cm deep, is none.
+	private static bool above, down;
+	private static Item downOn;
+	private static bool downHome;
+	private static Vector3 downAt;
+
+	private static Item ItemAt(Vector2 local)
 	{
-		Vector3 tip = FingerPoint.Of(Hand.Main);
-		Vector3 local = t.InverseTransformPoint(tip);
-		float k = root.lossyScale.x;
-		float front = -local.z * t.lossyScale.z;
-		return front < 0.012f * VRRig.S && front > -0.03f * VRRig.S && new Vector2(local.x, local.y).magnitude * k < radius * k + 0.01f * VRRig.S;
+		foreach (Item it in items)
+		{
+			if (it.T != null && (local - (it.T.anchoredPosition + home.anchoredPosition)).magnitude < 140f)
+			{
+				return it;
+			}
+		}
+		return null;
 	}
 
 	private static void HomeTap(Item it)
@@ -508,7 +519,7 @@ internal static class Tablet
 			Plugin.L.LogInfo("Tablet: " + it.Name + " isn't available now");
 			return;
 		}
-		Controls.Haptic(Hand.Main, 0.15f, 0.015f);
+		TouchStop.Fired(Hand.Main);
 		openedAt = Time.unscaledTime;
 		try
 		{
@@ -521,39 +532,80 @@ internal static class Tablet
 		}
 	}
 
-	// each frame: the finger going into a button presses it (once, until it comes out again)
+	// each frame while held: the main hand's finger on the slab (the home buttons, or the home button under a menu;
+	// the menu itself is the VR screen's, FingerTouch)
 	private static void HomeButton(bool menu)
 	{
-		bool inAny = false;
-		if (menu)
+		float s = VRRig.S;
+		bool ready = TouchStop.Tip(Hand.Main, out Vector3 tip);
+		Vector3 local = root.InverseTransformPoint(tip);
+		Vector3 normal = -root.forward;
+		float front = Vector3.Dot(tip - root.position, normal) / s;
+		Vector2 half = root.sizeDelta * 0.5f;
+		bool inside = ready && Mathf.Abs(local.x) < half.x && Mathf.Abs(local.y) < half.y;
+		// the home button under a menu; the whole slab otherwise
+		Vector2 hb = homeButton.anchoredPosition;
+		bool onHomeButton = inside && (new Vector2(local.x, local.y) - hb).magnitude < 80f;
+		bool mine = menu ? onHomeButton : inside;
+		if (inside && front < 0.12f && front > -0.1f)
 		{
-			if (Pressed(homeButton, 55f))
+			TouchStop.Near(Hand.Main);
+		}
+		Vector3 surface = tip - normal * front * s;
+		if (!down)
+		{
+			if (!mine || front > 0.12f)
 			{
-				inAny = true;
-				if (!fingerIn)
+				above = false;
+				return;
+			}
+			if (front > 0f)
+			{
+				above = true;
+				if (front < 0.02f)
 				{
-					Controls.Haptic(Hand.Main, 0.15f, 0.015f);
-					Plugin.L.LogInfo("Tablet: home pressed, closing " + ScreenPlace.MainMenuName);
-					StartClose();
+					TouchStop.Ring(Hand.Main, surface, normal, front);
 				}
+				return;
+			}
+			if (!above || front < -0.03f)
+			{
+				return;
+			}
+			down = true;
+			downAt = surface;
+			downHome = menu;
+			downOn = menu ? null : ItemAt(new Vector2(local.x, local.y));
+			TouchStop.Contact(Hand.Main, surface, normal);
+			Plugin.L.LogInfo("Tablet: contact on " + (menu ? "the home button" : downOn != null ? downOn.Name : "the home screen") + "; " + TouchStop.Where(Hand.Main, FingerPoint.Of(Hand.Main)));
+			return;
+		}
+		float slid = (surface - downAt).magnitude / s;
+		if (!ready || front < -TouchStop.MaxDepth || slid > 0.015f || downHome != menu)
+		{
+			down = above = false;
+			Plugin.L.LogInfo("Tablet: touch cancelled (" + (!ready ? "the hand lost" : front < -TouchStop.MaxDepth ? "too deep" : slid > 0.015f ? "slid off" : "the screen changed") + ")");
+			return;
+		}
+		if (front < 0f)
+		{
+			TouchStop.Want(Hand.Main, normal * (-front) * s);
+		}
+		if (front >= 0.004f)
+		{
+			down = false;
+			above = true;
+			if (downHome)
+			{
+				TouchStop.Fired(Hand.Main);
+				Plugin.L.LogInfo("Tablet: home pressed, closing " + ScreenPlace.MainMenuName);
+				StartClose();
+			}
+			else if (downOn != null)
+			{
+				HomeTap(downOn);
 			}
 		}
-		else
-		{
-			foreach (Item it in items)
-			{
-				if (it.T != null && Pressed(it.T, 120f))
-				{
-					inAny = true;
-					if (!fingerIn)
-					{
-						HomeTap(it);
-					}
-					break;
-				}
-			}
-		}
-		fingerIn = inAny;
 	}
 
 	// ---- closing the game's menu: its own pop, until play shows again ----

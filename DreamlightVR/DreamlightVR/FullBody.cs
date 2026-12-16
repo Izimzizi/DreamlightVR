@@ -804,6 +804,7 @@ internal static partial class FullBody
 						}
 						tipBone[side] = cb[k];
 						tipLocal[side] = end / n;
+						tipSkin[side] = rt.GetComponent<SkinnedMeshRenderer>();
 						tipVerts[side] = pts.Count;
 						Plugin.L.LogInfo("Fingertip from the mesh (" + piece + "): " + (side == 0 ? "left" : "right") + " index tip " + tipLocal[side].ToString("F3")
 							+ " in " + cb[k].name + "'s space (" + pts.Count + " vertices on it, " + n + " at the far end, " + (bpose != null ? "bind pose" : "measured") + ")");
@@ -918,10 +919,14 @@ internal static partial class FullBody
 					continue;
 				}
 				// each finger's line (its 3 joints and the tip past them) in the vertices' space: the mesh as modelled
-				// (bind poses) or as baked now (the clone's bones)
+				// (bind poses), or as baked (the bind poses of the pose it was baked in, Measure). Not the clone's bones
+				// as they are now: the bake puts the hands at rest and gives them back after it (watch25), so the bones
+				// no longer match the baked vertices, and the index tip measured that way sat 3 to 4 cm past the drawn
+				// fingertip (watch25-29 logs: (-0.061, 0.030, -0.029) in Finger11's space against (-0.042, -0.006,
+				// -0.017) before, up to (0.069, 0.560, 0.485) built in play)
 				Vector3[,,] line = new Vector3[2, 2, 4];
 				bool[] hasLine = new bool[2];
-				Il2CppStructArray<Matrix4x4> bpose = measured != null ? null : m.bindposes;
+				Il2CppStructArray<Matrix4x4> bpose = measured != null ? measured.bindposes : m.bindposes;
 				Transform rt = p.Dst.transform;
 				Il2CppReferenceArray<Transform> cb = p.Dst.bones;
 				for (int side = 0; side < 2; side++)
@@ -2528,6 +2533,11 @@ internal static partial class FullBody
 		HeldItem.HandTargetAt(arm.GameHand, ctl.position, ctl.rotation * HeldItem.HandFrame(arm.Left), false, out p, out r);
 		// a hand holding a grabbed tool (or the reel's crank) goes onto its handle (HeldItem.Handles.cs)
 		arm.OnTool = HeldItem.ClonePose(arm.Left, ref p, ref r);
+		if (!arm.OnTool)
+		{
+			// a fingertip on a touch surface: the drawn hand held back so it rests on it (TouchStop)
+			p += TouchStop.Push(arm.Left);
+		}
 		// the fingers copy the grip of the game hand on this controller (the tool hand when tools are swapped)
 		if (HeldItem.OnLeftController(arm.GameHand) == arm.Left)
 		{

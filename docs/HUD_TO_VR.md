@@ -88,6 +88,10 @@ In order of work. Decisions taken by Izimzizi are marked **(decided)**.
    pictures in it 1.5x; the button under the screen closes it to home. Stations, shops and conversations stay on the
    panel; wardrobe and mounts keep the theater. Camera and storage: no safe call found yet. Step 3 (not yet): tap to
    track, long press (the duties' hold-to-claim), drag and drop, map zoom.
+   watch31: the touch model (docs/DESIGN_LANGUAGE.md 9a, `TouchStop.cs`) on the watch, the tablet and the menu
+   screen: solid surfaces, contact from the front only, ring / flash / ticks, the watch's tap on the glass; the touch
+   point fixed (it sat 3 to 4 cm past the drawn fingertip since watch25: the tip was measured against bones moved
+   after the bake).
 8. **No emote wheel in VR.** **(decided)**
 9. **Button hints** (dismount, dive, rise, sprint, salvage): shown by the hands or the controller markers when they
    apply, not on the screen. watch26 (`ControllerHints.cs`, [UI] ControllerHints, ControllerHintSize): the HUD's own

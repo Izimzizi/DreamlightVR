@@ -41,6 +41,10 @@ becomes that version's section, and the release notes on GitHub are taken from i
   (watch30: the tablet at your left hip: grip there with the off hand to take it, let go and it flies back. Its
   home screen opens the game's menus (map, quests, duties, collection, events, shop, community, wardrobe, furniture,
   mounts, settings), shown on it while you hold it; the button under its screen closes them. Settings: Tablet page.)
+  (watch31: touching things: the touch point is the drawn index fingertip again (it was 3 to 4 cm past it); the watch
+  face, the tablet and menu screens are solid for the drawn finger, a ring shows where it will land, a tick and a flash
+  at contact; the watch's tap fires while the finger rests on it and never on lifting; menus click on press and
+  release; a free hand points near things to touch. New: Hands > "show the finger touch point".)
 
 - **Items fly into the backpack** (`[UI] BackpackGainFlight`, on): an item you gain (picked up, harvested, fished,
   given, a reward) flies as its 3D model from your hand over your shoulder into the bag, with a light buzz; several

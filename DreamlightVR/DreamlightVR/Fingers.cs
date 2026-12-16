@@ -83,6 +83,19 @@ internal static class Fingers
 
 	internal static string JointName(int i) => Joints[i];
 
+	/// <summary>The pose the hand on that controller (0 left, 1 right) shows now, for the touch records.</summary>
+	internal static string PoseOf(int controller)
+	{
+		foreach (HandRig h in rigs.Values)
+		{
+			if (h != null && h.Ok && h.Bone != null && !h.Bone.WasCollected && HeldItem.OnLeftController(h.Bone) == (controller == 0))
+			{
+				return "pose: index " + h.Index.ToString("F2") + ", others " + h.Middle.ToString("F2") + ", pointing " + h.Point.ToString("F2") + (TouchStop.Pointing(controller) ? " (near a touch surface)" : "");
+			}
+		}
+		return "pose: none";
+	}
+
 	/// <summary>Your own turns on top of each pose, per pose and joint: x = roll along the finger, y = sideways,
 	/// z = bend (negative closes), degrees, in the left hand's axes (the right hand gets the mirror).</summary>
 	internal static readonly Vector3[,] Tweak = new Vector3[5, 6];
@@ -224,6 +237,15 @@ internal static class Fingers
 		// thumbs-up: the thumb off the stick and buttons while the grip closes the hand stands it up (to the hand's
 		// modelled thumb, the skin's rest), as far as the grip is closed. Without a touch sensor it can't be told.
 		float up = hasThumb && !onThumb ? middle : 0f;
+		if (!onHandle && TouchStop.Pointing(c))
+		{
+			// near a touch surface (TouchStop): the point gesture, the index straight and the others closed
+			index = 0f;
+			middle = 1f;
+			point = 1f;
+			thumb = 0.6f;
+			up = sign = 0f;
+		}
 		if (onHandle)
 		{
 			// round the handle (set below, once the poses are known): no pointing, thumbs-up or OK sign

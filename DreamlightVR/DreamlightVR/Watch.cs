@@ -1707,73 +1707,129 @@ internal static partial class Watch
 
 	// ---- the finger on the display: a tap shows or hides the pages, a slide across turns the page ----
 
-	// the finger on the face: when it came in and where (world), the most it has moved on the face's plane, its slide
-	// sideways now (the face's 9 to 3 o'clock way; the pages follow it)
-	private static float touchAt, travel, drag;
-	private static Vector3 touchFrom;
+	// The face is solid (TouchStop): the drawn fingertip rests on it while your finger goes deeper. A touch starts only
+	// from above the face, at the moment the fingertip meets it (a tick, a flash); a finger that comes in from behind
+	// or the side under the surface starts none until it has been above it again. While in contact: resting
+	// [UI] WatchTapDwell with at most WatchTapTravel2 of sideways travel is a tap (fired on the glass, a second tick);
+	// sliding WatchSlideTravel turns the page (no tap in that contact). Lifting off fires nothing. Deeper than 6 cm, or
+	// off the face sideways while under it, cancels. All in the face's own space (it moves with your arm).
+	private enum Contact { Away, Behind, On }
 
-	// A tap: the fingertip comes onto the face and leaves within [UI] WatchTapTime, having moved at most WatchTapTravel;
-	// it shows or hides the pages. A slide: while on the face the fingertip goes WatchSwipe sideways; it turns the page
-	// at once (a stronger tick), and lifting after it is never a tap. Anything else does nothing.
+	private static Contact contact;
+	private static float touchAt, travel, drag, depthMax;
+	private static Vector2 touchFrom;
+	private static bool tapped, wasAbove;
+
 	private static void Touch()
 	{
 		Transform f = spot;
-		Vector3 tip = FingerPoint.Of(Hand.Main);
+		float s = VRRig.S;
+		bool ready = TouchStop.Tip(Hand.Main, out Vector3 tip);
 		Vector3 normal = -f.forward;
 		Vector3 rel = tip - f.position;
-		float off = Vector3.Dot(rel, normal);
-		float lx = Mathf.Abs(Vector3.Dot(rel, f.right)), ly = Mathf.Abs(Vector3.Dot(rel, f.up));
-		float hw = faceHalfW * f.lossyScale.x, hh = faceHalfH * f.lossyScale.x;
-		float s = VRRig.S;
-		float swipe = Mathf.Max(0.005f, Plugin.WatchSwipe.Value * 0.01f) * s;
-		// on the display: over it (a little past its edge) and within 1.5 cm of its surface; once on, a slide may go its
-		// length past the edge and 2.5 cm off the surface before it counts as lifted
-		bool on = touching
-			? lx < hw + swipe + 0.01f * s && ly < hh + 0.01f * s && Mathf.Abs(off) < 0.025f * s
-			: lx < hw + 0.008f * s && ly < hh + 0.008f * s && Mathf.Abs(off) < 0.015f * s;
-		if (on && !touching)
+		float off = Vector3.Dot(rel, normal) / s;
+		Vector2 at = new Vector2(Vector3.Dot(rel, f.right), Vector3.Dot(rel, f.up)) / s;
+		float hw = faceHalfW * f.lossyScale.x / s, hh = faceHalfH * f.lossyScale.x / s;
+		bool inside = Mathf.Abs(at.x) < hw + 0.006f && Mathf.Abs(at.y) < hh + 0.006f;
+		if (ready && inside && off < 0.12f && off > -0.1f)
 		{
-			touchAt = Time.unscaledTime;
-			touchFrom = tip;
-			travel = 0f;
-			drag = 0f;
-			slid = false;
+			TouchStop.Near(Hand.Main);
 		}
-		else if (on)
+		switch (contact)
 		{
-			Vector3 moved = Vector3.ProjectOnPlane(tip - touchFrom, normal);
+		case Contact.Away:
+			if (!ready || !inside)
+			{
+				wasAbove = false;
+				break;
+			}
+			if (off > 0f)
+			{
+				wasAbove = true;
+				if (off < 0.02f)
+				{
+					TouchStop.Ring(Hand.Main, tip - normal * off * s, normal, off);
+				}
+				break;
+			}
+			if (!wasAbove || off < -0.03f)
+			{
+				// under the face without having come from above: never a touch
+				contact = Contact.Behind;
+				Plugin.L.LogInfo("Watch: a finger came in from behind or the side (" + (off * 100f).ToString("F1") + " cm under the face): no touch");
+				break;
+			}
+			contact = Contact.On;
+			touchAt = Time.unscaledTime;
+			touchFrom = at;
+			travel = drag = depthMax = 0f;
+			tapped = slid = false;
+			TouchStop.Contact(Hand.Main, tip - normal * off * s, normal);
+			Plugin.L.LogInfo("Watch: contact at (" + (at.x * 100f).ToString("F1") + ", " + (at.y * 100f).ToString("F1") + ") cm on the face; " + TouchStop.Where(Hand.Main, FingerPoint.Of(Hand.Main)));
+			break;
+		case Contact.Behind:
+			if (!ready || !inside || off > 0.01f)
+			{
+				contact = Contact.Away;
+				wasAbove = ready && inside && off > 0f;
+			}
+			break;
+		case Contact.On:
+			float depth = -off;
+			depthMax = Mathf.Max(depthMax, depth);
+			Vector2 moved = at - touchFrom;
 			travel = Mathf.Max(travel, moved.magnitude);
-			drag = Vector3.Dot(moved, f.right);
-			if (!slid && open && Mathf.Abs(drag) >= swipe)
+			drag = moved.x;
+			float dwell = Time.unscaledTime - touchAt;
+			string end = null;
+			if (!ready || depth > TouchStop.MaxDepth || (!inside && depth > 0.005f && Mathf.Abs(moved.x) < Plugin.WatchSlideTravel.Value * 0.01f))
+			{
+				end = "cancelled (" + (!ready ? "the hand lost" : depth > TouchStop.MaxDepth ? "too deep" : "off the face") + ")";
+			}
+			else if (off > 0.004f)
+			{
+				end = slid ? "a slide" : tapped ? "a tap" : "nothing (lifted before a tap)";
+			}
+			if (end != null)
+			{
+				contact = Contact.Away;
+				wasAbove = off > 0f;
+				Plugin.L.LogInfo("Watch: finger off after " + dwell.ToString("F2") + " s, " + (travel * 100f).ToString("F1") + " cm sideways, " + (depthMax * 100f).ToString("F1")
+					+ " cm deep at most, ended at (" + (at.x * 100f).ToString("F1") + ", " + (at.y * 100f).ToString("F1") + "): " + end);
+				break;
+			}
+			if (depth > 0f)
+			{
+				// the drawn finger rests on the glass
+				TouchStop.Want(Hand.Main, normal * depth * s);
+			}
+			if (!slid && open && Mathf.Abs(drag) >= Plugin.WatchSlideTravel.Value * 0.01f)
 			{
 				slid = true;
 				// towards the 9 o'clock side: the next page; back: the one before (round: quest, effects, wallet)
 				page = (page + (drag < 0f ? 1 : 2)) % 3;
-				Controls.Haptic(Hand.Main, 0.5f, 0.05f);
-				Plugin.L.LogInfo("Watch: slid " + (drag * 100f / s).ToString("F1") + " cm: " + (page == 0 ? "the tracked quest" : page == 1 ? "the active effects" : "the wallet"));
+				TouchStop.Fired(Hand.Main);
+				Plugin.L.LogInfo("Watch: slid " + (drag * 100f).ToString("F1") + " cm: " + (page == 0 ? "the tracked quest" : page == 1 ? "the active effects" : "the wallet"));
 			}
-		}
-		else if (touching)
-		{
-			float held = Time.unscaledTime - touchAt;
-			bool tap = !slid && held <= Plugin.WatchTapTime.Value && travel <= Plugin.WatchTapTravel.Value * 0.01f * s && bright > 0.9f;
-			if (tap && listUp)
+			else if (!slid && !tapped && dwell >= Plugin.WatchTapDwell.Value && travel <= Plugin.WatchTapTravel2.Value * 0.01f && bright > 0.9f)
 			{
-				// a tap while the pick-up list shows only clears it
-				ClearPickups();
-				Controls.Haptic(Hand.Main, 0.3f, 0.03f);
+				tapped = true;
+				TouchStop.Fired(Hand.Main);
+				if (listUp)
+				{
+					// a tap while the pick-up list shows only clears it
+					ClearPickups();
+				}
+				else
+				{
+					open = !open;
+					Controls.Haptic(Hand.Off, 0.2f, 0.03f);
+				}
+				Plugin.L.LogInfo("Watch: a tap (" + dwell.ToString("F2") + " s on the glass, " + (travel * 100f).ToString("F1") + " cm sideways): " + (listUp ? "pick-up list cleared" : "pages " + (open ? "shown" : "hidden")));
 			}
-			else if (tap)
-			{
-				open = !open;
-				Controls.Haptic(Hand.Main, 0.3f, 0.03f);
-				Controls.Haptic(Hand.Off, 0.2f, 0.03f);
-			}
-			Plugin.L.LogInfo("Watch: finger off after " + held.ToString("F2") + " s, moved " + (travel * 100f / s).ToString("F1") + " cm: "
-				+ (slid ? "a slide" : tap ? "a tap, pages " + (open ? "shown" : "hidden") : "neither (too long, moved too far or the face dim)"));
-			drag = 0f;
+			break;
 		}
-		touching = on;
+		touching = contact == Contact.On;
 	}
 
 	// ---- the pages over the watch ----
@@ -1910,7 +1966,7 @@ internal static partial class Watch
 		Vector3 look = p - VRRig.I.Head.position;
 		t.rotation = Quaternion.LookRotation(look.sqrMagnitude > 1e-6f ? look : VRRig.I.Head.forward, Vector3.up);
 		// while a slide is under way (not turned yet) the pages follow the finger sideways, up to a third of their width
-		float follow = touching && !slid ? Mathf.Clamp(drag * 2f, -PageMetres * VRRig.S / 3f, PageMetres * VRRig.S / 3f) : 0f;
+		float follow = touching && !slid ? Mathf.Clamp(drag * VRRig.S * 2f, -PageMetres * VRRig.S / 3f, PageMetres * VRRig.S / 3f) : 0f;
 		t.position = p + t.right * follow;
 		float k = PageMetres * VRRig.S / PageWidth;
 		t.localScale = new Vector3(k, k, k);
