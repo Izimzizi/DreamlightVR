@@ -38,7 +38,7 @@ public class VrHost(IntPtr ptr) : MonoBehaviour(ptr)
 	// settings, the menus and UI, held items and tools, the game's input, and last the view's own controls.
 	private static readonly Step[] Steps =
 	{
-		new Step("tick: config / DLSS", -1, () => { Plugin.ConfigTick(); Dlss.Tick(); }),
+		new Step("tick: config / DLSS", -1, () => { Plugin.ConfigTick(); Dlss.Tick(); TestRig.Tick(); }),
 		new Step("tick: Game.Tick", PerfDiag.GameTick, Game.Tick),
 		new Step("tick: RoomScale", PerfDiag.OtherTicks, RoomScale.Tick),
 		new Step("tick: FirstPersonBody", PerfDiag.OtherTicks, () => FirstPersonBody.Apply(Game.FirstPerson)),

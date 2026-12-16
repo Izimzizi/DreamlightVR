@@ -116,7 +116,7 @@ internal static partial class FullBody
 	internal static int Builds;
 
 	/// <summary>
-	/// The armband's lift (Watch): on the game's body baked as posed now, the outermost surface (skin or cloth) round
+	/// The armband's lift (Watch): on the drawn body baked as posed now, the outermost surface (skin or cloth) round
 	/// the left forearm between from and to (shares of its length from the elbow), in 12 sectors round its line, as
 	/// shares of the forearm's length. back: the most in the 70 degree cone round outWorld (the way the armband's face
 	/// points); round: the middle sector's (the strap's radius; a sector reaching the body beside the arm doesn't move
@@ -126,14 +126,17 @@ internal static partial class FullBody
 	{
 		back = round = 0f;
 		what = "no body";
-		if (visualRoot == null || visualRoot.WasCollected)
+		// the drawn body (the clone): posed where you see it; the game's own hand bones are moved for the fingers
+		// (watch41's test run: its forearm measured 57 and 61 cm, forearm bone to hand bone)
+		Transform root = cloneGo != null && !cloneGo.WasCollected ? cloneGo.transform : null;
+		if (root == null)
 		{
 			return false;
 		}
 		try
 		{
 			Transform fore = null, hand = null;
-			foreach (Transform t in visualRoot.GetComponentsInChildren<Transform>(true))
+			foreach (Transform t in root.GetComponentsInChildren<Transform>(true))
 			{
 				if (t == null)
 				{
@@ -164,9 +167,9 @@ internal static partial class FullBody
 			Vector3 o2 = Vector3.Cross(axis, o);
 			float[] sector = new float[12];
 			int pieces = 0, count = 0;
-			foreach (SkinnedMeshRenderer r in visualRoot.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+			foreach (SkinnedMeshRenderer r in root.GetComponentsInChildren<SkinnedMeshRenderer>(true))
 			{
-				if (r == null || !r.enabled || r.bones == null)
+				if (r == null || r.bones == null)
 				{
 					continue;
 				}

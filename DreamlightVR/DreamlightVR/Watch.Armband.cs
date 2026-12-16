@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using Object = UnityEngine.Object;
 
@@ -29,6 +30,7 @@ internal static partial class Watch
 	private static bool armDirty = true, armHooked;
 	private static int armBuilds = -1;
 	private static Mesh armMesh, armFace;
+	private static string armLast = "";
 	private static Material armMat;
 	private const int ArmTexW = 512;
 	// the bar's band at the top of the screen, as a share of the screen's width (the pages are under it)
@@ -167,11 +169,22 @@ internal static partial class Watch
 		float up = (0.11f + Plugin.ArmbandAlong.Value * 0.01f) * unit;
 		float half = 0.06f * size * unit;
 		float mid = Mathf.Clamp01((len - up) / len), span = half / len;
-		// the outermost surface round the arm there, on the game's body (its twist bone of the same name)
-		Transform gameTwist = FullBody.GameBone(twist.name);
+		// the outermost surface round the arm there, on the drawn body
 		float back, round;
 		string how;
-		bool measured = gameTwist != null & FullBody.ArmReach(gameTwist != null ? gameTwist.rotation * o : Vector3.up, mid - span, mid + span, out back, out round, out how);
+		// under the slab's length, short of the wrist (the hand's bulk there pushed it out: watch41's test pictures,
+		// the strap a loose bangle 7 cm from the arm's line), and the strap's own width for its radius
+		Vector3 outW = twist.TransformDirection(o);
+		bool measured = FullBody.ArmReach(outW, Mathf.Max(0.2f, mid - span), Mathf.Min(0.85f, mid + span), out back, out _, out how);
+		float strapSpan = 0.0135f * size * unit / len;
+		if (measured && FullBody.ArmReach(outW, mid - strapSpan, mid + strapSpan, out float sb, out round, out string strapHow))
+		{
+			how += "; under the strap: " + strapHow;
+		}
+		else
+		{
+			round = back;
+		}
 		if (!measured)
 		{
 			back = round = 0.035f * unit / len;
@@ -237,6 +250,8 @@ internal static partial class Watch
 		modelMats = new[] { armMat };
 		armApplied = true;
 		Redraw();
+		armLast = "surface " + (rBack / unit * 100f).ToString("F1") + " cm from the arm's line in front, " + (rRound / unit * 100f).ToString("F1") + " cm round, the back "
+			+ ((rBack + lift) / unit * 100f).ToString("F1") + " cm; " + how;
 		Plugin.L.LogInfo("Watch: the armband slate on the forearm, " + ((0.11f + Plugin.ArmbandAlong.Value * 0.01f) * 100f).ToString("F1") + " cm up from the wrist (forearm "
 			+ (len / unit * 100f).ToString("F1") + " cm drawn), turned " + Plugin.ArmbandRound.Value.ToString("F0") + " degrees, its back "
 			+ ((rBack + lift) / unit * 100f).ToString("F1") + " cm from the arm's line (outermost surface " + (rBack / unit * 100f).ToString("F1") + " cm + lift "
@@ -361,15 +376,17 @@ internal static partial class Watch
 	// The pages on the armband's screen, under the bar: as wide as the screen, as tall as is left; the tracked quest
 	// scaled down if it is taller than that.
 	private static float pageH = PageWidth;
+	private const float ArmPageWidth = 520f;
 	private static float fitLogged = -1f;
 
 	private static void ArmPageLayout()
 	{
 		float screenW = 2f * faceHalfW * spot.lossyScale.x, screenH = 2f * faceHalfH * spot.lossyScale.x;
-		float k = screenW / PageWidth;
+		// (the pages' 600 px drawn over 520 px of the screen's width: watch41's test, "Nothing tracked" was 3.7 mm high)
+		float k = screenW / ArmPageWidth;
 		float bar = ArmBarBand * screenW;
 		pageH = Mathf.Max(60f, (screenH - bar) / k);
-		pagesRoot.sizeDelta = new Vector2(PageWidth, pageH);
+		pagesRoot.sizeDelta = new Vector2(ArmPageWidth, pageH);
 		Transform t = pages.transform;
 		float follow = touching && !slid ? Mathf.Clamp(drag * VRRig.S * 2f, -screenW / 3f, screenW / 3f) : 0f;
 		t.SetPositionAndRotation(spot.position - spot.up * (bar * 0.5f) - spot.forward * (0.0006f * VRRig.S) + spot.right * follow, spot.rotation);
@@ -416,5 +433,40 @@ internal static partial class Watch
 		dot0.rectTransform.anchoredPosition = new Vector2(-32f, -PageWidth * 0.5f + 40f);
 		dot1.rectTransform.anchoredPosition = new Vector2(0f, -PageWidth * 0.5f + 40f);
 		dot2.rectTransform.anchoredPosition = new Vector2(32f, -PageWidth * 0.5f + 40f);
+	}
+
+	/// <summary>The test rig's armband check: which way its top is in your view, the text's height, its lift.</summary>
+	internal static List<string> TestArmband(VRRig rig)
+	{
+		var r = new List<string>();
+		if (!armApplied || spot == null || spot.WasCollected || !Shown)
+		{
+			r.Add("FAIL armband: not drawn (armband " + armApplied + ", shown " + Shown + ")");
+			return r;
+		}
+		Transform head = rig.Head;
+		Vector3 view = (spot.position - head.position).normalized;
+		Vector3 up = Vector3.ProjectOnPlane(spot.up, view).normalized, headUp = Vector3.ProjectOnPlane(head.up, view).normalized;
+		float ang = Vector3.Angle(up, headUp);
+		float facing = Vector3.Angle(-spot.forward, -view);
+		r.Add((ang < 60f ? "PASS" : "FAIL") + " armband top: " + ang.ToString("F0") + " degrees from your view's up (its face " + facing.ToString("F0") + " degrees from facing you, "
+			+ ((spot.position - head.position).magnitude / VRRig.S * 100f).ToString("F0") + " cm away)");
+		float big = 0f, small = float.MaxValue;
+		int n = 0;
+		foreach (TMPro.TextMeshProUGUI t in pagesRoot.GetComponentsInChildren<TMPro.TextMeshProUGUI>(false))
+		{
+			if (t == null || !t.enabled || string.IsNullOrEmpty(t.text) || t.color.a < 0.1f)
+			{
+				continue;
+			}
+			float mm = t.fontSize * t.rectTransform.lossyScale.y / VRRig.S * 1000f * 0.7f;
+			big = Mathf.Max(big, mm);
+			small = Mathf.Min(small, mm);
+			n++;
+		}
+		r.Add(n == 0 ? "FAIL armband text: none shown on page " + page : (big >= 4f ? "PASS" : "FAIL") + " armband text: " + n + " lines, capital height " + big.ToString("F1") + " mm the biggest, "
+			+ small.ToString("F1") + " mm the smallest (want 4 mm for the main lines)");
+		r.Add("INFO armband: " + armLast);
+		return r;
 	}
 }

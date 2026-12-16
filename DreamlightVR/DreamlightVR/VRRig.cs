@@ -281,6 +281,7 @@ internal class VRRig
 			PerfDiag.Named("pose: eye cameras", t);
 			t = PerfDiag.Now;
 			ReadPoses();
+			TestRig.Pose(this);
 			Place();
 			Eyes.UpdateProjection(S);
 			PerfDiag.Named("pose: UpdatePoses (incl. xrWaitFrame)", t);

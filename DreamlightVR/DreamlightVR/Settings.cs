@@ -68,7 +68,8 @@ public partial class Plugin
 	internal static ConfigEntry<float> WatchTimerSize;
 	internal static ConfigEntry<float> ControllerHintSize, PromptPictureSize;
 	internal static ConfigEntry<bool> ToolRing, WorldPrompts, VRButtonPictures, TouchMenus, MenuTheater, Watch, WatchNotes, WatchPickupList;
-	internal static ConfigEntry<string> WatchModel, ArmDisplay;
+	internal static ConfigEntry<string> WatchModel, ArmDisplay, TestScript, TestOutput;
+	internal static ConfigEntry<bool> TestEnabled;
 	internal static ConfigEntry<bool> ArmbandStrap;
 	internal static ConfigEntry<float> ArmbandAlong, ArmbandRound, ArmbandLift, ArmbandSize;
 	internal static ConfigEntry<float> WatchAlong, WatchOut, WatchRound, WatchRoll, WatchTilt, WatchSpin, WatchTwistFollow;
@@ -210,6 +211,10 @@ public partial class Plugin
 		NoDepthOfField = camera.Flag("NoDepthOfField", true, "Turn off the game's depth-of-field and motion blur; a blurred background feels wrong in VR.");
 		NoFog = camera.Flag("NoFog", true, "Turn off scene fog and distance haze.");
 
+		Section test = new Section(Config, "Test");
+		TestEnabled = test.Flag("Enabled", false, "(Testing, tools\\test-rig) Run the test script: it stands in for the headset's poses and the controllers, saves pictures of both eyes and logs checks. Off for play.");
+		TestScript = test.Text("Script", "", "(Testing) The test script's file.");
+		TestOutput = test.Text("Output", "", "(Testing) The folder the test pictures go to (a folder per run).");
 		Section diagnostics = new Section(Config, "Diagnostics");
 		PerfLog = diagnostics.Flag("PerfLog", false,
 			"Every 10 s, log the frame rate and the time spent in each part of the mod and in the OpenXR frame calls, to find slowdowns.");

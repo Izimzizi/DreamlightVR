@@ -62,4 +62,26 @@ internal static partial class Tablet
 		return BodyMaterial();
 	}
 
+
+	/// <summary>The test rig's tablet check: held or not, its pose in the hand, where the fingers are.</summary>
+	internal static System.Collections.Generic.List<string> TestHeld()
+	{
+		var r = new System.Collections.Generic.List<string>();
+		Transform bone = HeldItem.BoneOn(true);
+		bool held = model != null && !model.WasCollected && model.gameObject.activeInHierarchy;
+		r.Add((held ? "PASS" : "FAIL") + " tablet model shown" + (held ? " at " + model.position.ToString("F2") : ""));
+		if (!held || bone == null)
+		{
+			return r;
+		}
+		if (FingerGrip(bone, out Vector3 fa, out Vector3 fo, out Vector3 ba, out Vector3 bo))
+		{
+			r.Add("INFO tablet in the hand: the faces measured from the drawn hand (front " + fa.ToString("F2") + ", back " + ba.ToString("F2") + ")");
+		}
+		else
+		{
+			r.Add("INFO tablet: not in the left hand now");
+		}
+		return r;
+	}
 }

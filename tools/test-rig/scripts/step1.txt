@@ -1,0 +1,8 @@
+# Step 1: title screen to the valley with nobody there
+head 0 1.6 0 0 0
+presstill world A 4 240
+wait 5
+capture valley
+check screen
+log step 1 done
+quit

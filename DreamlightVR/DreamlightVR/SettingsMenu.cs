@@ -277,6 +277,9 @@ internal static partial class SettingsMenu
 		return row;
 	}
 
+	/// <summary>The test rig: opens or closes the VR settings as their button does.</summary>
+	internal static void TestShowOrHide() => ShowOrHide();
+
 	private static void ShowOrHide()
 	{
 		if (Open)

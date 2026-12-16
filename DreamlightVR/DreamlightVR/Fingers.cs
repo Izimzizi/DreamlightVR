@@ -362,12 +362,16 @@ internal static class Fingers
 		}
 		else if (onTablet)
 		{
-			// each finger closes until its pad meets the face it rests on
+			// each finger closes until its pad meets the slab, from whichever side it is on (watch41's test pictures:
+			// with the held pose tipped back 60 degrees the index starts on the front and the thumb behind the back, and
+			// each face's own test stopped them at once, every curl 0)
 			float k = 1f - Mathf.Exp(-Speed * Time.unscaledDeltaTime);
 			float pad = TabletPad * VRRig.S;
-			h.Thumb += (Wrap(h, 0, froms, closeds, fAt, fOut, pad, plane: true) - h.Thumb) * k;
-			h.Index += (Wrap(h, 2, froms, closeds, bAt, bOut, pad, plane: true) - h.Index) * k;
-			h.Middle += (Wrap(h, 4, froms, closeds, bAt, bOut, pad, plane: true) - h.Middle) * k;
+			Vector3 mid = (fAt + bAt) * 0.5f;
+			float half = Mathf.Abs(Vector3.Dot(bAt - fAt, bOut)) * 0.5f;
+			h.Thumb += (Wrap(h, 0, froms, closeds, mid, bOut, half + pad, plane: true) - h.Thumb) * k;
+			h.Index += (Wrap(h, 2, froms, closeds, mid, bOut, half + pad, plane: true) - h.Index) * k;
+			h.Middle += (Wrap(h, 4, froms, closeds, mid, bOut, half + pad, plane: true) - h.Middle) * k;
 		}
 		for (int i = 0; i < 6; i++)
 		{
@@ -497,7 +501,8 @@ internal static class Fingers
 			h.J[i].localRotation = Side(Quaternion.Slerp(froms[i], closeds[i], t), h.LeftBone);
 		}
 		Vector3 tip = Tip(h, i0 + 1);
-		return plane ? Vector3.Dot(tip - at, dir) : Vector3.Cross(tip - at, dir).magnitude;
+		// plane: the distance from the slab's middle plane (either side)
+		return plane ? Mathf.Abs(Vector3.Dot(tip - at, dir)) : Vector3.Cross(tip - at, dir).magnitude;
 	}
 
 	// The fingertip of the finger ending in joint j: its tip bone (Nub) if it has one, else as far past the joint as the

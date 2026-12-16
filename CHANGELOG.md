@@ -84,6 +84,9 @@ becomes that version's section, and the release notes on GitHub are taken from i
   slate floating over the back of the left forearm, over any sleeve, on an optional strap, the arm display instead of
   the watch (Watch > "arm display": Armband / Watch), its screen always on with the energy bar along the top and
   the pages under it.)
+  (watch42: checked on this PC with the new test rig (tools/test-rig): the fingers close on the held tablet from
+  whichever side they are on (thumb on the front, fingers on the back); the armband's lift and strap measured on
+  the drawn arm, short of the wrist, so the strap no longer hangs loose; the armband's text 4.3 to 5 mm high.)
 
 - **Items fly into the backpack** (`[UI] BackpackGainFlight`, on): an item you gain (picked up, harvested, fished,
   given, a reward) flies as its 3D model from your hand over your shoulder into the bag, with a light buzz; several
