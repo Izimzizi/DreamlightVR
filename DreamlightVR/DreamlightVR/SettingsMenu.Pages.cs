@@ -203,21 +203,14 @@ internal static partial class SettingsMenu
 			Step = dir => Apply(() => Watch.NextModel(dir)),
 			Press = () => Apply(() => Watch.NextModel(1)),
 		});
-		Options("  arm display", Plugin.ArmDisplay, "Armband: a small slate floating over the back of your forearm, over any sleeve. Watch: the watch on your wrist.");
 		Heading("The armband slate");
-		Toggle("  on a strap", Plugin.ArmbandStrap, "A band round your arm under it; off: it floats over the forearm alone.");
 		Slider("  along the arm, toward the elbow (cm)", Plugin.ArmbandAlong, 0.5f, -8f, 8f, "0.0");
 		Slider("  round the arm (degrees)", Plugin.ArmbandRound, 5f, -120f, 120f, "0");
 		Slider("  lift above the cloth (cm)", Plugin.ArmbandLift, 0.1f, 0f, 4f, "0.0");
-		Slider("  size", Plugin.ArmbandSize, 0.05f, 0.5f, 1.6f, "0.00");
-		Heading("The watch on your forearm");
+		Slider("  tip to hand / elbow (degrees)", Plugin.ArmbandTilt, 2f, -45f, 45f, "0");
+		Slider("  turn on its face (degrees)", Plugin.ArmbandSpin, 2f, -90f, 90f, "0");
 		Slider("  follows the forearm's twist (%)", Plugin.WatchTwistFollow, 5f, 0f, 200f, "0");
-		Slider("  turn round the forearm (degrees)", Plugin.WatchRoll, 2f, -90f, 90f, "0");
-		Slider("  tip to hand / elbow (degrees)", Plugin.WatchTilt, 2f, -45f, 45f, "0");
-		Slider("  turn on its face (degrees)", Plugin.WatchSpin, 2f, -90f, 90f, "0");
-		Slider("  along the forearm (cm)", Plugin.WatchAlong, 0.2f, -6f, 6f, "0.0");
-		Slider("  out from the skin (cm)", Plugin.WatchOut, 0.1f, -2f, 3f, "0.0");
-		Slider("  round the forearm (cm)", Plugin.WatchRound, 0.2f, -4f, 4f, "0.0");
+		Slider("  size", Plugin.ArmbandSize, 0.05f, 0.5f, 1.6f, "0.00");
 		Heading("Touch");
 		Slider("  slide to turn the page (cm)", Plugin.WatchSlideTravel, 0.1f, 0.5f, 4f, "0.0");
 		Slider("  a slide may start this far outside (cm)", Plugin.WatchSwipeStart, 0.5f, 0f, 6f, "0.0");

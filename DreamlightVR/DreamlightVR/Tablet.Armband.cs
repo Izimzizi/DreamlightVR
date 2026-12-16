@@ -126,7 +126,11 @@ internal static partial class Tablet
 				hit = b.T;
 			}
 		}
-		all.Append("Home (under the screen)");
+		all.Append("Home (under the screen), Back");
+		if (hit == null && name.Equals("Back", StringComparison.OrdinalIgnoreCase) && backButton != null && backButton.T != null && backButton.T.gameObject.activeInHierarchy)
+		{
+			hit = backButton.T;
+		}
 		if (hit == null && name.Equals("Home", StringComparison.OrdinalIgnoreCase) && homeButton != null && !homeButton.WasCollected)
 		{
 			hit = homeButton;
@@ -143,5 +147,5 @@ internal static partial class Tablet
 	/// <summary>The test rig: the tablet shows its home page now.</summary>
 	internal static bool TestHome => home != null && !home.WasCollected && home.gameObject.activeInHierarchy;
 
-	internal static string TestState => "tablet " + state + (TestHome ? ", home page" : "") + ", strip [" + string.Join(", ", bar.ConvertAll(b => b.Name)) + "]";
+	internal static string TestState => "tablet " + state + (TestHome ? ", home page" : "") + ", strip [" + (backButton != null && backButton.T != null && backButton.T.gameObject.activeInHierarchy ? "Back, " : "") + string.Join(", ", bar.ConvertAll(b => b.Name)) + "]";
 }

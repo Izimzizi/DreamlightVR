@@ -87,6 +87,9 @@ becomes that version's section, and the release notes on GitHub are taken from i
   (watch42: checked on this PC with the new test rig (tools/test-rig): the fingers close on the held tablet from
   whichever side they are on (thumb on the front, fingers on the back); the armband's lift and strap measured on
   the drawn arm, short of the wrist, so the strap no longer hangs loose; the armband's text 4.3 to 5 mm high.)
+  (watch43: the slate tipped to follow the forearm's taper, with new sliders to tip it toward the hand or elbow and
+  to turn it on its face; its pages put on its screen after the arm is posed, so they no longer trail it or cover
+  the energy bar. The test rig presses with a scripted fingertip: tablet menus, map zoom, Home, Back, armband slides.)
 
 - **Items fly into the backpack** (`[UI] BackpackGainFlight`, on): an item you gain (picked up, harvested, fished,
   given, a reward) flies as its 3D model from your hand over your shoulder into the bag, with a light buzz; several
@@ -456,6 +459,9 @@ becomes that version's section, and the release notes on GitHub are taken from i
 
 ### Removed
 
+- The armband's strap ([UI] ArmbandStrap) and the arm display's Watch choice ([UI] ArmDisplay): the slate floats over
+  the forearm (watch43). The watch's own sliders left the menu; the twist follow now sets the slate's.
+
 - The Hide body option (`[View] HideBodyInFirstPerson`): the body is always hidden in first person, and what you
   see is set by Body.
 - `[General] LeftHanded` and its menu row: the right controller is the main hand; tools go in either hand and
@@ -505,6 +511,9 @@ becomes that version's section, and the release notes on GitHub are taken from i
   are ignored. (#14)
 
 ### Fixed
+
+- Tablet: the map had no zoom buttons. The bar looked for an action named "Zoom" among the map's stick actions;
+  none is named so. The game's MapMenu.Update zooms by action 147: Zoom + and - now hold that (watch43).
 
 - Full body: shadow edges near and far swam while you walked or turned your head. The view's eye height followed
   the character's eye bones, which bob with every step, so the world's scale (and with it the eyes' near plane and

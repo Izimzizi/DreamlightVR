@@ -19,9 +19,9 @@ namespace DreamlightVR;
 //   SendCommands, the path proven on the footer hints since watch14). A hint whose action is a hold (its event type
 //   one of the "for time" or repeating kinds) instead holds its button on our controller (GameControls) while the
 //   finger rests, so the game sees the same press as from the controller, with its own hold time and progress.
-// - The map: its zoom comes only from a stick (MapMenu reads axes 144 to 149 itself, no hint): for each of those
-//   actions whose name has "Zoom", hold buttons pushing its control on our controller (+ and -), while the finger
-//   rests. An action of those with no control in our layout is left off and logged.
+// - The map: its zoom comes only from a stick (MapMenu.Update reads axis 147 itself and zooms by it, no hint): Zoom +
+//   and - hold that action's control on our controller pushed while the finger rests. With no control for it in our
+//   layout it is left off and logged.
 // Tabs: tapped on the game's own tab row (a click, as before); no extra arrows (no hint or code proves which
 // button turns them in each menu). Each change of the bar and each button fired is logged ("Tablet bar:").
 internal static partial class Tablet
@@ -181,13 +181,11 @@ internal static partial class Tablet
 		}
 		if (ScreenPlace.MainMenuName == "MapMenu")
 		{
-			foreach (int id in new[] { 144, 145, 146, 147, 148, 149 })
+			// MapMenu.Update zooms by Player.GetAxis(147) (MapMenu.ZoomInOut; the game's code, watch43's test: no action
+			// among 144 to 149 had "Zoom" in its name, so the map had no zoom buttons)
+			foreach (int id in new[] { 147 })
 			{
-				string n = GameControls.ActionName(id);
-				if (n.IndexOf("Zoom", StringComparison.OrdinalIgnoreCase) < 0)
-				{
-					continue;
-				}
+				string n = "Zoom";
 				Layouts.El el = GameControls.ControlFor(id);
 				if ((int)el >= 0 && (int)el <= 3)
 				{

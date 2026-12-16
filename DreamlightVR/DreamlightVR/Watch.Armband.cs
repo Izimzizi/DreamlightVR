@@ -1,11 +1,12 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.UI;
 using Object = UnityEngine.Object;
 
 namespace DreamlightVR;
 
-// The armband slate ([UI] ArmDisplay Armband, watch41): the arm display as a small slate floating over the back of
+// The armband slate (watch41; the only arm display since watch43): the arm display as a small slate floating over the back of
 // the left forearm instead of the watch. Everything the watch does is done on it (the same display, touch, pages,
 // notes, pick-up list and timer, from its spot): only its body, its place and the drawing of its screen differ.
 //
@@ -15,15 +16,17 @@ namespace DreamlightVR;
 // surface there. That surface is measured on the game's body baked as posed (FullBody.ArmReach: skin or cloth,
 // whichever is outermost) each time the body is built (a character or an outfit), as a share of the forearm's length,
 // so it fits the drawn arm's size. Long side along the arm; its top the side away from the thumb, as the watch's.
-// Size 12 x 6.5 x 0.8 cm ([UI] ArmbandSize scales it), screen 11 x 5.6 cm; [UI] ArmbandStrap: a 2.7 cm band round
-// the arm under it, over the measured cloth. The worn wrist item stays plain clothing (the game's own, not hidden).
+// Tipped along the arm to follow the forearm's taper under it (the surface measured at its two halves), then by
+// [UI] ArmbandTilt, and turned on its face by [UI] ArmbandSpin, round its middle (each frame, in Place); [UI]
+// WatchTwistFollow: how much of the forearm's twist it turns with. Size 12 x 6.5 x 0.8 cm ([UI] ArmbandSize scales
+// it), screen 11 x 5.6 cm, no strap (watch43). The worn wrist item stays plain clothing (the game's own, not hidden).
 //
 // Its screen is always lit: the HUD's own energy bar along the top, lying as in the flat HUD (its icon at the left),
 // and under it the pages (tracked quest or duty, effects, wallet) always shown on the screen, turned by sliding along
 // the arm. The missed-notes badge and the online dot sit in its lower corners.
 internal static partial class Watch
 {
-	internal static bool ArmbandOn => Plugin.ArmDisplay.Value == "Armband";
+	internal static bool ArmbandOn => true;
 
 	// the armband is what is drawn now
 	private static bool armApplied;
@@ -98,8 +101,6 @@ internal static partial class Watch
 		}
 		armHooked = true;
 		EventHandler again = (EventHandler)((object s, EventArgs e) => armDirty = true);
-		Plugin.ArmDisplay.SettingChanged += again;
-		Plugin.ArmbandStrap.SettingChanged += again;
 		Plugin.ArmbandAlong.SettingChanged += again;
 		Plugin.ArmbandRound.SettingChanged += again;
 		Plugin.ArmbandLift.SettingChanged += again;
@@ -176,14 +177,17 @@ internal static partial class Watch
 		// the strap a loose bangle 7 cm from the arm's line), and the strap's own width for its radius
 		Vector3 outW = twist.TransformDirection(o);
 		bool measured = FullBody.ArmReach(outW, Mathf.Max(0.2f, mid - span), Mathf.Min(0.85f, mid + span), out back, out _, out how);
-		float strapSpan = 0.0135f * size * unit / len;
-		if (measured && FullBody.ArmReach(outW, mid - strapSpan, mid + strapSpan, out float sb, out round, out string strapHow))
+		round = back;
+		// the forearm's taper under it: the surface at its elbow half against its wrist half, the slate tipped to match
+		// (watch42 in the headset: "sits way too flat on my forearm, not following its angles")
+		taper = 0f;
+		if (measured && FullBody.ArmReach(outW, Mathf.Max(0.2f, mid - span), mid, out float bWrist, out _, out _)
+			&& FullBody.ArmReach(outW, mid, Mathf.Min(0.85f, mid + span), out float bElbow, out _, out _))
 		{
-			how += "; under the strap: " + strapHow;
-		}
-		else
-		{
-			round = back;
+			// mid - span is toward the elbow (mid counts from the elbow bone): its half minus the wrist's
+			taper = Mathf.Clamp(Mathf.Atan2((bWrist - bElbow) * len, half) * Mathf.Rad2Deg, -25f, 25f);
+			how += "; the taper under it " + taper.ToString("F0") + " degrees (" + (bElbow * len / unit * 100f).ToString("F1") + " cm at the elbow end, "
+				+ (bWrist * len / unit * 100f).ToString("F1") + " cm at the wrist end)";
 		}
 		if (!measured)
 		{
@@ -207,7 +211,7 @@ internal static partial class Watch
 		Quaternion rot = Quaternion.LookRotation(-o, top);
 		Matrix4x4 toTwist = Matrix4x4.TRS(centre, rot, Vector3.one);
 		float cm = 0.01f * size * unit, mm = 0.001f * size * unit;
-		bool strap = Plugin.ArmbandStrap.Value;
+		const bool strap = false;
 		float rs = rRound + 0.0015f * unit + 0.002f * size * unit;
 		Mesh body = Tablet.ArmbandMesh(cm, mm, new Vector2(12f * cm, 6.5f * cm), new Vector2(11f * cm, 5.6f * cm), thick, rc, rs, 2.7f * cm, strap, toTwist, out float frontZ);
 
@@ -379,6 +383,64 @@ internal static partial class Watch
 	private const float ArmPageWidth = 520f;
 	private static float fitLogged = -1f;
 
+	// the forearm's taper under the slate (degrees, + its elbow end out), measured when it is built
+	private static float taper;
+
+	/// <summary>After the drawn body is posed (VRRig.BeforeRender, after PoseUpdated: FullBody.Pose): the armband's pages
+	/// put on its screen again, in the same step as the body and the slate, so they don't trail it a frame behind
+	/// (watch42 in the headset: the wallet and effects lagged behind the slate as the arm moved).</summary>
+	internal static void AfterPose()
+	{
+		if (TestOldPlace)
+		{
+			return;
+		}
+		if (armApplied && pages != null && !pages.WasCollected && pages.gameObject.activeSelf && spot != null && !spot.WasCollected && Shown)
+		{
+			SlatePages();
+			if (TestRig.On)
+			{
+				float d = (spot.position - tickSpot).magnitude / VRRig.S * 1000f;
+				lagMax = Mathf.Max(lagMax, d);
+				lagSum += d;
+				lagFrames++;
+			}
+		}
+	}
+
+	internal static bool TestOldPlace;
+	private static float lagMax, lagSum;
+	private static Vector3 tickSpot;
+
+	/// <summary>The test rig: where the slate's screen is in the game's update (the step the pages were placed in up
+	/// to watch42).</summary>
+	internal static void TestTickSpot()
+	{
+		if (spot != null && !spot.WasCollected)
+		{
+			tickSpot = spot.position;
+		}
+	}
+	private static int lagFrames;
+
+	internal static string TestPagesLag()
+	{
+		string r = lagFrames == 0 ? "INFO pages: no frames with the pages shown"
+			: "PASS pages on the slate's screen, put there after the body's pose in each of " + lagFrames + " frames; in the game's update (where they were placed up to watch42) the slate's screen was off by up to "
+				+ lagMax.ToString("F1") + " mm, " + (lagSum / lagFrames).ToString("F1") + " mm on average";
+		lagMax = lagSum = 0f;
+		lagFrames = 0;
+		return r;
+	}
+
+	private static void SlatePages()
+	{
+		float screenW = 2f * faceHalfW * spot.lossyScale.x;
+		float bar = ArmBarBand * screenW;
+		float follow = touching && !slid ? Mathf.Clamp(drag * VRRig.S * 2f, -screenW / 3f, screenW / 3f) : 0f;
+		pages.transform.SetPositionAndRotation(spot.position - spot.up * (bar * 0.5f) - spot.forward * (0.0015f * VRRig.S) + spot.right * follow, spot.rotation);
+	}
+
 	private static void ArmPageLayout()
 	{
 		float screenW = 2f * faceHalfW * spot.lossyScale.x, screenH = 2f * faceHalfH * spot.lossyScale.x;
@@ -388,9 +450,14 @@ internal static partial class Watch
 		pageH = Mathf.Max(60f, (screenH - bar) / k);
 		pagesRoot.sizeDelta = new Vector2(ArmPageWidth, pageH);
 		Transform t = pages.transform;
-		float follow = touching && !slid ? Mathf.Clamp(drag * VRRig.S * 2f, -screenW / 3f, screenW / 3f) : 0f;
-		t.SetPositionAndRotation(spot.position - spot.up * (bar * 0.5f) - spot.forward * (0.0006f * VRRig.S) + spot.right * follow, spot.rotation);
+		// placed only after the body's pose (AfterPose): here, in the game's update, the drawn arm still has the
+		// animation's pose (the test: 30 to 50 cm from where it is drawn)
+		if (TestOldPlace)
+		{
+			SlatePages();
+		}
 		t.localScale = new Vector3(k, k, k);
+
 		float y = 8f, dots = -pageH * 0.5f + 14f;
 		questHolder.anchoredPosition = new Vector2(0f, y);
 		buffHolder.anchoredPosition = new Vector2(0f, y);

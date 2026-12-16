@@ -869,10 +869,11 @@ internal static partial class Watch
 		}
 		// [UI] WatchRoll / Tilt / Spin and Along / Out / Round, round the display's middle
 		// (the armband has its own sliders, built into its mesh)
-		Quaternion turn = armApplied ? Quaternion.identity : Quaternion.AngleAxis(Plugin.WatchRoll.Value, axis)
+		Quaternion turn = armApplied ? Quaternion.AngleAxis(taper + Plugin.ArmbandTilt.Value, Vector3.Cross(faceOut, axis).normalized) * Quaternion.AngleAxis(Plugin.ArmbandSpin.Value, -faceOut)
+			: Quaternion.AngleAxis(Plugin.WatchRoll.Value, axis)
 			* Quaternion.AngleAxis(Plugin.WatchTilt.Value, Vector3.Cross(faceOut, axis).normalized)
 			* Quaternion.AngleAxis(Plugin.WatchSpin.Value, -faceOut);
-		Vector3 pivot = axis * Vector3.Dot(faceAt, axis);
+		Vector3 pivot = armApplied ? faceAt : axis * Vector3.Dot(faceAt, axis);
 		Vector3 move = armApplied ? Vector3.zero : (axis * Plugin.WatchAlong.Value + faceOut * Plugin.WatchOut.Value + faceUp * Plugin.WatchRound.Value) * 0.01f;
 		if (drawn == null || drawn.WasCollected)
 		{
@@ -1959,6 +1960,7 @@ internal static partial class Watch
 			CloseBuffs();
 			Pickups();
 			PlacePages();
+			TestTickSpot();
 			return;
 		}
 		questHolder.gameObject.SetActive(page == 0);
@@ -2008,6 +2010,7 @@ internal static partial class Watch
 			emptyText.text = empty;
 		}
 		PlacePages();
+		TestTickSpot();
 	}
 
 	// above the watch, facing you

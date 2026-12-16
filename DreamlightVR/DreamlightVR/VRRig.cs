@@ -290,6 +290,8 @@ internal class VRRig
 			Fingers.Apply();
 			FullBody.CopyPose();
 			RaisePoseUpdated();
+			// after the drawn body's arms are posed (FullBody.Pose, on PoseUpdated)
+			Watch.AfterPose();
 		}
 		catch (System.Exception ex)
 		{

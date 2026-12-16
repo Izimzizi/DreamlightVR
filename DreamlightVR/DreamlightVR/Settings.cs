@@ -68,10 +68,9 @@ public partial class Plugin
 	internal static ConfigEntry<float> WatchTimerSize;
 	internal static ConfigEntry<float> ControllerHintSize, PromptPictureSize;
 	internal static ConfigEntry<bool> ToolRing, WorldPrompts, VRButtonPictures, TouchMenus, MenuTheater, Watch, WatchNotes, WatchPickupList;
-	internal static ConfigEntry<string> WatchModel, ArmDisplay, TestScript, TestOutput;
+	internal static ConfigEntry<string> WatchModel, TestScript, TestOutput;
 	internal static ConfigEntry<bool> TestEnabled;
-	internal static ConfigEntry<bool> ArmbandStrap;
-	internal static ConfigEntry<float> ArmbandAlong, ArmbandRound, ArmbandLift, ArmbandSize;
+	internal static ConfigEntry<float> ArmbandAlong, ArmbandRound, ArmbandLift, ArmbandSize, ArmbandTilt, ArmbandSpin;
 	internal static ConfigEntry<float> WatchAlong, WatchOut, WatchRound, WatchRoll, WatchTilt, WatchSpin, WatchTwistFollow;
 	internal static ConfigEntry<float> WatchSlideTravel, WatchTapTravel3, WatchTapDwell;
 	internal static ConfigEntry<bool> PointNearTouch, ShowTouchPoint;
@@ -363,8 +362,8 @@ public partial class Plugin
 		Tablet = ui.Flag("Tablet", true, "A tablet at your left hip: grip there with the off hand to take it out, let go and it goes back. Its home screen opens the game's menus (map, quests, duties, collection, events, shop, wardrobe, furniture, mounts, settings), shown on it while you hold it.");
 		TabletWidth = ui.Number("TabletWidth", 0.35f, "The tablet's width (metres; its screen has the game window's shape).");
 		TabletAtHip = ui.Flag("TabletAtHip", true, "The tablet shows at your left hip while you aren't holding it (grip there to take it).");
-		ArmDisplay = ui.Choice("ArmDisplay", "Armband", "The display on your left forearm: Armband = a small slate floating over the back of the forearm (over any sleeve), Watch = the watch on your wrist.", "Armband", "Watch");
-		ArmbandStrap = ui.Flag("ArmbandStrap", true, "The armband slate on a strap round your arm; off: it floats over the forearm alone.");
+		ArmbandTilt = ui.Number("ArmbandTilt", 0f, "The armband slate tipped toward the hand or the elbow, on top of following the forearm's taper (degrees; + its elbow end out).");
+		ArmbandSpin = ui.Number("ArmbandSpin", 0f, "The armband slate turned on its face (degrees; + clockwise).");
 		ArmbandAlong = ui.Number("ArmbandAlong", 0f, "The armband slate moved toward the elbow from 11 cm up the wrist (cm).");
 		ArmbandRound = ui.Number("ArmbandRound", 0f, "The armband slate turned round the forearm from the side the watch's face is on (degrees).");
 		ArmbandLift = ui.Number("ArmbandLift", 1f, "The armband slate's back this far above the outermost skin or cloth under it (cm).");

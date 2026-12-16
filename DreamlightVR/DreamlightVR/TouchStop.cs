@@ -36,6 +36,9 @@ internal static class TouchStop
 		return c != null && (tip - c.position).sqrMagnitude < 0.25f * 0.25f * VRRig.S * VRRig.S;
 	}
 
+	/// <summary>How far the hand's drawn finger is held back now (world): the test rig's fingertip.</summary>
+	internal static Vector3 HeldBack(Hand h) => applied[I(h)];
+
 	/// <summary>This frame: hold the hand's drawn finger back by this (world).</summary>
 	public static void Want(Hand h, Vector3 back)
 	{

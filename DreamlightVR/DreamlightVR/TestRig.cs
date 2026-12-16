@@ -41,6 +41,9 @@ internal static class TestRig
 	private static string runDir;
 	private static bool started;
 
+	/// <summary>A test script is running.</summary>
+	internal static bool On => started;
+
 	// the script's poses (room space for the head; the head's yaw frame for the hands)
 	private static bool headSet;
 	private static Vector3 headPos = new Vector3(0f, 1.6f, 0f);
@@ -63,7 +66,12 @@ internal static class TestRig
 	private static Stroke stroke;
 	private static Vector3 tipFix;
 	private static int strokeFrames;
-	private const float Above = 0.03f, Speed = 0.15f, Depth = 0.004f;
+	private static readonly Vector3[] moveFrom = new Vector3[2], moveTo = new Vector3[2];
+	private static readonly Quaternion[] moveFromRot = new Quaternion[2], moveToRot = new Quaternion[2];
+	private static readonly float[] moveStart = new float[2], moveTime = new float[2];
+	private static Vector3 lastPos;
+	private static Quaternion lastRot = Quaternion.identity;
+	private const float Above = 0.03f, Speed = 0.15f, Depth = 0.008f;
 
 	// the script's buttons: held until a time (or on)
 	private static readonly Dictionary<string, float> heldUntil = new Dictionary<string, float>();
@@ -198,6 +206,19 @@ internal static class TestRig
 			handPos[h] = new Vector3(F(a[2]), F(a[3]), F(a[4]));
 			handRot[h] = Quaternion.Euler(F(a[5]), F(a[6]), F(a[7]));
 			break;
+		case "handmove":
+		{
+			// handmove L|R X Y Z RX RY RZ SECONDS: from where it is, at a steady speed
+			int m = a[1].ToUpperInvariant() == "L" ? 0 : 1;
+			moveFrom[m] = handPos[m];
+			moveFromRot[m] = handRot[m];
+			moveTo[m] = new Vector3(F(a[2]), F(a[3]), F(a[4]));
+			moveToRot[m] = Quaternion.Euler(F(a[5]), F(a[6]), F(a[7]));
+			moveStart[m] = now;
+			moveTime[m] = Mathf.Max(0.05f, F(a[8]));
+			handSet[m] = true;
+			break;
+		}
 		case "hands":
 			handSet[0] = handSet[1] = false;
 			break;
@@ -226,6 +247,15 @@ internal static class TestRig
 			break;
 		case "state":
 			Line("state: " + Tablet.TestState + "; " + Watch.TestState + "; menu " + (ScreenPlace.TopMenu == "" ? "none" : ScreenPlace.TopMenu) + ", the VR screen at " + ScreenPlace.Current);
+			break;
+		case "pages":
+			// pages: how far the armband's pages were from its screen before they were put on it after the body's
+			// pose (the step they were drawn from before watch43), and after, since the last "pages"
+			Line(Watch.TestPagesLag());
+			break;
+		case "oldplace":
+			Watch.TestOldPlace = a[1] == "on";
+			Line("pages placed " + (Watch.TestOldPlace ? "in the game's update (as up to watch42)" : "after the body's pose"));
 			break;
 		case "garment":
 			// garment ID|0|off: drawn on the mod's body copy only (the save's outfit isn't touched)
@@ -300,7 +330,7 @@ internal static class TestRig
 		Line(what + ": from " + (pa - VRRig.I.Head.position).magnitude.ToString("F2") + " m from the head");
 	}
 
-	private static float StrokeTime(Stroke s) => 2f * (Above + Depth) / Speed + s.Hold + s.Slide + 0.3f;
+	private static float StrokeTime(Stroke s) => 2f * (Above + Depth) / Speed + s.Hold + s.Slide + 0.7f;
 
 	// where the tip should be now on the stroke (world)
 	private static bool StrokeAt(out Vector3 want)
@@ -313,7 +343,7 @@ internal static class TestRig
 		}
 		float t = Time.unscaledTime - s.Start;
 		float down = (Above + Depth) / Speed;
-		float s0 = 0.3f, s1 = s0 + down, s2 = s1 + s.Hold * 0.5f, s3 = s2 + s.Slide, s4 = s3 + s.Hold * 0.5f, s5 = s4 + down;
+		float s0 = 0.7f, s1 = s0 + down, s2 = s1 + s.Hold * 0.5f, s3 = s2 + s.Slide, s4 = s3 + s.Hold * 0.5f, s5 = s4 + down;
 		float S = VRRig.S;
 		Vector3 path;
 		float off;
@@ -417,37 +447,52 @@ internal static class TestRig
 		Quaternion yaw = Quaternion.Euler(0f, rig.Head.localEulerAngles.y, 0f);
 		for (int h = 0; h < 2; h++)
 		{
+			if (moveTime[h] > 0f)
+			{
+				float f = Mathf.Clamp01((Time.unscaledTime - moveStart[h]) / moveTime[h]);
+				handPos[h] = Vector3.Lerp(moveFrom[h], moveTo[h], f);
+				handRot[h] = Quaternion.Slerp(moveFromRot[h], moveToRot[h], f);
+				if (f >= 1f)
+				{
+					moveTime[h] = 0f;
+				}
+			}
 			if (handSet[h])
 			{
 				(h == 0 ? rig.LeftHand : rig.RightHand).SetLocalPositionAndRotation(rig.Head.localPosition + yaw * handPos[h], yaw * handRot[h]);
 			}
 		}
-		// the fingertip on its stroke: the right hand pointing into the face, placed so that the drawn tip (where it
-		// sits in the hand, measured each frame: the mod's hand pose and finger bend) comes to the stroke's point
+		// the fingertip on its stroke: the right hand pointing at the point from the right shoulder (as a hand reaches
+		// out to press), moved each frame by how far the drawn tip (the right arm's, without the hold-back the solid
+		// surfaces put on it; drawn from last frame's hand) still is from where it should be
 		if (StrokeAt(out Vector3 want))
 		{
 			Transform hand = rig.RightHand;
 			Transform holder = hand.parent;
-			Vector3 n = holder.InverseTransformDirection(stroke.Normal);
-			Vector3 upOnFace = Vector3.ProjectOnPlane(Vector3.up, n);
-			hand.localRotation = Quaternion.LookRotation(-n, upOnFace.sqrMagnitude > 1e-4f ? upOnFace : Vector3.forward);
-			bool tipOk = TouchStop.Tip(Hand.Main, out Vector3 tip);
-			if ((strokeFrames++ % 20) == 0)
+			Vector3 wantL = holder.InverseTransformPoint(want);
+			Vector3 shoulder = rig.Head.localPosition + yaw * new Vector3(0.18f, -0.25f, 0f);
+			Vector3 reach = wantL - shoulder;
+			hand.localRotation = Quaternion.LookRotation(reach.sqrMagnitude > 1e-4f ? reach : yaw * Vector3.forward, yaw * Vector3.up);
+			if (strokeFrames > 0)
 			{
-				Line("  finger: want " + (holder.InverseTransformPoint(want) - rig.Head.localPosition).ToString("F2") + " from the head (room m), the drawn tip " + (tipOk ? "" : "not ready, ")
-					+ (holder.InverseTransformPoint(tip) - rig.Head.localPosition).ToString("F2") + ", the hand " + (hand.localPosition - rig.Head.localPosition).ToString("F2"));
+				FullBody.IndexTip(holder.TransformPoint(lastPos), out Vector3 tip, out _);
+				tip -= TouchStop.HeldBack(Hand.Main);
+				Vector3 miss = wantL - holder.InverseTransformPoint(tip);
+				tipFix = Vector3.ClampMagnitude(tipFix + miss * 0.4f, 0.3f);
+				if ((strokeFrames % 20) == 1)
+				{
+					Line("  finger: the drawn tip " + (miss * 100f).ToString("F1") + " cm from where it should be; the hand moved " + (tipFix * 100f).ToString("F1") + " cm for it");
+				}
 			}
-			if (tipOk)
-			{
-				Vector3 inHand = hand.InverseTransformPoint(tip);
-				tipFix = tipFix == Vector3.zero ? inHand : Vector3.Lerp(tipFix, inHand, 0.2f);
-			}
-			Vector3 off = tipFix == Vector3.zero ? new Vector3(0f, 0f, 0.09f) : tipFix;
-			hand.localPosition = holder.InverseTransformPoint(want) - hand.localRotation * Vector3.Scale(off, hand.localScale);
+			strokeFrames++;
+			hand.localPosition = wantL - hand.localRotation * new Vector3(0f, 0f, 0.1f) + tipFix;
+			lastPos = hand.localPosition;
+			lastRot = hand.localRotation;
 		}
 		else
 		{
 			tipFix = Vector3.zero;
+			strokeFrames = 0;
 		}
 	}
 
