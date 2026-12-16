@@ -28,7 +28,9 @@ namespace DreamlightVR;
 // the arm. The missed-notes badge and the online dot sit in its lower corners.
 internal static partial class Watch
 {
-	internal static bool ArmbandOn => true;
+	// watch48: the watch is the arm display again (the owner's choice); the slate is kept on the armband-slate branch
+	// and this code is never reached
+	internal static bool ArmbandOn => false;
 
 	// the armband is what is drawn now
 	private static bool armApplied;

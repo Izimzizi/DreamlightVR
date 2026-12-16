@@ -108,6 +108,13 @@ becomes that version's section, and the release notes on GitHub are taken from i
   up or down moving exactly one effect, "2 / 5" showing where you are. The wallet is unchanged. Two sliders on the Watch page tune it live: the
   tracker's smallest text before it slides (1.5 mm) and how much of the screen an effect fills (100 %); the log
   says "Armband page:" with each piece's own size, the scale, its smallest text in mm and whether it is inside.)
+  (watch48: the fitted watch on the wrist is the arm display again, as before the armband: its face, tap for the
+  tracker over it, slides for its pages, notes, pick-up list and timer; its placement sliders are back on the Watch
+  page with the values tuned for it (their keys were never reused). The armband slate is no longer built (kept on
+  the armband-slate branch). A long sleeve over the watch: Watch > "under a sleeve" ([UI] WatchSleeve): Worn over
+  the sleeve (the watch widened round the forearm so it sits on the cloth measured there), Drawn over the sleeve (it
+  stays on the skin, drawn pulled toward your head by the cloth's height so the sleeve can't hide it), or Off; "gap
+  above the cloth" ([UI] WatchSleeveGap, 3 mm). The log says "Watch: under a sleeve:" with what it measured.)
 
 - **Items fly into the backpack** (`[UI] BackpackGainFlight`, on): an item you gain (picked up, harvested, fished,
   given, a reward) flies as its 3D model from your hand over your shoulder into the bag, with a light buzz; several

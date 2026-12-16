@@ -875,12 +875,19 @@ internal static partial class Watch
 			* Quaternion.AngleAxis(Plugin.WatchSpin.Value, -faceOut);
 		Vector3 pivot = armApplied ? faceAt : axis * Vector3.Dot(faceAt, axis);
 		Vector3 move = armApplied ? Vector3.zero : (axis * Plugin.WatchAlong.Value + faceOut * Plugin.WatchOut.Value + faceUp * Plugin.WatchRound.Value) * 0.01f;
+		// over a long sleeve: widened round the forearm (watch48, Watch.Sleeve)
+		SleeveMeshes(hand, lower, axis, out Mesh useModel, out Mesh useFace, out Vector3 useAt);
 		if (drawn == null || drawn.WasCollected)
 		{
 			GameObject g = new GameObject("VR_WatchModel");
 			drawn = g.transform;
-			g.AddComponent<MeshFilter>().sharedMesh = model;
+			g.AddComponent<MeshFilter>().sharedMesh = useModel;
 			g.AddComponent<MeshRenderer>().sharedMaterials = modelMats;
+		}
+		MeshFilter modelF = drawn.GetComponent<MeshFilter>();
+		if (modelF.sharedMesh != useModel)
+		{
+			modelF.sharedMesh = useModel;
 		}
 		Attach(drawn, frame, pivot + move - turn * pivot, turn, Vector3.one);
 		drawn.gameObject.layer = twist.gameObject.layer;
@@ -894,9 +901,9 @@ internal static partial class Watch
 			faceDrawn = null;
 		}
 		MeshFilter mf = faceR.GetComponent<MeshFilter>();
-		if (mf.sharedMesh != faceMesh)
+		if (mf.sharedMesh != useFace)
 		{
-			mf.sharedMesh = faceMesh;
+			mf.sharedMesh = useFace;
 		}
 		Attach(faceR.transform, drawn, Vector3.zero, Quaternion.identity, Vector3.one);
 		faceR.gameObject.layer = 5;
@@ -904,7 +911,8 @@ internal static partial class Watch
 		{
 			spot = new GameObject("VR_WatchSpot").transform;
 		}
-		Attach(spot, drawn, faceAt, Quaternion.LookRotation(-faceOut, flip ? -faceUp : faceUp), Vector3.one);
+		Attach(spot, drawn, useAt, Quaternion.LookRotation(-faceOut, flip ? -faceUp : faceUp), Vector3.one);
+		SleevePull();
 		Shown = true;
 		return true;
 	}

@@ -68,10 +68,10 @@ public partial class Plugin
 	internal static ConfigEntry<float> WatchTimerSize;
 	internal static ConfigEntry<float> ControllerHintSize, PromptPictureSize;
 	internal static ConfigEntry<bool> ToolRing, WorldPrompts, VRButtonPictures, TouchMenus, MenuTheater, Watch, WatchNotes, WatchPickupList;
-	internal static ConfigEntry<string> WatchModel, TestScript, TestOutput;
+	internal static ConfigEntry<string> WatchModel, WatchSleeve, TestScript, TestOutput;
 	internal static ConfigEntry<bool> TestEnabled;
 	internal static ConfigEntry<float> ArmbandAlong, ArmbandRound, ArmbandLift, ArmbandSize, ArmbandTilt, ArmbandSpin, ArmbandTrackerText, ArmbandEffectFit;
-	internal static ConfigEntry<float> WatchAlong, WatchOut, WatchRound, WatchRoll, WatchTilt, WatchSpin, WatchTwistFollow;
+	internal static ConfigEntry<float> WatchAlong, WatchOut, WatchRound, WatchRoll, WatchTilt, WatchSpin, WatchTwistFollow, WatchSleeveGap;
 	internal static ConfigEntry<float> WatchSlideTravel, WatchTapTravel3, WatchTapDwell;
 	internal static ConfigEntry<bool> PointNearTouch, ShowTouchPoint;
 	internal static ConfigEntry<float> TouchHover;
@@ -391,6 +391,8 @@ public partial class Plugin
 		WatchTimerSize = ui.Number("WatchTimerSize", 1f, "Size of the timer projected from the watch (1 = 12 cm wide).");
 		WatchPickupList = ui.Flag("WatchPickupList", true, "Items you gain gather on the watch while your wrist is down; raise it and the list shows (icon, name, +amount, newest first), cleared when you lower it again or tap the watch.");
 		WatchModel = ui.Text("WatchModel2", "51100000", "(Testing) The watch drawn on your wrist: a wrist item's ID, any the game has, worn or not (51100000: the red fitness watch, whose screen the display lies on; any other gets the display floating over it), or Worn (the one you wear, else the Gray Watch).");
+		WatchSleeve = ui.Choice("WatchSleeve", "Worn over the sleeve", "A long sleeve over the watch: Worn over the sleeve = the watch made wider round the forearm so its band and face sit on the cloth; Drawn over the sleeve = the watch stays on the skin but is drawn pulled toward your eyes by the cloth's height, so the sleeve doesn't hide it; Off = as the arm is.", "Worn over the sleeve", "Drawn over the sleeve", "Off");
+		WatchSleeveGap = ui.Number("WatchSleeveGap", 3f, "Over a sleeve: the watch this far above the cloth (mm).");
 		WatchTwistFollow = ui.Number("WatchTwistFollow", 100f, "How much of the forearm's twist the watch turns with (%: 0 = none, 100 = as the drawn forearm, up to 200 = more).");
 		WatchAlong = ui.Number("WatchAlong2", 1f, "The watch moved along the forearm (cm; + towards the hand).");
 		WatchOut = ui.Number("WatchOut", 0f, "The watch moved out from the forearm (cm; + away from the skin).");
