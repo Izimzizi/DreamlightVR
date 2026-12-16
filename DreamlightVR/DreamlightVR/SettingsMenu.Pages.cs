@@ -126,6 +126,7 @@ internal static partial class SettingsMenu
 			+ "stick click = save, trigger + B = cancel.");
 
 		Toggle("Point when near things to touch", Plugin.PointNearTouch, "A free hand points within 12 cm of the watch face, the tablet or a menu screen.");
+		Slider("  menus react to the finger from (cm)", Plugin.TouchHover, 0.5f, 0f, 12f, "0.0");
 		Toggle("  show the finger touch point", Plugin.ShowTouchPoint, "(Testing) A bright dot at the exact point each hand touches with.");
 
 		NewPage("Tools");

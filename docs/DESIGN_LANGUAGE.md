@@ -223,6 +223,8 @@ One touch behaviour for every surface a finger presses: the watch face, the tabl
   most WatchTapTravel3 1 cm sideways), and a quicker one fires as it lifts with the same travel (watch32: his quick
   taps were 0.11 to 0.17 s); a slide of WatchSlideTravel 1.2 cm turns the page and never taps. On menus (the game's and the tablet's home), the press and its release are a click, as with a mouse; a
   slide in between is a drag or nothing.
+- Hover: the game's hover (highlight, tooltip) only within [Hands] TouchHover, 1 cm, of the screen (watch35; it came
+  at the 12 cm pointing distance).
 - Open: the world is scaled 1.22x in first person (the character is taller than you), so the drawn hand is bigger
   than yours; not changed here. Not yet on this model: the backpack's buttons and items.
 

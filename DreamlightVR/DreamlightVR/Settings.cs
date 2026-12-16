@@ -72,6 +72,7 @@ public partial class Plugin
 	internal static ConfigEntry<float> WatchAlong, WatchOut, WatchRound, WatchRoll, WatchTilt, WatchSpin, WatchTwistFollow;
 	internal static ConfigEntry<float> WatchSlideTravel, WatchTapTravel3, WatchTapDwell;
 	internal static ConfigEntry<bool> PointNearTouch, ShowTouchPoint;
+	internal static ConfigEntry<float> TouchHover;
 	internal static ConfigEntry<bool> MenusInFirstPerson, HudOnScreen;
 	internal static ConfigEntry<float> ToolCloudScale /* ToolCloudScale2 */, ToolRingRadius, ToolRingModelSize;
 	internal static ConfigEntry<float> WorldPromptSize, WorldPromptHeight, PromptNear, PromptLookAngle;
@@ -363,6 +364,7 @@ public partial class Plugin
 		TabletGrabSize = ui.Number("TabletGrabSize", 0.20f, "How near that spot your hand must be to take the tablet (metres).");
 		ShowTabletZone = ui.Flag("ShowTabletZone", false, "(Testing) A ring where you grip to take the tablet, gold when your hand is in it.");
 		PointNearTouch = ui.Flag("PointNearTouch", true, "A hand that holds nothing points (index straight, the others closed) within 12 cm of something to touch: the watch face, the tablet, a menu screen.");
+		TouchHover = ui.Number("TouchHover", 1f, "A menu under your fingertip reacts to it (its highlight, its tooltip) only this near the screen (cm); a press is at contact.");
 		ShowTouchPoint = ui.Flag("ShowTouchPoint", false, "(Testing) A bright dot at the exact point each hand touches with (the drawn index fingertip).");
 		WatchTimer = ui.Flag("WatchTimer", true, "A timer the game shows over play (the obstacle course's) is projected above the watch while it runs, instead of on the flat screen. Off: the flat one.");
 		WatchTimerSize = ui.Number("WatchTimerSize", 1f, "Size of the timer projected from the watch (1 = 12 cm wide).");

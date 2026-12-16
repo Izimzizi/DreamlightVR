@@ -150,7 +150,9 @@ internal static class FingerTouch
 		RaycastResult hit = Hit(es, d);
 		d.pointerCurrentRaycast = hit;
 		GameObject target = hit.gameObject;
-		Hover(f, target);
+		// [Hands] TouchHover: the game's hover (its highlight, its tooltips) only this near the screen, as on a touch
+		// screen (it came at the pointing distance, 12 cm)
+		Hover(f, front <= Plugin.TouchHover.Value * 0.01f || f.Down ? target : null);
 
 		Vector3 normal = -VrScreen.Quad.forward;
 		if (!f.Down && front <= PressDepth)

@@ -219,12 +219,17 @@ internal static class ScreenPlace
 		Tablet.FollowHand();
 		Spot spot = Pick();
 		bool menu = spot == Spot.Panel || spot == Spot.Dialogue || spot == Spot.Tablet;
+		bool kept = false;
 		if (spot == Spot.Hud && Current != Spot.Tablet && !Fresh && Time.unscaledTime - lastMenu < 0.3f)
 		{
 			// between two menus the game shows the HUD for a moment: keep the panel (not the tablet: kept there, the
-			// screen on it showed the game's HUD after Home closed its menu)
+			// screen on it showed the game's HUD after Home closed its menu). Only for those 0.3 s: the time of the last
+			// real menu is not moved on by keeping it (it was, so the panel with the whole flat HUD on it stayed at arm's
+			// reach for good after a menu or the VR settings closed: watch34's log, "between two menus" and then the
+			// tablet taken with the screen still at the Panel spot and no menu open)
 			spot = Current;
 			menu = true;
+			kept = true;
 		}
 		if (spot != Current)
 		{
@@ -240,7 +245,7 @@ internal static class ScreenPlace
 			armReason = "";
 			Current = spot;
 		}
-		if (menu)
+		if (menu && !kept)
 		{
 			lastMenu = Time.unscaledTime;
 		}
