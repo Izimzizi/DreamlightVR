@@ -217,6 +217,7 @@ internal static class ScreenPlace
 		}
 		// the held tablet first, where the hand is this frame: the screen on it takes its pose
 		Tablet.FollowHand();
+		FingerSurvey.Tick();
 		Spot spot = Pick();
 		bool menu = spot == Spot.Panel || spot == Spot.Dialogue || spot == Spot.Tablet;
 		bool kept = false;

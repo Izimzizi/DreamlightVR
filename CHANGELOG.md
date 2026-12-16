@@ -61,6 +61,10 @@ becomes that version's section, and the release notes on GitHub are taken from i
   (watch35: after a menu or the VR settings closed, the screen with the whole flat HUD stayed at arm's reach for good
   (the 0.3 s hold between two menus renewed itself); now it ends. Menus react to the fingertip (highlight, tooltip)
   only within 1 cm of the screen (Hands > "menus react to the finger from"), not at 12 cm.)
+  (watch36: the energy bar is back on the watch (watch33's shrinking of the flat bar threw off where the watch reads
+  it; the flat bar is now only not drawn); a tap on a duty, event or collection entry tracks it (Hands > "tap a duty,
+  event or collection to track it"); "Finger survey:" log lines record each menu's button hints, toward a tablet
+  worked by finger alone.)
 
 - **Items fly into the backpack** (`[UI] BackpackGainFlight`, on): an item you gain (picked up, harvested, fished,
   given, a reward) flies as its 3D model from your hand over your shoulder into the bag, with a light buzz; several

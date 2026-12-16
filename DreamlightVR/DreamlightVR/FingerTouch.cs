@@ -472,6 +472,7 @@ internal static class FingerTouch
 		{
 			Click(pressed, d);
 			TouchStop.Fired(f.Hand);
+			FingerSurvey.Clicked(pressed);
 		}
 		if (pressLogs < 60)
 		{

@@ -470,8 +470,10 @@ internal static partial class Watch
 
 	// The HUD's parts the watch shows itself (the energy bar on its display, the currencies on its wallet page): not
 	// drawn on the flat screen while the watch is on, whatever [UI] FlatHudInPlay says. The currency list at no size
-	// (the wallet reads the amounts from the player's data); the energy bar at a thousandth of its size, not none, as
-	// the display reads the bar's images in the bar's own space (InverseTransformPoint, which a zero size breaks).
+	// (the wallet reads the amounts from the player's data). The energy bar keeps its size and is only not drawn (its
+	// images' CanvasRenderer.cull): the display reads the bar's images in the bar's own space, and watch33's thousandth
+	// of its size threw that off (watch34's log: its icon read at (25.5, 110.5) in the bar, (25.5, -21.4) before), so
+	// the bar went off the display.
 	private static readonly Dictionary<IntPtr, Vector3> watchHidden = new Dictionary<IntPtr, Vector3>();
 
 	private static void HideOnWatch(bool hide)
@@ -483,8 +485,30 @@ internal static partial class Watch
 		}
 		Component bar = hud._manaBar;
 		Component money = hud._currencyItems;
-		Hide(bar, hide, 0.001f, "energy bar");
+		Cull(bar, hide);
 		Hide(money, hide, 0f, "currency list");
+	}
+
+	private static bool barCulled;
+
+	private static void Cull(Component bar, bool hide)
+	{
+		if (bar == null || (!hide && !barCulled))
+		{
+			return;
+		}
+		foreach (CanvasRenderer r in bar.GetComponentsInChildren<CanvasRenderer>(true))
+		{
+			if (r != null && r.cull != hide)
+			{
+				r.cull = hide;
+			}
+		}
+		if (hide && !barCulled)
+		{
+			Plugin.L.LogInfo("Watch: the HUD's energy bar (" + Util.Path(bar.transform) + ") not drawn on the flat screen (the watch shows it)");
+		}
+		barCulled = hide;
 	}
 
 	private static void Hide(Component c, bool hide, float size, string what)

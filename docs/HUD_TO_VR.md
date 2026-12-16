@@ -70,7 +70,9 @@ In order of work. Decisions taken by Izimzizi are marked **(decided)**.
    "show a test timer" row runs 30 s through the HUD's own calls (OnShowCountdown, Finish).
 7. **Menus open from a tablet taken from the hip.** It replaces the menu bar (MainMenuBar) and the inventory, map
    and other menu buttons. **(decided)** What the tablet must do, from testing the flat menus (watch14):
-   - a finger tap on a duty, event or collection row tracks it (on the flat menu a row tap only selects it);
+   - a finger tap on a duty, event or collection row tracks it (on the flat menu a row tap only selects it); watch36
+     (`FingerSurvey.cs`, [Hands] TapToTrack): after the tap's click, the menu's Track hint is fired a frame later;
+     "Finger survey:" lines record, per menu, the selected item's kind and every button hint with its actions;
    - the footer hints ("Track Duty", "Reset Filters"...) keep working by finger: the game's hints (Shortcut) take no
      clicks, only their button, so a tap does what the button does (FingerTouch.TapShortcut, watch14);
    - button pictures match what the buttons do. The duties menu's Track hint is a Shortcut, which our button pictures
