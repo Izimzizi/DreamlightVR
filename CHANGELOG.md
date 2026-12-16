@@ -103,6 +103,11 @@ becomes that version's section, and the release notes on GitHub are taken from i
   (watch46: the effects page starts at its first effect, without the game's empty band over it that left a gap
   over a lone effect; a slide moves most of a screenful; at the end of a long list the last line stays in full
   view. Checked in the rig with 1, 3, 6 and 10 stand-in effects, short and long, built by the game itself.)
+  (watch47: the tracker and effects pages show the game's own pieces in their own look, fitted whole to the
+  slate's screen and never cut at a side: the tracker scaled whole under the bar; the effects one at a time, a slide
+  up or down moving exactly one effect, "2 / 5" showing where you are. The wallet is unchanged. Two sliders on the Watch page tune it live: the
+  tracker's smallest text before it slides (1.5 mm) and how much of the screen an effect fills (100 %); the log
+  says "Armband page:" with each piece's own size, the scale, its smallest text in mm and whether it is inside.)
 
 - **Items fly into the backpack** (`[UI] BackpackGainFlight`, on): an item you gain (picked up, harvested, fished,
   given, a reward) flies as its 3D model from your hand over your shoulder into the bag, with a light buzz; several

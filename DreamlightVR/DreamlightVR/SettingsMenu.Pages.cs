@@ -211,6 +211,8 @@ internal static partial class SettingsMenu
 		Slider("  turn on its face (degrees)", Plugin.ArmbandSpin, 2f, -90f, 90f, "0");
 		Slider("  follows the forearm's twist (%)", Plugin.WatchTwistFollow, 5f, 0f, 200f, "0");
 		Slider("  size", Plugin.ArmbandSize, 0.05f, 0.5f, 1.6f, "0.00");
+		Slider("  tracker: smallest text before it slides (mm)", Plugin.ArmbandTrackerText, 0.1f, 0.5f, 4f, "0.0");
+		Slider("  effects: entry fills the screen (%)", Plugin.ArmbandEffectFit, 5f, 50f, 100f, "0");
 		Heading("Touch");
 		Slider("  slide to turn the page (cm)", Plugin.WatchSlideTravel, 0.1f, 0.5f, 4f, "0.0");
 		Slider("  a slide may start this far outside (cm)", Plugin.WatchSwipeStart, 0.5f, 0f, 6f, "0.0");

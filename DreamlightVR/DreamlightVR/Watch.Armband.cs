@@ -496,6 +496,17 @@ internal static partial class Watch
 		// that doesn't fit at that size shows its top part, with a mark at the edge with more, and a slide up or down
 		// moves through it (Scroll)
 		float roomW = ArmPageWidth - 24f, roomH = pageH - 44f, centreY = 12f;
+		if (page != 2)
+		{
+			// watch47: the tracker and an effect get the screen from just under the bar to just over the page dots,
+			// nearly the screen's full width (the wallet keeps watch46's room)
+			// (an effect: nearly the screen's full width, its place shown by "2 / 5" under it instead of the marks; the
+			// tracker: a margin at the right for the gold marks, should it need a slide)
+			roomW = page == 1 ? ArmPageWidth - 20f : ArmPageWidth - 60f;
+			roomH = pageH - 30f;
+			centreY = 11f;
+		}
+		roomCentre = centreY;
 		mmPerPx = k / VRRig.S * 1000f;
 		// the pages in a room of their own, cut at its edges: not over the bar, the page dots or the marks
 		if (clipRoom == null || clipRoom.WasCollected)
@@ -505,7 +516,7 @@ internal static partial class Watch
 		}
 		clipRoom.anchoredPosition = new Vector2(0f, centreY);
 		clipRoom.sizeDelta = new Vector2(roomW, roomH);
-		foreach (RectTransform c in new[] { questHolder, buffHolder, walletHolder, emptyText.rectTransform })
+		foreach (RectTransform c in new[] { questHolder, walletHolder, emptyText.rectTransform })
 		{
 			if (c != null && (c.parent == null || c.parent.Pointer != clipRoom.Pointer))
 			{
@@ -523,15 +534,32 @@ internal static partial class Watch
 			emptyText.text = TestRig.StandIn;
 		}
 		bool above = false, below = false;
-		foreach (RectTransform h in new[] { questHolder, buffHolder, walletHolder })
+		// watch47: the tracker as the game draws it, whole, scaled to the room (FitWhole); one effect at a time, the
+		// game's own entry (FitEffect); the wallet as before (FitPage)
+		if (questHolder != null && questHolder.gameObject.activeSelf)
 		{
-			if (h != null && h.gameObject.activeSelf)
+			FitWhole(questHolder, roomW, roomH, out above, out below);
+		}
+		FitEffect(roomW, roomH, dots, out bool fxAbove, out bool fxBelow);
+		if (page == 1)
+		{
+			above = below = false;
+			if (fxCount == 0 && !emptyText.gameObject.activeSelf)
 			{
-				FitPage(h, roomW, roomH, centreY, out above, out below);
+				emptyText.text = "No active effects";
+				emptyText.gameObject.SetActive(true);
+			}
+			else if (fxCount > 0 && emptyText.gameObject.activeSelf)
+			{
+				emptyText.gameObject.SetActive(false);
 			}
 		}
-		MoreMark(ref moreUp, "▲", 12f + roomH * 0.5f - 6f, above);
-		MoreMark(ref moreDown, "▼", 12f - roomH * 0.5f + 6f, below);
+		if (walletHolder != null && walletHolder.gameObject.activeSelf)
+		{
+			FitPage(walletHolder, roomW, roomH, centreY, out above, out below);
+		}
+		MoreMark(ref moreUp, "▲", roomCentre + roomH * 0.5f - 12f, above);
+		MoreMark(ref moreDown, "▼", roomCentre - roomH * 0.5f + 12f, below);
 	}
 
 	private static RectTransform clipRoom;
@@ -546,16 +574,22 @@ internal static partial class Watch
 		if (t == null || t.WasCollected)
 		{
 			t = Label(pagesRoot, "More" + mark, Vector2.zero, 22f, UiLook.Gold);
-			t.rectTransform.sizeDelta = new Vector2(60f, 26f);
+			t.rectTransform.sizeDelta = new Vector2(26f, 26f);
 		}
 		t.text = mark;
-		t.rectTransform.anchoredPosition = new Vector2(ArmPageWidth * 0.5f - 22f, y);
+		// in the margin right of the room (watch47: watch46's sat over the text's right end)
+		t.rectTransform.anchoredPosition = new Vector2(ArmPageWidth * 0.5f - 16f, y);
 		t.gameObject.SetActive(on);
 	}
 
 	/// <summary>A slide up (+1) or down (-1) on the armband's page: through a page taller than the screen.</summary>
 	private static void Scroll(int dir)
 	{
+		if (armApplied && page == 1 && EffectStep(dir))
+		{
+			ArmPageLayout();
+			return;
+		}
 		float was = scroll;
 		scroll = Mathf.Clamp(scroll + dir * scrollStep, 0f, scrollMax);
 		atEnd = scroll >= scrollMax - 0.5f;
@@ -691,22 +725,7 @@ internal static partial class Watch
 		float facing = Vector3.Angle(-spot.forward, -view);
 		r.Add((ang < 60f ? "PASS" : "FAIL") + " armband top: " + ang.ToString("F0") + " degrees from your view's up (its face " + facing.ToString("F0") + " degrees from facing you, "
 			+ ((spot.position - head.position).magnitude / VRRig.S * 100f).ToString("F0") + " cm away)");
-		float big = 0f, small = float.MaxValue;
-		int n = 0;
-		foreach (TMPro.TextMeshProUGUI t in pagesRoot.GetComponentsInChildren<TMPro.TextMeshProUGUI>(false))
-		{
-			// the more marks (▲ ▼) are symbols, not text
-			if (t == null || !t.enabled || string.IsNullOrEmpty(t.text) || t.color.a < 0.1f || t == moreUp || t == moreDown)
-			{
-				continue;
-			}
-			float mm = t.fontSize * t.rectTransform.lossyScale.y / VRRig.S * 1000f * 0.7f;
-			big = Mathf.Max(big, mm);
-			small = Mathf.Min(small, mm);
-			n++;
-		}
-		r.Add(n == 0 ? "FAIL armband text: none shown on page " + page : (small >= 4f ? "PASS" : "FAIL") + " armband text: " + n + " lines, capital height " + big.ToString("F1") + " mm the biggest, "
-			+ small.ToString("F1") + " mm the smallest (want 4 mm or more for all)");
+		TestTextCheck(r);
 		r.Add("INFO armband: " + armLast);
 		return r;
 	}
@@ -788,6 +807,7 @@ internal static partial class Watch
 			m.Percentage = src.Percentage;
 			m.IconAddress = src.IconAddress;
 			m.EndTime = src.EndTime;
+			m.CharacterIconAddress = src.CharacterIconAddress;
 			m.NumberOfUsesLeft = src.NumberOfUsesLeft;
 			m.UseCountDownTimerStyle = src.UseCountDownTimerStyle;
 			m.UseGoldenVisuals = src.UseGoldenVisuals;
@@ -796,6 +816,21 @@ internal static partial class Watch
 			set.Add(m);
 		}
 		bt.RefreshDisplay(content, bt._topPositionPlaceholder);
+		fxIndex = 0;
+		if (longText && n > 0 && bt._buffItems.Count > 0)
+		{
+			// a long name on the first stand-in, put into its own text as UpdateTitleAndDescription writes it (the name
+			// in its colour tag, a line break, the description): the game's text then sizes itself as it does
+			TMPro.TMP_Text td = bt._buffItems[0]._titleAndDescription != null ? bt._buffItems[0]._titleAndDescription._tmp : null;
+			if (td != null)
+			{
+				string t = td.text ?? "";
+				int nl = t.IndexOf('\n');
+				int close = t.IndexOf('>');
+				string open = close > 0 && t.StartsWith("<color") ? t.Substring(0, close + 1) : "";
+				td.text = open + "A VERY LONG STAND-IN EFFECT NAME THAT RUNS ON AND ON" + (open.Length > 0 ? "</color>" : "") + (nl >= 0 ? t.Substring(nl) : "");
+			}
+		}
 		scroll = 0f;
 		if (n != 0 && buffHolder != null)
 		{

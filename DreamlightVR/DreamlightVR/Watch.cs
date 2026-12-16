@@ -1858,6 +1858,7 @@ internal static partial class Watch
 				// towards the 9 o'clock side: the next page; back: the one before (round: quest, effects, wallet)
 				page = (page + (drag < 0f ? 1 : 2)) % 3;
 				scroll = 0f;
+				fxIndex = 0;
 				TouchStop.Fired(Hand.Main);
 				Plugin.L.LogInfo("Watch: slid " + (drag * 100f).ToString("F1") + " cm: " + (page == 0 ? "the tracked quest" : page == 1 ? "the active effects" : "the wallet"));
 			}

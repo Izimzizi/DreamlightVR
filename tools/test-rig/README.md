@@ -16,7 +16,9 @@ it). Run it on the person's own config (only [Test] changed), so the checks see 
    `[Test]` / `Enabled = true` / `Script = <a script in tools\test-rig\scripts>` / `Output = <a folder>`.
 3. Start the game through Steam (`steam://rungameid/1401590`). The script presses A until you stand in the valley
    (about 35 s), runs, and quits the game.
-4. Look at the pictures (a folder per run) and the `Test:` lines.
+4. Look at the pictures (a folder per run) and the `Test:` lines. Each `capture` also saves `NAME_arm.png`: the
+   armband's screen cut out of the left eye at its full size, to read its text as drawn. Judge a page only from what
+   can be read in that picture, every word and number written down, and anything cut at an edge noted.
 5. Put the config back from its backup, then `pwsh -File tools/test-rig/restore-steamvr.ps1`: SteamVR's settings
    back from the newest backup, checked byte for byte. Run it yourself any time SteamVR doesn't find the headset.
 

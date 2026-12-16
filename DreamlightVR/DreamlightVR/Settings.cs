@@ -70,7 +70,7 @@ public partial class Plugin
 	internal static ConfigEntry<bool> ToolRing, WorldPrompts, VRButtonPictures, TouchMenus, MenuTheater, Watch, WatchNotes, WatchPickupList;
 	internal static ConfigEntry<string> WatchModel, TestScript, TestOutput;
 	internal static ConfigEntry<bool> TestEnabled;
-	internal static ConfigEntry<float> ArmbandAlong, ArmbandRound, ArmbandLift, ArmbandSize, ArmbandTilt, ArmbandSpin;
+	internal static ConfigEntry<float> ArmbandAlong, ArmbandRound, ArmbandLift, ArmbandSize, ArmbandTilt, ArmbandSpin, ArmbandTrackerText, ArmbandEffectFit;
 	internal static ConfigEntry<float> WatchAlong, WatchOut, WatchRound, WatchRoll, WatchTilt, WatchSpin, WatchTwistFollow;
 	internal static ConfigEntry<float> WatchSlideTravel, WatchTapTravel3, WatchTapDwell;
 	internal static ConfigEntry<bool> PointNearTouch, ShowTouchPoint;
@@ -368,6 +368,8 @@ public partial class Plugin
 		ArmbandRound = ui.Number("ArmbandRound", 0f, "The armband slate turned round the forearm from the side the watch's face is on (degrees).");
 		ArmbandLift = ui.Number("ArmbandLift", 1f, "The armband slate's back this far above the outermost skin or cloth under it (cm).");
 		ArmbandSize = ui.Number("ArmbandSize", 1f, "The armband slate's size (1 = 12 x 6.5 cm).");
+		ArmbandTrackerText = ui.Number("ArmbandTrackerText", 1.5f, "The armband's tracker page: the game's quest or duty tracker is scaled whole onto the screen unless its smallest text would get smaller than this (mm, capitals, at slate size 1); then it keeps that size and slides up and down a screen at a time.");
+		ArmbandEffectFit = ui.Number("ArmbandEffectFit", 100f, "The armband's effects page: one of the game's effect entries, scaled whole to this share of the screen (%).");
 		WatchSwipeStart = ui.Number("WatchSwipeStart", 3f, "A slide across the watch may start this far beside its face (cm); a tap must be on the face.");
 		TabletTilt3 = ui.Number("TabletTilt4", 0f, "The held tablet tipped back, more than your own tuning built in (60 degrees, watch40) in your hand (degrees, round its grip point; + its top away from you).");
 		TabletGripPalm2 = ui.Number("TabletGripPalm2", 0f, "Where your hand holds the tablet: its edge moved out of the fist, the way the tablet runs (cm).");

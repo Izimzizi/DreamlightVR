@@ -28,6 +28,7 @@ namespace DreamlightVR;
 //   expect menu NAME|none     expect home     expect armpage N     state
 //   armpage N  (slides until the armband shows page N, else FAIL)     menu NAME|none  (else FAIL and the run stops)
 //   standin TEXT...|off  (the tracker page's text)     standin effects N [long]|off  (N stand-in entries the game lays out)
+//   standin duty N [long]|off  (N stand-in rows in the duty tracker's lists)     armtext  (what the armband's page draws, line by line)
 internal static class TestRig
 {
 	public static bool Running { get; private set; }
@@ -276,6 +277,9 @@ internal static class TestRig
 		case "state":
 			Line("state: " + Tablet.TestState + "; " + Watch.TestState + "; menu " + (ScreenPlace.TopMenu == "" ? "none" : ScreenPlace.TopMenu) + ", the VR screen at " + ScreenPlace.Current);
 			break;
+		case "armtext":
+			Line("armband text: " + Watch.TestPageText());
+			break;
 		case "pages":
 			// pages: how far the armband's pages were from its screen before they were put on it after the body's
 			// pose (the step they were drawn from before watch43), and after, since the last "pages"
@@ -305,6 +309,13 @@ internal static class TestRig
 			{
 				// standin effects N|off: the effects page with N rows (copies of the game's), test mode only
 				Line(Watch.TestEffects(a[2] == "off" ? -1 : int.Parse(a[2]), a.Length > 3 && a[3] == "long"));
+				break;
+			}
+			if (a[1] == "duty")
+			{
+				// standin duty N [long]|off: the tracked duty's rows replaced by N stand-in rows in the lists the game's
+				// duty tracker builds its rows from (its UI only; the save isn't touched), test mode only
+				Line(Watch.TestDuty(a[2] == "off" ? -1 : int.Parse(a[2]), a.Length > 3 && a[3] == "long"));
 				break;
 			}
 			StandIn = a[1] == "off" ? null : string.Join(" ", a, 1, a.Length - 1);
@@ -612,7 +623,60 @@ internal static class TestRig
 			File.WriteAllBytes(path, ImageConversion.EncodeToPNG(pic));
 			Object.Destroy(pic);
 		}
-		Line("captured " + name + " (both eyes); the VR screen at " + ScreenPlace.Current + ", menu " + Game.InMenu + ", VR settings " + SettingsMenu.Open);
+		string crop = CropArmband(rig, name);
+		Line("captured " + name + " (both eyes" + crop + "); the VR screen at " + ScreenPlace.Current + ", menu " + Game.InMenu + ", VR settings " + SettingsMenu.Open);
+	}
+
+	// the armband's screen cut out of the left eye's picture at its full size (NAME_arm.png), so its text can be read
+	// as it is drawn: its corners projected through the left eye's camera, with a margin round them
+	private static string CropArmband(VRRig rig, string name)
+	{
+		if (!Watch.TestScreenCorners(out Vector3[] corners))
+		{
+			return "";
+		}
+		Camera cam = rig.Eyes[0];
+		RenderTexture src = rig.Eyes.Output(0) ?? rig.Eyes.Drawn(0);
+		if (cam == null || src == null)
+		{
+			return "";
+		}
+		float x0 = 1f, x1 = 0f, y0 = 1f, y1 = 0f;
+		foreach (Vector3 c in corners)
+		{
+			Vector3 v = cam.WorldToViewportPoint(c);
+			if (v.z <= 0f)
+			{
+				return ", the armband behind the eye";
+			}
+			x0 = Mathf.Min(x0, v.x);
+			x1 = Mathf.Max(x1, v.x);
+			y0 = Mathf.Min(y0, v.y);
+			y1 = Mathf.Max(y1, v.y);
+		}
+		float mx = (x1 - x0) * 0.12f, my = (y1 - y0) * 0.12f;
+		x0 = Mathf.Clamp01(x0 - mx);
+		x1 = Mathf.Clamp01(x1 + mx);
+		y0 = Mathf.Clamp01(y0 - my);
+		y1 = Mathf.Clamp01(y1 + my);
+		int w = src.width, h = src.height;
+		int px = Mathf.FloorToInt(x0 * w), py = Mathf.FloorToInt(y0 * h), pw = Mathf.CeilToInt((x1 - x0) * w), ph = Mathf.CeilToInt((y1 - y0) * h);
+		if (pw < 8 || ph < 8)
+		{
+			return ", the armband out of the left eye's view";
+		}
+		RenderTexture tmp = RenderTexture.GetTemporary(w, h, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+		Graphics.Blit(src, tmp, new Vector2(1f, -1f), new Vector2(0f, 1f));
+		RenderTexture was = RenderTexture.active;
+		RenderTexture.active = tmp;
+		Texture2D pic = new Texture2D(pw, ph, TextureFormat.RGBA32, false);
+		pic.ReadPixels(new Rect(px, py, pw, ph), 0, 0);
+		pic.Apply();
+		RenderTexture.active = was;
+		RenderTexture.ReleaseTemporary(tmp);
+		File.WriteAllBytes(Path.Combine(runDir, name + "_arm.png"), ImageConversion.EncodeToPNG(pic));
+		Object.Destroy(pic);
+		return ", the armband cut out at " + pw + " x " + ph + " px of the eye's " + w + " x " + h;
 	}
 
 	// ---- checks ----

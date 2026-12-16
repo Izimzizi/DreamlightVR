@@ -236,10 +236,14 @@ One touch behaviour for every surface a finger presses: the watch face, the tabl
   1 cm corners, navy #2A344F, a thin gold #F8C060 line round the front, an 11 x 5.6 cm screen set in; no strap
   (watch43: it floats). Its screen: the watch face's navy in a lavender rim, the HUD's energy bar
   along the top (icon at the left, as in the flat HUD), the pages under it, page dots at the bottom, the missed-note
-  badge and the online dot in the lower corners. Text on it is never under 4 mm capital height at the size
-  slider's value (watch45): a page that doesn't fit at that size is cut at the screen's edges under the energy bar,
-  shows its top first, marks the rest with a small gold ▲ / ▼, and slides up or down; long lines wrap and end with
-  "...". The wallet is laid out in cells (icon, amount), as many to a row as fit.
+  badge and the online dot in the lower corners. The wallet is laid out in cells (icon, amount), as many to a row as
+  fit, its text never under 4 mm capital height (watch45). The tracker and effects pages (watch47) are the game's
+  own pieces in their own look, never cut at any edge: the quest or duty tracker scaled whole into the screen under
+  the bar (it slides up or down, a screen at a time, only if fitting it whole would bring its text under `[UI] ArmbandTrackerText`, 1.5 mm by default; a backdrop stretched past its panel, the duty tracker's soft glow, is measured as the panel it backs); the
+  effects one at a time, each the game's own entry scaled whole to the screen (`[UI] ArmbandEffectFit` % of it), a slide up or down moving one
+  effect, "2 / 5" in Lavender left of the lower right corner. The game's pieces have fixed widths of their own (the
+  tracker 500 px, an effect 500 x 100 px with its text auto-sized in a 370 x 100 box), so they are scaled, not
+  re-wrapped: on the slate at size 1 an effect's text is about 3 mm tall.
 - The VR settings box (watch39; its own world panel since watch40, the quest backdrop's deep blue in a thin gold
   line): opaque; its section column fits, sections at most 66 px and at least 2 cm on the
   panel, scrolling with the picked section and gold ▲ / ▼ cues past that.
