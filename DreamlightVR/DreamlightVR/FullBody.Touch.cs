@@ -9,6 +9,18 @@ internal static partial class FullBody
 	private static readonly SkinnedMeshRenderer[] tipSkin = new SkinnedMeshRenderer[2];
 	private static Mesh gapMesh;
 
+	/// <summary>The drawn body's facing (level), false without the body.</summary>
+	public static bool Facing(out Vector3 f)
+	{
+		f = Vector3.forward;
+		if (!HandsOn || armL == null || armR == null || armL.Upper == null || armR.Upper == null || player == null)
+		{
+			return false;
+		}
+		f = BodyForward();
+		return true;
+	}
+
 	/// <summary>The gap between the touch point and the drawn index finger's furthest skin point (its skin baked now):
 	/// a line for the log.</summary>
 	public static string TipGap(bool left, Vector3 tip)
@@ -60,7 +72,7 @@ internal static partial class FullBody
 			var sb = new StringBuilder();
 			sb.Append("touch point to the skin's furthest tip ").Append(((far - tip).magnitude * 100f / s).ToString("F1")).Append(" cm (")
 				.Append(((best - len) * 100f / s).ToString("F1")).Append(" cm along the finger), on ").Append(bone.name)
-				.Append(", joint to touch point ").Append((len * 100f / s).ToString("F1")).Append(" cm");
+				.Append(", joint to touch point ").Append((len * 100f / s).ToString("F1")).Append(" cm, the skin's scale ").Append(rt.lossyScale.x.ToString("F2"));
 			return sb.ToString();
 		}
 		catch (System.Exception ex)

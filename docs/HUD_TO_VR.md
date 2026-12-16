@@ -92,6 +92,9 @@ In order of work. Decisions taken by Izimzizi are marked **(decided)**.
    screen: solid surfaces, contact from the front only, ring / flash / ticks, the watch's tap on the glass; the touch
    point fixed (it sat 3 to 4 cm past the drawn fingertip since watch25: the tip was measured against bones moved
    after the bake).
+   watch32: quick watch taps fire on lift; the tablet's grab spot from the head (seated too; sliders and a marker);
+   the tablet drawn under the VR screen (its sorting order was above the screen's, so a menu on it was hidden: the
+   map black); the game's effects shortcut left out while its list is on the watch.
 8. **No emote wheel in VR.** **(decided)**
 9. **Button hints** (dismount, dive, rise, sprint, salvage): shown by the hands or the controller markers when they
    apply, not on the screen. watch26 (`ControllerHints.cs`, [UI] ControllerHints, ControllerHintSize): the HUD's own

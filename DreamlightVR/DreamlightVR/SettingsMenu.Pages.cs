@@ -211,7 +211,7 @@ internal static partial class SettingsMenu
 		Slider("  round the forearm (cm)", Plugin.WatchRound, 0.2f, -4f, 4f, "0.0");
 		Heading("Touch");
 		Slider("  slide to turn the page (cm)", Plugin.WatchSlideTravel, 0.1f, 0.5f, 4f, "0.0");
-		Slider("  a tap moves at most (cm)", Plugin.WatchTapTravel2, 0.1f, 0.2f, 2f, "0.0");
+		Slider("  a tap moves at most (cm)", Plugin.WatchTapTravel3, 0.1f, 0.2f, 2f, "0.0");
 		Slider("  a tap rests on the glass (s)", Plugin.WatchTapDwell, 0.02f, 0.04f, 0.5f, "0.00");
 
 		NewPage("Tablet");
@@ -221,6 +221,11 @@ internal static partial class SettingsMenu
 		Slider("  held: corner right of the hand (cm)", Plugin.TabletRight, 0.5f, -10f, 10f, "0.0");
 		Slider("  held: corner up from the hand (cm)", Plugin.TabletUp, 0.5f, -10f, 10f, "0.0");
 		Slider("  button pictures in menus on it", Plugin.TabletButtonPictures, 0.1f, 1f, 3f, "0.0");
+		Slider("  grab spot: below your head (m)", Plugin.TabletGrabBelow, 0.01f, 0.25f, 0.9f, "0.00");
+		Slider("  grab spot: left of your head (m)", Plugin.TabletGrabLeft, 0.01f, -0.1f, 0.5f, "0.00");
+		Slider("  grab spot: in front of your head (m)", Plugin.TabletGrabForward, 0.01f, -0.2f, 0.4f, "0.00");
+		Slider("  grab spot: size (m)", Plugin.TabletGrabSize, 0.01f, 0.08f, 0.4f, "0.00");
+		Toggle("  show the grab spot", Plugin.ShowTabletZone, "(Testing) A ring where you grip to take the tablet, gold when your hand is in it.");
 
 		NewPage("Tool wheel");
 		Toggle("Real tools in a ring", Plugin.ToolRing, "Hold the tool button: your tools float around your hand; reach into one to pick it.");

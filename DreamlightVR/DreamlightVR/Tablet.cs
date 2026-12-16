@@ -20,7 +20,10 @@ namespace DreamlightVR;
 // on the tablet, so the finger touch, the sticks and the buttons work as on the panel; our button pictures in them
 // are drawn bigger. The button under the screen closes the menu the game's way and shows home again. Menus opened
 // otherwise (stations, shops, conversations) stay on the panel; wardrobe and mounts show the game's camera (theater)
-// as before. The hip is found from your head (your eye height, [VR] YourEyeHeight), so it works without the body.
+// as before. The grab spot is placed from your head, not the floor ([UI] TabletGrabBelow / Left / Forward, turned the
+// way the drawn body faces, else your head), so it is in front of the left hip standing and over the left thigh
+// seated (watch30 put it at 45 % of your standing eye height below the head: at the seat when seated). A grip there
+// with the hand not free, or a low grip outside it, is logged with the hand's place from the head.
 internal static class Tablet
 {
 	private const float Bezel = 60f, Chin = 150f, Width = 1920f, Height = 1080f;
@@ -127,10 +130,11 @@ internal static class Tablet
 			return;
 		}
 		Close();
-		Vector3 hip = Hip(rig);
+		Vector3 hip = Hip(rig, out Quaternion yaw);
 		Transform hand = rig.OffHand;
-		float reach = 0.16f * VRRig.S;
+		float reach = Mathf.Max(0.05f, Plugin.TabletGrabSize.Value) * VRRig.S;
 		bool near = (hand.position - hip).sqrMagnitude < reach * reach;
+		Zone(hip, yaw, reach, near && state == State.Away);
 		switch (state)
 		{
 		case State.Away:
@@ -144,6 +148,7 @@ internal static class Tablet
 				}
 				if (Controls.Pressed(Hand.Off, Btn.Grip))
 				{
+					Plugin.L.LogInfo("Tablet: grip in the grab spot, " + FromHead(rig, hand.position, hip, yaw));
 					Make();
 					state = State.Held;
 					Controls.Haptic(Hand.Off, 0.35f, 0.04f);
@@ -153,6 +158,15 @@ internal static class Tablet
 			else
 			{
 				nearBuzzed = false;
+				if (Controls.Pressed(Hand.Off, Btn.Grip))
+				{
+					// a grip that takes nothing: where the hand was (low grips only, not the backpack's over the shoulder)
+					Vector3 d = Quaternion.Inverse(yaw) * (hand.position - rig.Head.position) / VRRig.S;
+					if (near || d.y < -0.3f)
+					{
+						Plugin.L.LogInfo("Tablet: grip with nothing taken (" + (near ? "the hand not free" : "outside the grab spot") + "), " + FromHead(rig, hand.position, hip, yaw));
+					}
+				}
 			}
 			break;
 		case State.Held:
@@ -207,17 +221,66 @@ internal static class Tablet
 		return !(HeldItem.ToolsLeftNow && HeldItem.ToolAction);
 	}
 
-	// your left hip: from your head, down by your eye height's share (hip at 55 % of it), a little left and forward
-	private static Vector3 Hip(VRRig rig)
+	// the grab spot: from your head, below, left and forward, turned the way the drawn body faces (your head's way
+	// without the body)
+	private static Vector3 Hip(VRRig rig, out Quaternion yaw)
 	{
 		Transform head = rig.Head;
-		Vector3 f = head.forward;
-		f.y = 0f;
-		Quaternion yaw = Quaternion.LookRotation(f.sqrMagnitude > 1e-6f ? f : Vector3.forward, Vector3.up);
+		if (!FullBody.Facing(out Vector3 f))
+		{
+			f = head.forward;
+			f.y = 0f;
+		}
+		yaw = Quaternion.LookRotation(f.sqrMagnitude > 1e-6f ? f : Vector3.forward, Vector3.up);
 		float s = VRRig.S;
-		Vector3 p = head.position + yaw * new Vector3(-0.17f, 0f, 0.02f) * s;
-		p.y = head.position.y - VRRig.UserEyeHeight * 0.45f * s;
-		return p;
+		return head.position + yaw * new Vector3(-Plugin.TabletGrabLeft.Value, -Plugin.TabletGrabBelow.Value, Plugin.TabletGrabForward.Value) * s;
+	}
+
+	private static string FromHead(VRRig rig, Vector3 at, Vector3 spot, Quaternion yaw)
+	{
+		Vector3 d = Quaternion.Inverse(yaw) * (at - rig.Head.position) / VRRig.S;
+		return "the hand " + (-d.y).ToString("F2") + " m below the head, " + (-d.x).ToString("F2") + " m left, " + d.z.ToString("F2") + " m forward; "
+			+ ((at - spot).magnitude / VRRig.S).ToString("F2") + " m from the grab spot (its size " + Plugin.TabletGrabSize.Value.ToString("F2") + " m)";
+	}
+
+	// [UI] ShowTabletZone: a ring round the grab spot, facing your eyes, gold with your hand in it
+	private static Transform zone;
+	private static SpriteRenderer zoneR;
+
+	private static void Zone(Vector3 at, Quaternion yaw, float radius, bool inside)
+	{
+		bool on = Plugin.ShowTabletZone.Value;
+		if (!on)
+		{
+			if (zone != null && !zone.WasCollected && zone.gameObject.activeSelf)
+			{
+				zone.gameObject.SetActive(false);
+			}
+			return;
+		}
+		if (zone == null || zone.WasCollected)
+		{
+			GameObject g = new GameObject("VR_TabletGrabSpot");
+			g.layer = UiPass.Layer;
+			KeepOnReset.Keep(g);
+			zoneR = g.AddComponent<SpriteRenderer>();
+			zoneR.sprite = TouchStop.RingSprite;
+			Material m = UiLook.OnTopMaterial(3110, Color.white);
+			if (m != null)
+			{
+				zoneR.sharedMaterial = m;
+			}
+			zone = g.transform;
+		}
+		if (!zone.gameObject.activeSelf)
+		{
+			zone.gameObject.SetActive(true);
+		}
+		Vector3 look = at - VRRig.I.Head.position;
+		zone.SetPositionAndRotation(at, Quaternion.LookRotation(look.sqrMagnitude > 1e-6f ? look : yaw * Vector3.forward, Vector3.up));
+		float d = radius * 2f / 1.28f;
+		zone.localScale = new Vector3(d, d, 1f);
+		zoneR.color = inside ? UiLook.Gold : new Color(1f, 1f, 1f, 0.5f);
 	}
 
 	private static float Scale() => Mathf.Clamp(Plugin.TabletWidth.Value, 0.2f, 0.6f) * VRRig.S / (Width + 2f * Bezel);
@@ -261,7 +324,9 @@ internal static class Tablet
 		go.layer = 5;
 		canvas = go.AddComponent<Canvas>();
 		canvas.renderMode = RenderMode.WorldSpace;
-		canvas.sortingOrder = 210;
+		// under the VR screen's quad (sorting order 0): a renderer's sorting order counts before its render queue, so at
+		// 210 the tablet's dark screen was drawn over the menu on it (watch31: the map black the whole time)
+		canvas.sortingOrder = -10;
 		root = go.GetComponent<RectTransform>();
 		root.sizeDelta = new Vector2(Width + 2f * Bezel, Height + Bezel + Chin);
 		VrScreen.Own(canvas);

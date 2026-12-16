@@ -150,6 +150,8 @@ quest log, events, premium shop, settings, a conversation, storage, a stall shop
 ## Decisions (15 December) and what watch30 built
 
 - Left hip, taken with the off (watch) hand, tapped with the main hand's index finger.
+  (watch32: the grab spot is placed from the head, 55 cm below, 20 cm left and 12 cm forward along the body's
+  facing, 20 cm size, as 45 % of the standing eye height below the head put it at the seat when seated.)
 - The game's own menus behind a home screen of large icons. Phone layouts dropped: they hold only the HUD's touch
   controls, no phone versions of the menus.
 - Size: 35 x 22 cm by default (the window's shape, 35 cm wide), setting 25 to 45 cm: the record shows 30 x 19 too

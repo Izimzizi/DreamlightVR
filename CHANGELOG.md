@@ -45,6 +45,12 @@ becomes that version's section, and the release notes on GitHub are taken from i
   face, the tablet and menu screens are solid for the drawn finger, a ring shows where it will land, a tick and a flash
   at contact; the watch's tap fires while the finger rests on it and never on lifting; menus click on press and
   release; a free hand points near things to touch. New: Hands > "show the finger touch point".)
+  (watch32: a quick tap on the watch fires as the finger lifts (up to 1 cm of sideways travel, `WatchTapTravel3`);
+  the touch point includes the index's last joint (it sat 1 to 2.6 cm short of the drawn tip); the game's own
+  opening and closing of the effects list (its gamepad shortcut) is left out while the list is on the watch; the
+  tablet's grab spot is placed from your head (55 cm below, 20 cm left, 12 cm forward, 20 cm size, sliders on the
+  Tablet page, "show the grab spot" to tune it), so it works seated; a menu on the tablet is no longer hidden under
+  the tablet's dark screen (the map was black).)
 
 - **Items fly into the backpack** (`[UI] BackpackGainFlight`, on): an item you gain (picked up, harvested, fished,
   given, a reward) flies as its 3D model from your hand over your shoulder into the bag, with a light buzz; several

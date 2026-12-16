@@ -197,6 +197,9 @@ internal static class TouchStop
 		return g.transform;
 	}
 
+	/// <summary>The thin ring's sprite (1.28 units across), shared.</summary>
+	public static Sprite RingSprite => Hollow();
+
 	// a thin ring (Shapes.Circle's size: 1.28 units across)
 	private static Sprite Hollow() => ringSprite ??= Shapes.Make(128, (u, v) => 5f - Mathf.Abs(new Vector2(u - 0.5f, v - 0.5f).magnitude * 128f - 56f));
 }

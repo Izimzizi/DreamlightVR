@@ -209,8 +209,8 @@ upright VR version is the same bar turned 90°, with the icon at the bottom (`en
 
 One touch behaviour for every surface a finger presses: the watch face, the tablet, the menu screen (panel or tablet).
 
-- The touch point is the drawn index fingertip in its current pose (measured on the drawn skin), the only finger you
-  see. A free hand within 12 cm of a touch surface points (index straight, the others closed; [Hands]
+- The touch point is the drawn index fingertip in its current pose (measured on the drawn skin of the index's two
+  outer joints; watch32 added the last one, whose few vertices were left out), the only finger you see. A free hand within 12 cm of a touch surface points (index straight, the others closed; [Hands]
   PointNearTouch). [Hands] ShowTouchPoint draws a dot at the exact point (testing).
 - Surfaces are solid for the drawn finger: when your finger goes under the surface the drawn hand is held back along
   its normal (eased), so the fingertip rests on the glass. Past 6 cm deep the hold lets go and the touch is cancelled.
@@ -220,8 +220,8 @@ One touch behaviour for every surface a finger presses: the watch face, the tabl
   tightening as it nears; at contact a light tick and a short gold flash; when the touch does something, a second,
   stronger tick.
 - What a touch does: on the watch, a tap fires while the finger rests on the glass ([UI] WatchTapDwell 0.12 s, at
-  most WatchTapTravel2 0.6 cm sideways) and a slide of WatchSlideTravel 1.2 cm turns the page; lifting off never
-  fires. On menus (the game's and the tablet's home), the press and its release are a click, as with a mouse; a
+  most WatchTapTravel3 1 cm sideways), and a quicker one fires as it lifts with the same travel (watch32: his quick
+  taps were 0.11 to 0.17 s); a slide of WatchSlideTravel 1.2 cm turns the page and never taps. On menus (the game's and the tablet's home), the press and its release are a click, as with a mouse; a
   slide in between is a drag or nothing.
 - Open: the world is scaled 1.22x in first person (the character is taller than you), so the drawn hand is bigger
   than yours; not changed here. Not yet on this model: the backpack's buttons and items.

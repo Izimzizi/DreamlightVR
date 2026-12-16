@@ -746,8 +746,10 @@ internal static partial class FullBody
 	public static bool FingersSplit => On && built && ownMeshes.Count > 0;
 
 	// The index fingertip of each drawn hand (0 left, 1 right), from its skin: the vertices that move mostly with the
-	// index's last skinned joint (Finger12 if the mesh is skinned to it, else Finger11), in that joint's space; the
-	// tip is the middle of the furthest of them along the finger (within 4 mm of the furthest one).
+	// index's two outer joints (Finger11 and Finger12, the tip's own when the skin has it), in the bind poses of the
+	// mesh as measured; the tip is the middle of the furthest of them along the finger (within 4 mm of the furthest
+	// one), kept in the outermost of those joints' space so it follows the finger as it curls. (watch31's records: the
+	// tip from Finger11's vertices alone sat 1.1 to 2.6 cm short of the skin's furthest point along the finger.)
 	private static readonly Transform[] tipBone = new Transform[2];
 	private static readonly Vector3[] tipLocal = new Vector3[2];
 	private static readonly int[] tipVerts = new int[2];
@@ -759,58 +761,59 @@ internal static partial class FullBody
 		{
 			for (int side = 0; side < 2; side++)
 			{
-				for (int c = 2; c >= 1; c--)
+				int k1 = slot[side, 0, 1], k2 = slot[side, 0, 2];
+				if (k1 < 0 || cb[k1] == null || bpose == null)
 				{
-					int k = slot[side, 0, c];
-					if (k < 0 || cb[k] == null)
-					{
-						continue;
-					}
-					List<Vector3> pts = new List<Vector3>();
-					for (int v = 0; v < bw.Length && v < vpos.Length; v++)
-					{
-						if (Strongest(bw[v]) == k)
-						{
-							pts.Add(bpose != null ? bpose[k].MultiplyPoint3x4(vpos[v]) : cb[k].InverseTransformPoint(rt.TransformPoint(vpos[v])));
-						}
-					}
-					if (pts.Count < 10)
-					{
-						continue;
-					}
-					if (pts.Count > tipVerts[side])
-					{
-						Vector3 sum = Vector3.zero;
-						foreach (Vector3 q in pts)
-						{
-							sum += q;
-						}
-						// along the finger: from the joint to the middle of its skin
-						Vector3 along = (sum / pts.Count).normalized;
-						float far = float.MinValue;
-						foreach (Vector3 q in pts)
-						{
-							far = Mathf.Max(far, Vector3.Dot(q, along));
-						}
-						Vector3 end = Vector3.zero;
-						int n = 0;
-						foreach (Vector3 q in pts)
-						{
-							if (Vector3.Dot(q, along) > far - 0.004f)
-							{
-								end += q;
-								n++;
-							}
-						}
-						tipBone[side] = cb[k];
-						tipLocal[side] = end / n;
-						tipSkin[side] = rt.GetComponent<SkinnedMeshRenderer>();
-						tipVerts[side] = pts.Count;
-						Plugin.L.LogInfo("Fingertip from the mesh (" + piece + "): " + (side == 0 ? "left" : "right") + " index tip " + tipLocal[side].ToString("F3")
-							+ " in " + cb[k].name + "'s space (" + pts.Count + " vertices on it, " + n + " at the far end, " + (bpose != null ? "bind pose" : "measured") + ")");
-					}
-					break;
+					continue;
 				}
+				// the mesh-space points of the skin on the index's outer joints
+				List<Vector3> pts = new List<Vector3>();
+				int on2 = 0;
+				for (int v = 0; v < bw.Length && v < vpos.Length; v++)
+				{
+					int b = Strongest(bw[v]);
+					if (b == k1 || (k2 >= 0 && b == k2))
+					{
+						pts.Add(vpos[v]);
+						on2 += b == k2 ? 1 : 0;
+					}
+				}
+				if (pts.Count < 10 || pts.Count <= tipVerts[side])
+				{
+					continue;
+				}
+				int kb = k2 >= 0 && cb[k2] != null && on2 > 0 ? k2 : k1;
+				Vector3 joint = bpose[k1].inverse.MultiplyPoint3x4(Vector3.zero);
+				Vector3 sum = Vector3.zero;
+				foreach (Vector3 q in pts)
+				{
+					sum += q;
+				}
+				// along the finger: from its middle joint to the middle of its skin
+				Vector3 along = (sum / pts.Count - joint).normalized;
+				float far = float.MinValue;
+				foreach (Vector3 q in pts)
+				{
+					far = Mathf.Max(far, Vector3.Dot(q - joint, along));
+				}
+				Vector3 end = Vector3.zero;
+				int n = 0;
+				foreach (Vector3 q in pts)
+				{
+					if (Vector3.Dot(q - joint, along) > far - 0.004f)
+					{
+						end += q;
+						n++;
+					}
+				}
+				end /= n;
+				tipBone[side] = cb[kb];
+				tipLocal[side] = bpose[kb].MultiplyPoint3x4(end);
+				tipVerts[side] = pts.Count;
+				tipSkin[side] = rt.GetComponent<SkinnedMeshRenderer>();
+				Plugin.L.LogInfo("Fingertip from the mesh (" + piece + "): " + (side == 0 ? "left" : "right") + " index tip " + tipLocal[side].ToString("F3")
+					+ " in " + cb[kb].name + "'s space (" + pts.Count + " vertices on " + cb[k1].name + (k2 >= 0 && cb[k2] != null ? " and " + cb[k2].name + " (" + on2 + ")" : "") + ", " + n
+					+ " at the far end, " + (far * 100f).ToString("F1") + " cm from " + cb[k1].name + "'s joint)");
 			}
 		}
 		catch (Exception ex)

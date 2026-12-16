@@ -1710,9 +1710,11 @@ internal static partial class Watch
 	// The face is solid (TouchStop): the drawn fingertip rests on it while your finger goes deeper. A touch starts only
 	// from above the face, at the moment the fingertip meets it (a tick, a flash); a finger that comes in from behind
 	// or the side under the surface starts none until it has been above it again. While in contact: resting
-	// [UI] WatchTapDwell with at most WatchTapTravel2 of sideways travel is a tap (fired on the glass, a second tick);
-	// sliding WatchSlideTravel turns the page (no tap in that contact). Lifting off fires nothing. Deeper than 6 cm, or
-	// off the face sideways while under it, cancels. All in the face's own space (it moves with your arm).
+	// [UI] WatchTapDwell with at most WatchTapTravel3 of sideways travel is a tap (fired on the glass, a second tick);
+	// a quick tap, lifted off before the dwell with at most that travel, fires as it lifts (watch31's records: 8 of
+	// his quick taps were in contact 0.11 to 0.17 s and moved 0.3 to 1.3 cm, 7 of them under 1 cm, and fired nothing).
+	// Sliding WatchSlideTravel turns the page (no tap in that contact). Deeper than 6 cm, or off the face sideways
+	// while under it, cancels. All in the face's own space (it moves with your arm).
 	private enum Contact { Away, Behind, On }
 
 	private static Contact contact;
@@ -1788,7 +1790,12 @@ internal static partial class Watch
 			}
 			else if (off > 0.004f)
 			{
-				end = slid ? "a slide" : tapped ? "a tap" : "nothing (lifted before a tap)";
+				if (!slid && !tapped && travel <= Plugin.WatchTapTravel3.Value * 0.01f && bright > 0.9f)
+				{
+					// a quick tap: lifted before the dwell, without sliding
+					Tap(dwell, "lifted");
+				}
+				end = slid ? "a slide" : tapped ? "a tap" : "nothing (" + (travel > Plugin.WatchTapTravel3.Value * 0.01f ? "moved too far for a tap" : "the display not lit") + ")";
 			}
 			if (end != null)
 			{
@@ -1811,25 +1818,30 @@ internal static partial class Watch
 				TouchStop.Fired(Hand.Main);
 				Plugin.L.LogInfo("Watch: slid " + (drag * 100f).ToString("F1") + " cm: " + (page == 0 ? "the tracked quest" : page == 1 ? "the active effects" : "the wallet"));
 			}
-			else if (!slid && !tapped && dwell >= Plugin.WatchTapDwell.Value && travel <= Plugin.WatchTapTravel2.Value * 0.01f && bright > 0.9f)
+			else if (!slid && !tapped && dwell >= Plugin.WatchTapDwell.Value && travel <= Plugin.WatchTapTravel3.Value * 0.01f && bright > 0.9f)
 			{
-				tapped = true;
-				TouchStop.Fired(Hand.Main);
-				if (listUp)
-				{
-					// a tap while the pick-up list shows only clears it
-					ClearPickups();
-				}
-				else
-				{
-					open = !open;
-					Controls.Haptic(Hand.Off, 0.2f, 0.03f);
-				}
-				Plugin.L.LogInfo("Watch: a tap (" + dwell.ToString("F2") + " s on the glass, " + (travel * 100f).ToString("F1") + " cm sideways): " + (listUp ? "pick-up list cleared" : "pages " + (open ? "shown" : "hidden")));
+				Tap(dwell, "on the glass");
 			}
 			break;
 		}
 		touching = contact == Contact.On;
+	}
+
+	private static void Tap(float dwell, string how)
+	{
+		tapped = true;
+		TouchStop.Fired(Hand.Main);
+		if (listUp)
+		{
+			// a tap while the pick-up list shows only clears it
+			ClearPickups();
+		}
+		else
+		{
+			open = !open;
+			Controls.Haptic(Hand.Off, 0.2f, 0.03f);
+		}
+		Plugin.L.LogInfo("Watch: a tap (" + how + ", " + dwell.ToString("F2") + " s on the glass, " + (travel * 100f).ToString("F1") + " cm sideways): " + (listUp ? "pick-up list cleared" : "pages " + (open ? "shown" : "hidden")));
 	}
 
 	// ---- the pages over the watch ----
@@ -1980,7 +1992,15 @@ internal static partial class Watch
 		{
 			return;
 		}
-		bc.ToggleBuffTip();
+		ownToggle = true;
+		try
+		{
+			bc.ToggleBuffTip();
+		}
+		finally
+		{
+			ownToggle = false;
+		}
 		buffOpenedByUs = true;
 	}
 
@@ -2026,11 +2046,41 @@ internal static partial class Watch
 		{
 			h.Patch(AccessTools.Method(typeof(BuffTip), "Update"), prefix: new HarmonyMethod(typeof(Watch), nameof(BuffTipPre)));
 			h.Patch(AccessTools.Method(typeof(BuffTip), "StopMovementTask"), prefix: new HarmonyMethod(typeof(Watch), nameof(BuffTipPre)));
+			h.Patch(AccessTools.Method(typeof(BuffContent), "ToggleBuffTip"), prefix: new HarmonyMethod(typeof(Watch), nameof(ToggleBuffTipPre)));
 			PatchNotes(h);
 		}
 		catch (Exception ex)
 		{
 			Plugin.L.LogWarning("Watch: the effects list's patches not installed: " + ex.Message);
+		}
+	}
+
+	// The game's own opening and closing of the effects list (BuffContent.ToggleBuffTip: the HUD's "Tooltip"
+	// command, which its gamepad shortcut sends, and BuffTip.Update closing it when you walk) while the list is on the
+	// watch: left out, so the list shows only on the watch's effects page (OpenBuffs / CloseBuffs toggle it themselves).
+	// Each one is logged with the d-pad buttons held at that moment, to name the shortcut.
+	private static bool ownToggle;
+
+	private static bool ToggleBuffTipPre(BuffContent __instance)
+	{
+		try
+		{
+			if (ownToggle || __instance == null)
+			{
+				return true;
+			}
+			BuffTip bt = __instance.BuffTip;
+			Transform p = bt != null ? bt.transform.parent : null;
+			bool onWatch = p != null && buffHolder != null && !buffHolder.WasCollected && p.Pointer == buffHolder.Pointer;
+			int b = FrameControls.Buttons;
+			string pad = ((b & 0x0001) != 0 ? " up" : "") + ((b & 0x0002) != 0 ? " down" : "") + ((b & 0x0004) != 0 ? " left" : "") + ((b & 0x0008) != 0 ? " right" : "");
+			Plugin.L.LogInfo("Watch: the game " + (bt != null && bt.gameObject.activeSelf ? "closing" : "opening") + " its effects list (d-pad held:" + (pad.Length > 0 ? pad : " none")
+				+ "; the watch " + (open ? "showing page " + page : "closed") + "): " + (onWatch ? "left out, the list is on the watch's effects page" : "let through, the list is not on the watch"));
+			return !onWatch;
+		}
+		catch
+		{
+			return true;
 		}
 	}
 
@@ -2057,7 +2107,15 @@ internal static partial class Watch
 		BuffContent bc = hud != null && !hud.WasCollected ? hud._buffContent : null;
 		if (bc != null && bc.BuffTip != null && bc.BuffTip.gameObject.activeSelf)
 		{
-			bc.ToggleBuffTip();
+			ownToggle = true;
+			try
+			{
+				bc.ToggleBuffTip();
+			}
+			finally
+			{
+				ownToggle = false;
+			}
 		}
 	}
 }
