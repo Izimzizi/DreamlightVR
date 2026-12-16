@@ -538,6 +538,7 @@ internal static partial class Watch
 
 	private const float MinText = 4.2f;
 	private static float mmPerPx = 0.18f, scroll, scrollMax, scrollStep;
+	private static bool atEnd;
 	private static TextMeshProUGUI moreUp, moreDown;
 
 	private static void MoreMark(ref TextMeshProUGUI t, string mark, float y, bool on)
@@ -557,6 +558,7 @@ internal static partial class Watch
 	{
 		float was = scroll;
 		scroll = Mathf.Clamp(scroll + dir * scrollStep, 0f, scrollMax);
+		atEnd = scroll >= scrollMax - 0.5f;
 		Plugin.L.LogInfo("Watch: slid " + (dir > 0 ? "up" : "down") + " on the page: " + (scroll == was ? "at its " + (dir > 0 ? "end" : "top") : "moved to " + scroll.ToString("F0") + " of " + scrollMax.ToString("F0") + " px"));
 		ArmPageLayout();
 	}
@@ -570,6 +572,12 @@ internal static partial class Watch
 		foreach (Graphic g in h.GetComponentsInChildren<Graphic>(false))
 		{
 			if (g == null || !g.enabled || g.color.a <= 0.01f)
+			{
+				continue;
+			}
+			// the effects list from its first row: the game's panel has an empty band over the rows, which left a
+			// gap over a lone effect (watch45's rig pictures)
+			if (h == buffHolder && g.GetComponentInParent<BuffItem>() == null)
 			{
 				continue;
 			}
@@ -630,8 +638,12 @@ internal static partial class Watch
 		else
 		{
 			scrollMax = drawnH - roomH;
-			scrollStep = roomH * 0.6f;
-			scroll = Mathf.Clamp(scroll, 0f, scrollMax);
+			// a screenful less a line per slide, so the last line seen stays in sight (0.6 took 15 slides through
+			// six long effects in the rig)
+			scrollStep = roomH * 0.85f;
+			// at the end it stays at the end: the game's list changes its height by a few dozen px from frame to
+			// frame (timers), which left the last line half under the screen's edge (watch46's rig, ten effects)
+			scroll = atEnd && scroll > 0f ? scrollMax : Mathf.Clamp(scroll, 0f, scrollMax);
 			// its top at the room's top, moved up by the scroll
 			h.anchoredPosition = new Vector2(-(x0 + x1) * 0.5f * sc, centreY + roomH * 0.5f - y1 * sc + scroll);
 			above = scroll > 0.5f;
@@ -724,60 +736,71 @@ internal static partial class Watch
 	/// <summary>The test rig's stand-in of no effects: the page as the game shows it with none.</summary>
 	internal static bool TestNoEffects;
 
-	private static readonly System.Collections.Generic.List<GameObject> testEffects = new System.Collections.Generic.List<GameObject>();
+	private static System.Collections.Generic.List<BuffItemModel> realEffects;
 
-	/// <summary>The test rig only: the effects page made to show n rows by copying (or hiding) the game's own rows,
-	/// nothing in the game's effects changed; -1 puts it back.</summary>
-	internal static string TestEffects(int n)
+	/// <summary>The test rig only: the effects page built by the game from n stand-in entries (copies of the active
+	/// ones, with a long description when asked), put into the list the page is built from and laid out by the
+	/// game itself (copies of the drawn rows never laid out as rows: the game places only its own). The effects in
+	/// the save are not touched; -1 puts the real entries back.</summary>
+	internal static string TestEffects(int n, bool longText)
 	{
-		foreach (GameObject g in testEffects)
-		{
-			if (g != null && !g.WasCollected)
-			{
-				Object.Destroy(g);
-			}
-		}
-		testEffects.Clear();
 		if (!pieces.TryGetValue("buffs", out Piece p) || p.T == null || p.T.WasCollected)
 		{
 			return "FAIL stand-in effects: the effects list isn't on the page (open the effects page first)";
 		}
 		BuffTip bt = p.T.GetComponent<BuffTip>();
-		RectTransform box = bt != null ? bt._buffContainer : null;
-		if (box == null)
+		BuffContent content = Object.FindObjectOfType<BuffContent>();
+		if (bt == null || bt.Model == null || content == null)
 		{
-			return "FAIL stand-in effects: no effects container";
+			return "FAIL stand-in effects: no effects list or HUD button";
 		}
-		var rows = new System.Collections.Generic.List<Transform>();
-		for (int i = 0; i < box.childCount; i++)
+		var set = bt.Model.BuffItemModels;
+		if (realEffects == null)
 		{
-			Transform c = box.GetChild(i);
-			if (c.GetComponent<BuffItem>() != null)
+			realEffects = new System.Collections.Generic.List<BuffItemModel>();
+			foreach (BuffItemModel m in set)
 			{
-				rows.Add(c);
+				realEffects.Add(m);
 			}
 		}
-		if (rows.Count == 0)
+		if (realEffects.Count == 0)
 		{
-			return "FAIL stand-in effects: no effect rows to copy (none active in the save)";
+			return "FAIL stand-in effects: none active in the save to copy";
 		}
-		for (int i = 0; i < rows.Count; i++)
-		{
-			rows[i].gameObject.SetActive(n < 0 || i < n);
-		}
-		for (int i = rows.Count; i < n; i++)
-		{
-			GameObject g = Object.Instantiate(rows[i % rows.Count].gameObject, box);
-			g.name = "VR_TestEffect" + i;
-			g.SetActive(true);
-			testEffects.Add(g);
-		}
-		LayoutRebuilder.ForceRebuildLayoutImmediate(box);
+		set.Clear();
 		TestNoEffects = n == 0;
+		if (n < 0)
+		{
+			foreach (BuffItemModel m in realEffects)
+			{
+				set.Add(m);
+			}
+			realEffects = null;
+		}
+		for (int i = 0; i < n; i++)
+		{
+			BuffItemModel src = realEffects[i % realEffects.Count];
+			var m = new BuffItemModel();
+			m.TitleStringID = src.TitleStringID;
+			m.DescriptionStringID = longText ? null : src.DescriptionStringID;
+			m.DescriptionText = longText ? "Stand-in " + (i + 1) + ": a long description that runs over several lines, to show how the page "
+				+ "wraps it inside the screen and slides through it." : src.DescriptionText;
+			m.Percentage = src.Percentage;
+			m.IconAddress = src.IconAddress;
+			m.EndTime = src.EndTime;
+			m.NumberOfUsesLeft = src.NumberOfUsesLeft;
+			m.UseCountDownTimerStyle = src.UseCountDownTimerStyle;
+			m.UseGoldenVisuals = src.UseGoldenVisuals;
+			m.TextDict = src.TextDict;
+			m.ImageAddressDict = src.ImageAddressDict;
+			set.Add(m);
+		}
+		bt.RefreshDisplay(content, bt._topPositionPlaceholder);
+		scroll = 0f;
 		if (n != 0 && buffHolder != null)
 		{
 			buffHolder.gameObject.SetActive(true);
 		}
-		return n < 0 ? "stand-in effects off" : "stand-in effects: " + n + " rows (" + rows.Count + " of the game's, " + testEffects.Count + " copies)";
+		return n < 0 ? "stand-in effects off (" + set.Count + " real)" : "stand-in effects: " + n + " entries" + (longText ? ", long descriptions" : "") + ", " + bt._buffItems.Count + " rows built by the game";
 	}
 }

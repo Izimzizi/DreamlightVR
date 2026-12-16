@@ -1,0 +1,185 @@
+# armband-effects: the effects page built by the game from 1, 3 and 6 or 10 long stand-in effects, slid to the end and back
+head 0 1.2 0 0 0
+hand R 0.25 -0.55 0.05 0 0 0
+hand L -0.25 -0.55 0.05 0 0 0
+presstill world A 4 240
+wait 3
+stick R 1 0 0.3
+wait 0.6
+stick R 1 0 0.3
+wait 0.6
+stick R 1 0 0.3
+wait 0.6
+stick R 1 0 0.3
+wait 1
+head 0 1.2 0 0 35
+hand L -0.08 -0.30 0.30 0 90 -90
+wait 2
+armpage 1
+wait 1
+standin effects 1
+wait 1.5
+armpage 1
+capture fx1
+check armband
+standin effects 3
+wait 1.5
+armpage 1
+capture fx3
+check armband
+standin effects 1 long
+wait 1.5
+armpage 1
+capture fx1_long
+check armband
+standin effects 6 long
+wait 1.5
+capture fx6_long
+slide arm:0,-1.5 arm:0,1.5 1.2
+wait 1
+expect armpage 1
+capture fx6L_d1
+slide arm:0,-1.5 arm:0,1.5 1.2
+wait 1
+expect armpage 1
+capture fx6L_d2
+slide arm:0,-1.5 arm:0,1.5 1.2
+wait 1
+expect armpage 1
+capture fx6L_d3
+slide arm:0,-1.5 arm:0,1.5 1.2
+wait 1
+expect armpage 1
+capture fx6L_d4
+slide arm:0,-1.5 arm:0,1.5 1.2
+wait 1
+expect armpage 1
+capture fx6L_d5
+slide arm:0,-1.5 arm:0,1.5 1.2
+wait 1
+expect armpage 1
+capture fx6L_d6
+slide arm:0,-1.5 arm:0,1.5 1.2
+wait 1
+expect armpage 1
+capture fx6L_d7
+slide arm:0,-1.5 arm:0,1.5 1.2
+wait 1
+expect armpage 1
+capture fx6L_d8
+slide arm:0,-1.5 arm:0,1.5 1.2
+wait 1
+expect armpage 1
+capture fx6L_d9
+slide arm:0,-1.5 arm:0,1.5 1.2
+wait 1
+expect armpage 1
+capture fx6L_d10
+slide arm:0,-1.5 arm:0,1.5 1.2
+wait 1
+expect armpage 1
+capture fx6L_d11
+slide arm:0,-1.5 arm:0,1.5 1.2
+wait 1
+expect armpage 1
+capture fx6L_d12
+slide arm:0,-1.5 arm:0,1.5 1.2
+wait 1
+expect armpage 1
+capture fx6L_d13
+slide arm:0,-1.5 arm:0,1.5 1.2
+wait 1
+expect armpage 1
+capture fx6L_d14
+check armband
+slide arm:0,1.5 arm:0,-1.5 1.2
+wait 1
+capture fx6L_u1
+slide arm:0,1.5 arm:0,-1.5 1.2
+wait 1
+capture fx6L_u2
+slide arm:0,1.5 arm:0,-1.5 1.2
+wait 1
+capture fx6L_u3
+standin effects 10 long
+wait 1.5
+capture fx10_long
+slide arm:0,-1.5 arm:0,1.5 1.2
+wait 0.8
+capture fx10L_d1
+slide arm:0,-1.5 arm:0,1.5 1.2
+wait 0.8
+capture fx10L_d2
+slide arm:0,-1.5 arm:0,1.5 1.2
+wait 0.8
+capture fx10L_d3
+slide arm:0,-1.5 arm:0,1.5 1.2
+wait 0.8
+capture fx10L_d4
+slide arm:0,-1.5 arm:0,1.5 1.2
+wait 0.8
+capture fx10L_d5
+slide arm:0,-1.5 arm:0,1.5 1.2
+wait 0.8
+capture fx10L_d6
+slide arm:0,-1.5 arm:0,1.5 1.2
+wait 0.8
+capture fx10L_d7
+slide arm:0,-1.5 arm:0,1.5 1.2
+wait 0.8
+capture fx10L_d8
+slide arm:0,-1.5 arm:0,1.5 1.2
+wait 0.8
+capture fx10L_d9
+slide arm:0,-1.5 arm:0,1.5 1.2
+wait 0.8
+capture fx10L_d10
+slide arm:0,-1.5 arm:0,1.5 1.2
+wait 0.8
+capture fx10L_d11
+slide arm:0,-1.5 arm:0,1.5 1.2
+wait 0.8
+capture fx10L_d12
+slide arm:0,-1.5 arm:0,1.5 1.2
+wait 0.8
+capture fx10L_d13
+slide arm:0,-1.5 arm:0,1.5 1.2
+wait 0.8
+capture fx10L_d14
+slide arm:0,-1.5 arm:0,1.5 1.2
+wait 0.8
+capture fx10L_d15
+slide arm:0,-1.5 arm:0,1.5 1.2
+wait 0.8
+capture fx10L_d16
+slide arm:0,-1.5 arm:0,1.5 1.2
+wait 0.8
+capture fx10L_d17
+slide arm:0,-1.5 arm:0,1.5 1.2
+wait 0.8
+capture fx10L_d18
+slide arm:0,-1.5 arm:0,1.5 1.2
+wait 0.8
+capture fx10L_d19
+slide arm:0,-1.5 arm:0,1.5 1.2
+wait 0.8
+capture fx10L_d20
+slide arm:0,-1.5 arm:0,1.5 1.2
+wait 0.8
+capture fx10L_d21
+slide arm:0,-1.5 arm:0,1.5 1.2
+wait 0.8
+capture fx10L_d22
+slide arm:0,-1.5 arm:0,1.5 1.2
+wait 0.8
+capture fx10L_d23
+slide arm:0,-1.5 arm:0,1.5 1.2
+wait 0.8
+capture fx10L_d24
+expect armpage 1
+check armband
+standin effects off
+wait 1
+armpage 0
+log arm11 done
+quit

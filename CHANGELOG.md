@@ -100,6 +100,9 @@ becomes that version's section, and the release notes on GitHub are taken from i
   a row as fit; a long tracked quest or duty wraps and ends with "..."; an effect's description wraps inside the
   screen. The test rig confirms the armband page (or the open menu) before each step, and the double page turns it
   showed were its own fingertip, measured on the wrong hand mid-slide.)
+  (watch46: the effects page starts at its first effect, without the game's empty band over it that left a gap
+  over a lone effect; a slide moves most of a screenful; at the end of a long list the last line stays in full
+  view. Checked in the rig with 1, 3, 6 and 10 stand-in effects, short and long, built by the game itself.)
 
 - **Items fly into the backpack** (`[UI] BackpackGainFlight`, on): an item you gain (picked up, harvested, fished,
   given, a reward) flies as its 3D model from your hand over your shoulder into the bag, with a light buzz; several

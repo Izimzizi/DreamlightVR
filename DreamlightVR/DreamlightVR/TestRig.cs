@@ -27,7 +27,7 @@ namespace DreamlightVR;
 //   garment ID|0|off  (on the mod's body copy only)     rebuild  (the arm display measured and built again)
 //   expect menu NAME|none     expect home     expect armpage N     state
 //   armpage N  (slides until the armband shows page N, else FAIL)     menu NAME|none  (else FAIL and the run stops)
-//   standin TEXT...|off  (the tracker page's text)     standin effects N|off  (N effect rows, copies of the game's)
+//   standin TEXT...|off  (the tracker page's text)     standin effects N [long]|off  (N stand-in entries the game lays out)
 internal static class TestRig
 {
 	public static bool Running { get; private set; }
@@ -304,7 +304,7 @@ internal static class TestRig
 			if (a[1] == "effects")
 			{
 				// standin effects N|off: the effects page with N rows (copies of the game's), test mode only
-				Line(Watch.TestEffects(a[2] == "off" ? -1 : int.Parse(a[2])));
+				Line(Watch.TestEffects(a[2] == "off" ? -1 : int.Parse(a[2]), a.Length > 3 && a[3] == "long"));
 				break;
 			}
 			StandIn = a[1] == "off" ? null : string.Join(" ", a, 1, a.Length - 1);
