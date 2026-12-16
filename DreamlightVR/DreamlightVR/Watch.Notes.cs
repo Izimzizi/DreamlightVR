@@ -563,8 +563,8 @@ internal static partial class Watch
 			badge.SetParent(spot, false);
 		}
 		badge.gameObject.SetActive(true);
-		float d = faceHalfW * 0.9f;
-		badge.localPosition = new Vector3(faceHalfW * 0.55f, faceHalfH - faceHalfW * 0.6f, -0.0005f);
+		float d = DotUnit * 0.9f;
+		badge.localPosition = DotPlace(true);
 		badge.localRotation = Quaternion.identity;
 		badge.localScale = new Vector3(d, d, d);
 		badgeText.text = count > 1 ? (count > 9 ? "9+" : count.ToString()) : "";

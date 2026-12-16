@@ -203,6 +203,13 @@ internal static partial class SettingsMenu
 			Step = dir => Apply(() => Watch.NextModel(dir)),
 			Press = () => Apply(() => Watch.NextModel(1)),
 		});
+		Options("  arm display", Plugin.ArmDisplay, "Armband: a small slate floating over the back of your forearm, over any sleeve. Watch: the watch on your wrist.");
+		Heading("The armband slate");
+		Toggle("  on a strap", Plugin.ArmbandStrap, "A band round your arm under it; off: it floats over the forearm alone.");
+		Slider("  along the arm, toward the elbow (cm)", Plugin.ArmbandAlong, 0.5f, -8f, 8f, "0.0");
+		Slider("  round the arm (degrees)", Plugin.ArmbandRound, 5f, -120f, 120f, "0");
+		Slider("  lift above the cloth (cm)", Plugin.ArmbandLift, 0.1f, 0f, 4f, "0.0");
+		Slider("  size", Plugin.ArmbandSize, 0.05f, 0.5f, 1.6f, "0.00");
 		Heading("The watch on your forearm");
 		Slider("  follows the forearm's twist (%)", Plugin.WatchTwistFollow, 5f, 0f, 200f, "0");
 		Slider("  turn round the forearm (degrees)", Plugin.WatchRoll, 2f, -90f, 90f, "0");
@@ -221,11 +228,11 @@ internal static partial class SettingsMenu
 		Toggle("Tablet at the left hip", Plugin.Tablet, "Grip at your left hip with the off hand to take it; let go and it flies back. Its buttons open the game's menus on it.");
 		Slider("  tablet size (m wide)", Plugin.TabletWidth, 0.01f, 0.25f, 0.45f, "0.00");
 		Toggle("  show it at the hip", Plugin.TabletAtHip, "The tablet at your left hip while you aren't holding it.");
-		Slider("  held: tipped back (degrees)", Plugin.TabletTilt3, 2f, -60f, 60f, "0");
+		Slider("  held: tipped back (degrees)", Plugin.TabletTilt3, 2f, -90f, 90f, "0");
 		Slider("  held: turned round the edge (degrees)", Plugin.TabletGripTurn2, 2f, -90f, 90f, "0");
 		Slider("  grip: edge out of the fist (cm)", Plugin.TabletGripPalm2, 0.1f, -4f, 4f, "0.0");
 		Slider("  grip: toward its back (cm)", Plugin.TabletGripAlong2, 0.1f, -4f, 4f, "0.0");
-		Slider("  grip: height on the edge", Plugin.TabletGripHeight, 0.02f, -0.45f, 0.45f, "0.00");
+		Slider("  grip: height on the edge", Plugin.TabletGripHeight, 0.02f, -0.25f, 0.65f, "0.00");
 		Slider("  button pictures in menus on it", Plugin.TabletButtonPictures, 0.1f, 1f, 3f, "0.0");
 		Slider("  grab spot: below your head (m)", Plugin.TabletGrabBelow, 0.01f, 0.25f, 0.9f, "0.00");
 		Slider("  grab spot: left of your head (m)", Plugin.TabletGrabLeft, 0.01f, -0.1f, 0.5f, "0.00");

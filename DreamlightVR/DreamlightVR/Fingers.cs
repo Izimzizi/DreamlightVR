@@ -420,11 +420,11 @@ internal static class Fingers
 			HeldItem.GripFrame gf = HeldItem.Grip(bone);
 			if (gf != null && gf.Ok)
 			{
-				palm = global::DreamlightVR.Tablet.InTablet(bone.position + bone.rotation * gf.G);
+				palm = global::DreamlightVR.Tablet.InTabletFromBone(bone, bone.position + bone.rotation * gf.G);
 			}
 			Plugin.L.LogInfo("Fingers on the tablet: pose " + PoseNames[(int)tk] + ", curl thumb " + h.Thumb.ToString("F2") + " / index " + h.Index.ToString("F2") + " / others " + h.Middle.ToString("F2")
-				+ "; thumb tip " + global::DreamlightVR.Tablet.InTablet(Tip(h, 1)) + "; index tip " + global::DreamlightVR.Tablet.InTablet(Tip(h, 3)) + "; middle tip "
-				+ global::DreamlightVR.Tablet.InTablet(Tip(h, 5)) + "; the middle of the fist " + palm + " (pads stop " + (TabletPad * 100f).ToString("F1") + " cm out)");
+				+ "; thumb tip " + global::DreamlightVR.Tablet.InTabletFromBone(bone, Tip(h, 1)) + "; index tip " + global::DreamlightVR.Tablet.InTabletFromBone(bone, Tip(h, 3)) + "; middle tip "
+				+ global::DreamlightVR.Tablet.InTabletFromBone(bone, Tip(h, 5)) + "; the middle of the fist " + palm + " (pads stop " + (TabletPad * 100f).ToString("F1") + " cm out)");
 		}
 		if (onHandle)
 		{

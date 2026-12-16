@@ -735,6 +735,7 @@ internal static partial class FullBody
 			+ ", eyes " + (gameEyeL != null && gameEyeR != null ? "yes" : "no") + ", body turn " + (gameBody != null ? gameBody.name : "-")
 			+ "; built in a menu " + Game.InMenu + ", cutscene " + Game.CutsceneOn + ", equipped " + EquippedName());
 		SleeveRecord();
+		Builds++;
 	}
 
 	// The rig has one bone for the middle, ring and little fingers (Finger2) beside the index (Finger1); some skin

@@ -50,8 +50,14 @@ internal static partial class Tablet
 
 	// ---- placing ----
 
+	// The pose you tuned in watch40 (TabletTilt3 60, TabletGripHeight -0.2, the others 0), built in: with every grip
+	// slider at 0 the tablet sits where it sat for you then; the sliders move it from there.
+	private const float BaseTilt = 60f, BaseHeight = -0.2f;
+
 	// the grip point on the model: its edge, at the grip height, half way through
-	private static Vector3 GripLocal => new Vector3(bodyL, (bodyB + bodyT) * 0.5f + (bodyT - bodyB) * Mathf.Clamp(Plugin.TabletGripHeight.Value, -0.45f, 0.45f), (faceZ + backZ) * 0.5f);
+	private static Vector3 GripLocal => GripAt(BaseHeight + Plugin.TabletGripHeight.Value);
+
+	private static Vector3 GripAt(float height) => new Vector3(bodyL, (bodyB + bodyT) * 0.5f + (bodyT - bodyB) * Mathf.Clamp(height, -0.45f, 0.45f), (faceZ + backZ) * 0.5f);
 
 	// where that point sits from the hand's grip point (the middle of the fist), in the hand's grip frame (x the palm's
 	// way, z the knuckles'): the slab through the middle of the fist, its edge against the palm (1.5 cm back, a
@@ -66,11 +72,27 @@ internal static partial class Tablet
 		HeldItem.GripPoseOn(true, out Vector3 g, out Quaternion w);
 		// the tablet in the hand's frame: its right the palm's way, its up along the grip line, its back the knuckles'
 		// way; then turned round its edge and tipped back (both round the grip point)
-		Quaternion rot = w * Quaternion.AngleAxis(Plugin.TabletGripTurn2.Value, Vector3.up) * Quaternion.AngleAxis(Plugin.TabletTilt3.Value, Vector3.right);
+		Quaternion rot = w * Quaternion.AngleAxis(BaseTilt, Vector3.right) * Quaternion.AngleAxis(Plugin.TabletGripTurn2.Value, Vector3.up) * Quaternion.AngleAxis(Plugin.TabletTilt3.Value, Vector3.right);
 		Vector3 at = g + w * GripFromHand * S;
 		root.SetPositionAndRotation(at - rot * GripLocal, rot);
 		PlaceModel();
+		if (!poseChecked)
+		{
+			// proof that nothing moved: watch40's path with your values (tilt 60, height -0.2) and this path with the
+			// sliders at 0, the tablet's middle and turn in the hand's frame
+			poseChecked = true;
+			Quaternion oldRot = w * Quaternion.AngleAxis(0f, Vector3.up) * Quaternion.AngleAxis(60f, Vector3.right);
+			Vector3 oldPos = at - oldRot * GripAt(-0.2f);
+			Quaternion newRot = w * Quaternion.AngleAxis(BaseTilt, Vector3.right) * Quaternion.AngleAxis(0f, Vector3.up) * Quaternion.AngleAxis(0f, Vector3.right);
+			Vector3 newPos = at - newRot * GripAt(BaseHeight);
+			Quaternion iw = Quaternion.Inverse(w);
+			Plugin.L.LogInfo("Tablet: in the hand, watch40's path with your values: at " + (iw * (oldPos - g) / S * 100f).ToString("F2") + " cm, turned " + (iw * oldRot).eulerAngles.ToString("F1")
+				+ "; the new defaults: at " + (iw * (newPos - g) / S * 100f).ToString("F2") + " cm, turned " + (iw * newRot).eulerAngles.ToString("F1")
+				+ " (" + ((oldPos - newPos).magnitude < 1e-5f && Quaternion.Angle(oldRot, newRot) < 0.01f ? "the same" : "DIFFERENT") + ")");
+		}
 	}
+
+	private static bool poseChecked;
 
 	// at the hip, the way the hand reaching down takes it: its grip edge at the grab spot, the body hanging down,
 	// the front toward you (the back with its star outward)
@@ -161,11 +183,50 @@ internal static partial class Tablet
 			return false;
 		}
 		Vector3 g = GripLocal;
-		frontAt = model.TransformPoint(new Vector3(g.x, g.y, faceZ));
-		backAt = model.TransformPoint(new Vector3(g.x, g.y, backZ));
-		frontOut = -model.forward;
-		backOut = model.forward;
+		// The fingers posed are the game's hand bones, not the drawn hand: in first person the drawn body is a clone
+		// whose hand is put on the controller, the game's skeleton stays elsewhere (watch40's record: the middle of
+		// the fist 56 to 66 cm from the tablet, every curl 0). So the faces are taken into the game bone's space from
+		// where its hand is drawn (HeldItem.HandTarget), as a tool's handle is (HeldItem.HandleFor).
+		if (!ToBone(bone, out Matrix4x4 m))
+		{
+			return false;
+		}
+		frontAt = m.MultiplyPoint3x4(model.TransformPoint(new Vector3(g.x, g.y, faceZ)));
+		backAt = m.MultiplyPoint3x4(model.TransformPoint(new Vector3(g.x, g.y, backZ)));
+		frontOut = m.MultiplyVector(-model.forward).normalized;
+		backOut = m.MultiplyVector(model.forward).normalized;
 		return true;
+	}
+
+	// from the world where the hand is drawn to the world where the game's bone is: through the bone's space (the
+	// drawn hand's target pose, mirrored across its thumb plane when the hand is drawn mirrored)
+	private static bool ToBone(Transform bone, out Matrix4x4 m)
+	{
+		m = Matrix4x4.identity;
+		if (!HeldItem.HandTarget(bone, out Vector3 p, out Quaternion r))
+		{
+			return false;
+		}
+		Matrix4x4 toLocal = Matrix4x4.TRS(p, r, Vector3.one).inverse;
+		Matrix4x4 fromLocal = Matrix4x4.TRS(bone.position, bone.rotation, Vector3.one);
+		Matrix4x4 mirror = Matrix4x4.identity;
+		HeldItem.GripFrame gf = HeldItem.Grip(bone);
+		if (HeldItem.Mirrored(bone) && gf != null && gf.Ok)
+		{
+			Vector3 n = gf.T.normalized;
+			// I - 2 n n^T
+			mirror.m00 = 1f - 2f * n.x * n.x; mirror.m01 = -2f * n.x * n.y; mirror.m02 = -2f * n.x * n.z;
+			mirror.m10 = -2f * n.y * n.x; mirror.m11 = 1f - 2f * n.y * n.y; mirror.m12 = -2f * n.y * n.z;
+			mirror.m20 = -2f * n.z * n.x; mirror.m21 = -2f * n.z * n.y; mirror.m22 = 1f - 2f * n.z * n.z;
+		}
+		m = fromLocal * mirror * toLocal;
+		return true;
+	}
+
+	/// <summary>Fingers' record: a point of the game's bone (world) where it is drawn, in the tablet's axes.</summary>
+	internal static string InTabletFromBone(Transform bone, Vector3 world)
+	{
+		return ToBone(bone, out Matrix4x4 m) ? InTablet(m.inverse.MultiplyPoint3x4(world)) : "-";
 	}
 
 	/// <summary>Fingers' record: a world point in the tablet's own axes (cm from the left edge's grip point: x along its
@@ -307,19 +368,21 @@ internal static partial class Tablet
 	// The lit shader isn't loaded when the tablet is first made on entering the world (watch38: the body was made
 	// 200 lines of log before the watch's clothing loaded, and stayed on the fallback): tried again every 2 s until
 	// it is found, by name, on the watch's material, or among the loaded shaders.
+	private static Material modelMatOn;
+
 	private static void RetryLit()
 	{
-		if (modelLit || Time.unscaledTime < litTryAt || model == null || model.WasCollected)
+		if (model == null || model.WasCollected)
 		{
 			return;
 		}
-		litTryAt = Time.unscaledTime + 2f;
-		if (LitShader() == null)
+		// (also found by the armband: SharedBody)
+		Material want = SharedBody();
+		if (!ReferenceEquals(want, modelMatOn))
 		{
-			return;
+			modelMatOn = want;
+			model.GetComponent<MeshRenderer>().sharedMaterial = want;
 		}
-		modelMat = null;
-		model.GetComponent<MeshRenderer>().sharedMaterial = BodyMaterial();
 	}
 
 	private static Shader LitShader()
@@ -589,6 +652,26 @@ internal static partial class Tablet
 					Quad(Vert(new Vector3(A.l.P[i].x, A.l.P[i].y, A.z), nAi, s), Vert(new Vector3(A.l.P[j].x, A.l.P[j].y, A.z), nAj, s),
 						Vert(new Vector3(B.l.P[j].x, B.l.P[j].y, B.z), nBj, s), Vert(new Vector3(B.l.P[i].x, B.l.P[i].y, B.z), nBi, s), nAi + nAj + nBi + nBj);
 				}
+			}
+		}
+
+		// a band round a line along x (at y 0, z zc) from x0 to x1: its outside at radius r, its inside r - t, its edges
+		public void Band(float x0, float x1, float zc, float r, float t, Swatch s)
+		{
+			const int Steps = 48;
+			float ri = r - t;
+			for (int k = 0; k < Steps; k++)
+			{
+				float a0 = 360f * k / Steps * Mathf.Deg2Rad, a1 = 360f * (k + 1) / Steps * Mathf.Deg2Rad;
+				// a = 0 toward the slab (-z from the line)
+				Vector3 d0 = new Vector3(0f, Mathf.Sin(a0), -Mathf.Cos(a0)), d1 = new Vector3(0f, Mathf.Sin(a1), -Mathf.Cos(a1));
+				Vector3 c = new Vector3(0f, 0f, zc);
+				Vector3 o0 = c + d0 * r, o1 = c + d1 * r, i0 = c + d0 * ri, i1 = c + d1 * ri;
+				Vector3 X0 = new Vector3(x0, 0f, 0f), X1 = new Vector3(x1, 0f, 0f);
+				Quad(Vert(o0 + X0, d0, s), Vert(o1 + X0, d1, s), Vert(o1 + X1, d1, s), Vert(o0 + X1, d0, s), d0 + d1);
+				Quad(Vert(i0 + X0, -d0, s), Vert(i1 + X0, -d1, s), Vert(i1 + X1, -d1, s), Vert(i0 + X1, -d0, s), -(d0 + d1));
+				Quad(Vert(o0 + X0, Vector3.left, s), Vert(o1 + X0, Vector3.left, s), Vert(i1 + X0, Vector3.left, s), Vert(i0 + X0, Vector3.left, s), Vector3.left);
+				Quad(Vert(o0 + X1, Vector3.right, s), Vert(o1 + X1, Vector3.right, s), Vert(i1 + X1, Vector3.right, s), Vert(i0 + X1, Vector3.right, s), Vector3.right);
 			}
 		}
 

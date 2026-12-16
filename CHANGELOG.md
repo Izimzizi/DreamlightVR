@@ -79,6 +79,11 @@ becomes that version's section, and the release notes on GitHub are taken from i
   you with the controller pointing ahead (it was 90 degrees off); the VR settings are their own panel, no longer on
   the game's screen, so opening and closing them leaves the HUD alone; a slide on the watch may start up to 3 cm
   beside its face (Watch > "a slide may start this far outside").)
+  (watch41: the tablet's held pose you tuned (60 degrees tipped back, the grip 0.2 below the middle) is the default,
+  the sliders start from it at 0; the fingers close on the tablet in the hand you see; the armband slate: a small
+  slate floating over the back of the left forearm, over any sleeve, on an optional strap, the arm display instead of
+  the watch (Watch > "arm display": Armband / Watch), its screen always on with the energy bar along the top and
+  the pages under it.)
 
 - **Items fly into the backpack** (`[UI] BackpackGainFlight`, on): an item you gain (picked up, harvested, fished,
   given, a reward) flies as its 3D model from your hand over your shoulder into the bag, with a light buzz; several

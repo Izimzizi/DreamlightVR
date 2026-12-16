@@ -58,8 +58,8 @@ internal static partial class Watch
 			onlineDot.SetParent(spot, false);
 		}
 		onlineDot.gameObject.SetActive(true);
-		float d = faceHalfW * 0.45f;
-		onlineDot.localPosition = new Vector3(-faceHalfW * 0.6f, faceHalfH - faceHalfW * 0.45f, -0.0005f);
+		float d = DotUnit * 0.45f;
+		onlineDot.localPosition = DotPlace(false);
 		onlineDot.localRotation = Quaternion.identity;
 		onlineDot.localScale = new Vector3(d, d, d);
 	}
