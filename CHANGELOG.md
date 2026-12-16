@@ -68,6 +68,10 @@ becomes that version's section, and the release notes on GitHub are taken from i
   (watch37: finger buttons on the tablet (Tablet > "finger buttons on the tablet"): under a menu on it, a bar on its
   chin with Back, Home and a button for each of the menu's button hints, labelled with the game's text and our
   button picture; hold actions hold while the finger rests; on the map, zoom buttons.)
+  (watch38: the tablet is a solid model with a real grip (Tablet > "tablet model": Slate or Storybook): a slim navy
+  slab held by its left edge, or a hardcover book held by its spine, drawn with the game's lit shader; the thumb rests
+  on its front and the fingers on its back, each model with its own finger pose (orange / purple in the finger pose
+  editor); grip sliders on the Tablet page; it shows at your hip while you aren't holding it.)
 
 - **Items fly into the backpack** (`[UI] BackpackGainFlight`, on): an item you gain (picked up, harvested, fished,
   given, a reward) flies as its 3D model from your hand over your shoulder into the bag, with a light buzz; several

@@ -164,3 +164,10 @@ quest log, events, premium shop, settings, a conversation, storage, a stall shop
 - Step 3, later: tap a row to track, long press (the duties' hold-to-claim buttons: a plain tap is what a mouse
   click does on PC), drag and drop, map zoom.
 - The game's own phone / tablet model was not looked for in depth: the slab is ours (navy body, gold line).
+  (watch38: two models built in code, switched live with [UI] TabletModel: Slate, held by its left edge, and
+  Storybook, held by its spine. The hand holds it on its grip frame (HeldItem.GripPoseOn: the grip line along the
+  edge, the knuckles' way into the body, the front the palm's way); the slate's mid-plane 1.6 cm behind the middle of
+  the fist with its edge 0.8 cm into the palm, the book's spine round the middle of the fist like a handle; sliders
+  move it. The thumb closes until its pad meets the front, the fingers until theirs meet the back (Fingers, the
+  handle wrap with a face instead of a bar). Drawn with PBR/PBR Clothing: colour = _MainTex x _Tint, metallic and
+  smoothness from _MapsTex x and z, decals at uv1 (black); from its disassembly, .decomp/shaders/pbr_clothing.)

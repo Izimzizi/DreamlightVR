@@ -128,6 +128,7 @@ internal static partial class Tablet
 			}
 			state = State.Away;
 			Show(false);
+			ShowModel(false);
 			Glyphs(false);
 			return;
 		}
@@ -140,6 +141,7 @@ internal static partial class Tablet
 		switch (state)
 		{
 		case State.Away:
+			AtHip(hip, yaw);
 			Show(false);
 			if (near && Free())
 			{
@@ -152,7 +154,6 @@ internal static partial class Tablet
 				{
 					Plugin.L.LogInfo("Tablet: grip in the grab spot, " + FromHead(rig, hand.position, hip, yaw));
 					Make();
-					TakeTurn(rig, hand);
 					lastSpot = ScreenPlace.Spot.Off;
 					state = State.Held;
 					Controls.Haptic(Hand.Off, 0.35f, 0.04f);
@@ -176,6 +177,7 @@ internal static partial class Tablet
 		case State.Held:
 			Place(rig, hand);
 			Show(true);
+			ShowModel(true);
 			bool menu = ScreenPlace.Current == ScreenPlace.Spot.Tablet;
 			// over the VR screen, except when the screen is on it: the screen elsewhere (the flat HUD 1.6 m away, a
 			// panel) was drawn over the home page in watch32 (a renderer's sorting order counts before distance, and
@@ -201,6 +203,7 @@ internal static partial class Tablet
 			}
 			ActionBar(menu);
 			HomeButton(menu);
+			BodySolid();
 			if (!Controls.Held(Hand.Off, Btn.Grip))
 			{
 				Plugin.L.LogInfo("Tablet: let go, back to the hip" + (ScreenPlace.Current == ScreenPlace.Spot.Tablet ? " (its menu closed)" : ""));
@@ -218,10 +221,20 @@ internal static partial class Tablet
 			}
 			break;
 		case State.Back:
-			// a short fly back to the hip, shrinking into it
+			// a short fly back to the hip: into its place there (or shrinking into the grab spot, not shown at the hip)
 			float e = Mathf.Clamp01((Time.unscaledTime - backStart) / 0.18f);
-			root.SetPositionAndRotation(Vector3.Lerp(backFrom, hip, e * e), backRot);
-			root.localScale = Vector3.one * Scale() * (1f - e * 0.9f);
+			if (Plugin.TabletAtHip.Value)
+			{
+				HipPose(hip, yaw, out Vector3 hp, out Quaternion hr);
+				root.SetPositionAndRotation(Vector3.Lerp(backFrom, hp, e * e), Quaternion.Slerp(backRot, hr, e));
+			}
+			else
+			{
+				root.SetPositionAndRotation(Vector3.Lerp(backFrom, hip, e * e), backRot);
+				root.localScale = Vector3.one * Scale() * (1f - e * 0.9f);
+				ShowModel(false);
+			}
+			PlaceModel();
 			if (e >= 1f)
 			{
 				state = State.Away;
@@ -305,35 +318,9 @@ internal static partial class Tablet
 
 	private static float Scale() => Mathf.Clamp(Plugin.TabletWidth.Value, 0.2f, 0.6f) * VRRig.S / (Width + 2f * Bezel);
 
-	// Held at its lower left corner like a thing in your hand: its turn in the hand is taken once, as you take it
-	// (its face then turned to your eyes), and from then on it turns only with the hand (watch33 turned it to your
-	// eyes every frame, so it turned in the hand as you turned your head). The tilt and the corner's place in the
-	// hand stay live settings, in the hand's space. Placed in the frame's pose update (FollowHand, from ScreenPlace),
-	// after the hands are read, so it doesn't trail the hand; the VR screen on it takes the same pose.
-	private static Quaternion inHand = Quaternion.identity;
-
-	private static void TakeTurn(VRRig rig, Transform hand)
-	{
-		float k = Scale();
-		Vector2 half = new Vector2((Width + 2f * Bezel) * 0.5f, (Height + Bezel + Chin) * 0.5f) * k;
-		Vector3 grip = Grip(hand);
-		Vector3 eye = rig.Head.position;
-		Quaternion rot = Quaternion.LookRotation(grip - eye, Vector3.up);
-		Vector3 to = grip + rot * new Vector3(half.x, half.y, 0f) - eye;
-		rot = Quaternion.LookRotation(to.sqrMagnitude > 1e-6f ? to : rig.Head.forward, Vector3.up);
-		inHand = Quaternion.Inverse(hand.rotation) * rot;
-	}
-
-	private static Vector3 Grip(Transform hand) => hand.position + hand.rotation * new Vector3(Plugin.TabletRight.Value, Plugin.TabletUp.Value, 0f) * 0.01f * VRRig.S;
-
-	private static void Place(VRRig rig, Transform hand)
-	{
-		float k = Scale();
-		Vector2 half = new Vector2((Width + 2f * Bezel) * 0.5f, (Height + Bezel + Chin) * 0.5f) * k;
-		Quaternion rot = hand.rotation * inHand * Quaternion.Euler(Plugin.TabletTilt.Value, 0f, 0f);
-		root.SetPositionAndRotation(Grip(hand) + rot * new Vector3(half.x, half.y, 0f), rot);
-		root.localScale = new Vector3(k, k, k);
-	}
+	// Held by its edge (Tablet.Model.cs): its pose in the hand is fixed, from the hand's grip frame, so it turns only with
+	// the hand (watch33 turned it to your eyes every frame). Placed in the frame's pose update (FollowHand, from
+	// ScreenPlace), after the hands are read, so it doesn't trail the hand; the VR screen on it takes the same pose.
 
 	/// <summary>ScreenPlace, in the frame's pose update: the held tablet put in the hand where it is now.</summary>
 	public static void FollowHand()
@@ -343,6 +330,24 @@ internal static partial class Tablet
 		{
 			Place(rig, rig.OffHand);
 		}
+	}
+
+	// [UI] TabletAtHip: the model at the hip while it isn't in your hand
+	private static void AtHip(Vector3 hip, Quaternion yaw)
+	{
+		if (!Plugin.TabletAtHip.Value)
+		{
+			ShowModel(false);
+			return;
+		}
+		Make();
+		float k = Scale();
+		root.localScale = new Vector3(k, k, k);
+		BuildModel();
+		HipPose(hip, yaw, out Vector3 p, out Quaternion r);
+		root.SetPositionAndRotation(p, r);
+		PlaceModel();
+		ShowModel(true);
 	}
 
 	private static void Show(bool on)
@@ -377,8 +382,7 @@ internal static partial class Tablet
 		g.interactable = false;
 		g.blocksRaycasts = false;
 		// a thin gold line round a navy body (the notices' band look)
-		Slab("Line", root, Vector2.zero, root.sizeDelta + new Vector2(8f, 8f), UiLook.GoldLine);
-		Slab("Body", root, Vector2.zero, root.sizeDelta, UiLook.Face);
+		// the body is the model (Tablet.Model.cs): the canvas holds the screen and the strip
 		Slab("Screen", root, new Vector2(0f, (Chin - Bezel) * 0.5f), new Vector2(Width, Height), UiLook.QuestBackdrop);
 		home = Rect("Home", root, new Vector2(0f, (Chin - Bezel) * 0.5f), new Vector2(Width, Height));
 		homeButton = Rect("HomeButton", root, new Vector2(0f, -(Height + Bezel + Chin) * 0.5f + Chin * 0.5f), new Vector2(110f, 110f));

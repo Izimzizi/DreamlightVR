@@ -62,8 +62,10 @@ public partial class Plugin
 	internal static ConfigEntry<string> BackpackHold, BackpackHoldTurn, BackpackItemsPlace /* BackpackItemsPlace2 */, BackpackItemCard, BackpackCardStyle, BackpackCompanionPlace, BackpackFlyBack, BackpackHoverMotion, BackpackMarkerPlace, NoticeLook, BackpackSlotLook /* BackpackSlotLook2 */, BackpackLayout /* BackpackLayout2 */;
 	internal static ConfigEntry<float> BackpackSlotsPerPage /* BackpackSlotsPerPage4 */, BackpackSlotsPerRow /* BackpackSlotsPerRow3 */, BackpackPanelGap;
 	internal static ConfigEntry<bool> ControllerHints, WatchTimer, Tablet;
-	internal static ConfigEntry<float> TabletWidth, TabletTilt, TabletRight, TabletUp, TabletButtonPictures, TabletGrabBelow, TabletGrabLeft, TabletGrabForward, TabletGrabSize;
-	internal static ConfigEntry<bool> ShowTabletZone, TabletBar;
+	internal static ConfigEntry<float> TabletWidth, TabletTilt2, TabletGripPalm, TabletGripAlong, TabletGripHeight, TabletGripTurn, TabletButtonPictures, TabletGrabBelow, TabletGrabLeft, TabletGrabForward, TabletGrabSize;
+	internal static ConfigEntry<bool> ShowTabletZone, TabletBar, TabletAtHip;
+
+	internal static ConfigEntry<string> TabletModel;
 	internal static ConfigEntry<string> FlatHudInPlay;
 	internal static ConfigEntry<float> WatchTimerSize;
 	internal static ConfigEntry<float> ControllerHintSize, PromptPictureSize;
@@ -355,9 +357,13 @@ public partial class Plugin
 		WatchNotes = ui.Flag("WatchNotes", true, "Notes from the watch: the game's pop-ups (notifications, currency gained, new items) buzz your wrist and rise from the watch when you look at it (a badge counts the ones waiting) instead of showing on the flat screen. Off: the flat pop-ups are back.");
 		Tablet = ui.Flag("Tablet", true, "A tablet at your left hip: grip there with the off hand to take it out, let go and it goes back. Its home screen opens the game's menus (map, quests, duties, collection, events, shop, wardrobe, furniture, mounts, settings), shown on it while you hold it.");
 		TabletWidth = ui.Number("TabletWidth", 0.35f, "The tablet's width (metres; its screen has the game window's shape).");
-		TabletTilt = ui.Number("TabletTilt", 10f, "The tablet tipped back from facing your eyes (degrees; + its top away from you).");
-		TabletRight = ui.Number("TabletRight", 0f, "Where your hand holds the tablet: its lower left corner moved right of the hand (cm).");
-		TabletUp = ui.Number("TabletUp", 0f, "Where your hand holds the tablet: its lower left corner moved up from the hand (cm).");
+		TabletModel = ui.Choice("TabletModel", "Slate", "The tablet's body: Slate = a slim navy slab with a gold line, held by its left edge; Storybook = a closed hardcover book, held by its spine.", "Slate", "Storybook");
+		TabletAtHip = ui.Flag("TabletAtHip", true, "The tablet shows at your left hip while you aren't holding it (grip there to take it).");
+		TabletTilt2 = ui.Number("TabletTilt2", 0f, "The held tablet tipped back in your hand (degrees, round its grip point; + its top away from you).");
+		TabletGripPalm = ui.Number("TabletGripPalm", 0f, "Where your hand holds the tablet: moved toward your palm's side (cm; the thumb side of the tablet).");
+		TabletGripAlong = ui.Number("TabletGripAlong", 0f, "Where your hand holds the tablet: moved along your fingers (cm; + deeper into the hand).");
+		TabletGripHeight = ui.Number("TabletGripHeight", 0f, "Where your hand holds the tablet's edge: from the middle of its height (share of its height, + up).");
+		TabletGripTurn = ui.Number("TabletGripTurn", 0f, "The held tablet turned round the edge in your hand (degrees).");
 		TabletButtonPictures = ui.Number("TabletButtonPictures", 1.5f, "Our controller button pictures in a menu on the tablet, this much bigger.");
 		TabletGrabBelow = ui.Number("TabletGrabBelow", 0.55f, "Where you grip to take the tablet: this far below your head (metres), so it works seated and standing.");
 		TabletGrabLeft = ui.Number("TabletGrabLeft", 0.20f, "Where you grip to take the tablet: this far left of your head (metres, across the way your body faces).");

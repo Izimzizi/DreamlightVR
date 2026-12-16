@@ -226,6 +226,12 @@ One touch behaviour for every surface a finger presses: the watch face, the tabl
 - The tablet's action bar (watch37, `Tablet.Bar.cs`): on the chin under the screen, outside the game's picture,
   pills 140 units (about 2.4 cm) tall in Navy2 with a faded GoldLine edge, Ink bold text, our button picture
   (VrGlyphs) at the left; gold while pressed. Back (B) and Home at the left, then the menu's hints.
+- The tablet's body (watch38, `Tablet.Model.cs`, [UI] TabletModel): solid, lit by the world (the game's
+  PBR/PBR Clothing shader, colours from a swatch texture). Slate: navy #2A344F slab 1 cm thick, corner 1.2 cm, a
+  1.5 mm gold #F8C060 line 3 mm in round the front, a 4 cm thumb rest left with an oval dimple in #3A466A, 1 cm frame
+  top and right, the strip as the bottom; back: a #3A466A line 1.5 cm in, a 4 cm gold four-point star. Storybook:
+  2.4 cm, navy covers 3 mm proud of a #F6F7FD page block, a round #5F629F spine 3 cm wide with three 4 mm gold bands,
+  3 cm gold corner caps, a light page 1 cm round the screen; back: a gold border 1.5 cm in, a 4.5 cm gold star.
 - Hover: the game's hover (highlight, tooltip) only within [Hands] TouchHover, 1 cm, of the screen (watch35; it came
   at the 12 cm pointing distance).
 - Open: the world is scaled 1.22x in first person (the character is taller than you), so the drawn hand is bigger

@@ -147,6 +147,9 @@ internal static partial class Watch
 	// the watch in the twist bone's space: its mesh, the forearm's line
 	private static Mesh model;
 	private static Material[] modelMats;
+
+	/// <summary>The watch model's first material (the game's), once it is loaded (Tablet: its lit shader).</summary>
+	internal static Material ModelMaterial => modelMats != null && modelMats.Length > 0 ? modelMats[0] : null;
 	private static Transform drawn;
 	private static Vector3 axis = Vector3.right;
 	private static bool shaped;

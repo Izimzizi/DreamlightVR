@@ -11,7 +11,8 @@ namespace DreamlightVR;
 //   trigger + stick left / right = move it toward the palm / the back of the hand,
 //   A / B = next / previous joint, trigger + A = this joint back to the built-in pose,
 //   stick click = save and leave, trigger + B = leave without saving.
-// The marker's colour tells the pose: white open, red closed, blue pointing, green thumbs-up, yellow OK sign. Both hands use the same
+// The marker's colour tells the pose: white open, red closed, blue pointing, green thumbs-up, yellow OK sign, orange
+// holding the slate tablet, purple holding the storybook tablet. Both hands use the same
 // tweaks (mirrored). Saved to ddvvr_finger_poses.txt (FingerPoses). The game gets no input while it is on.
 internal static class FingerEditor
 {
@@ -194,7 +195,8 @@ internal static class FingerEditor
 			Renderer r = marker.GetComponent<Renderer>();
 			r.shadowCastingMode = ShadowCastingMode.Off;
 			r.receiveShadows = false;
-			mats = new[] { Util.MakeUnlitMaterial(Color.white, 3000), Util.MakeUnlitMaterial(Color.red, 3000), Util.MakeUnlitMaterial(new Color(0.2f, 0.5f, 1f), 3000), Util.MakeUnlitMaterial(Color.green, 3000), Util.MakeUnlitMaterial(Color.yellow, 3000) };
+			mats = new[] { Util.MakeUnlitMaterial(Color.white, 3000), Util.MakeUnlitMaterial(Color.red, 3000), Util.MakeUnlitMaterial(new Color(0.2f, 0.5f, 1f), 3000), Util.MakeUnlitMaterial(Color.green, 3000), Util.MakeUnlitMaterial(Color.yellow, 3000),
+				Util.MakeUnlitMaterial(new Color(1f, 0.55f, 0.1f), 3000), Util.MakeUnlitMaterial(new Color(0.7f, 0.3f, 1f), 3000) };
 		}
 		marker.SetActive(j != null);
 		if (j == null)

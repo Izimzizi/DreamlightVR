@@ -219,9 +219,13 @@ internal static partial class SettingsMenu
 		NewPage("Tablet");
 		Toggle("Tablet at the left hip", Plugin.Tablet, "Grip at your left hip with the off hand to take it; let go and it flies back. Its buttons open the game's menus on it.");
 		Slider("  tablet size (m wide)", Plugin.TabletWidth, 0.01f, 0.25f, 0.45f, "0.00");
-		Slider("  tilt back (degrees)", Plugin.TabletTilt, 2f, -30f, 45f, "0");
-		Slider("  held: corner right of the hand (cm)", Plugin.TabletRight, 0.5f, -10f, 10f, "0.0");
-		Slider("  held: corner up from the hand (cm)", Plugin.TabletUp, 0.5f, -10f, 10f, "0.0");
+		Options("  tablet model", Plugin.TabletModel, "Slate: a slim navy slab held by its left edge. Storybook: a closed hardcover book held by its spine.");
+		Toggle("  show it at the hip", Plugin.TabletAtHip, "The tablet at your left hip while you aren't holding it.");
+		Slider("  held: tipped back (degrees)", Plugin.TabletTilt2, 2f, -45f, 45f, "0");
+		Slider("  held: turned round the edge (degrees)", Plugin.TabletGripTurn, 2f, -60f, 60f, "0");
+		Slider("  grip: toward the palm (cm)", Plugin.TabletGripPalm, 0.1f, -4f, 4f, "0.0");
+		Slider("  grip: along the fingers (cm)", Plugin.TabletGripAlong, 0.1f, -4f, 4f, "0.0");
+		Slider("  grip: height on the edge", Plugin.TabletGripHeight, 0.02f, -0.45f, 0.45f, "0.00");
 		Slider("  button pictures in menus on it", Plugin.TabletButtonPictures, 0.1f, 1f, 3f, "0.0");
 		Slider("  grab spot: below your head (m)", Plugin.TabletGrabBelow, 0.01f, 0.25f, 0.9f, "0.00");
 		Slider("  grab spot: left of your head (m)", Plugin.TabletGrabLeft, 0.01f, -0.1f, 0.5f, "0.00");

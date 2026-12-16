@@ -77,9 +77,12 @@ internal static class Fingers
 	private const float Speed = 18f;
 
 	/// <summary>The poses a joint can be tuned in (FingerEditor, ddvvr_finger_poses.txt).</summary>
-	internal enum PoseKind { Open, Closed, Point, ThumbsUp, Ok }
+	internal enum PoseKind { Open, Closed, Point, ThumbsUp, Ok, TabletSlate, TabletBook }
 
-	internal static readonly string[] PoseNames = { "open", "closed", "point", "thumbsup", "ok" };
+	internal static readonly string[] PoseNames = { "open", "closed", "point", "thumbsup", "ok", "tabletslate", "tabletbook" };
+
+	// a fingertip's pad (with skin) from a tablet's face it rests on
+	private const float TabletPad = 0.006f;
 
 	internal static string JointName(int i) => Joints[i];
 
@@ -98,11 +101,11 @@ internal static class Fingers
 
 	/// <summary>Your own turns on top of each pose, per pose and joint: x = roll along the finger, y = sideways,
 	/// z = bend (negative closes), degrees, in the left hand's axes (the right hand gets the mirror).</summary>
-	internal static readonly Vector3[,] Tweak = new Vector3[5, 6];
+	internal static readonly Vector3[,] Tweak = new Vector3[7, 6];
 
 	/// <summary>Your own moves of each joint, per pose and joint, in millimetres along the joint's own rest axes
 	/// (x = along the finger toward the tip, y = up / down, z = sideways), left hand's axes (the right gets the mirror).</summary>
-	internal static readonly Vector3[,] Move = new Vector3[5, 6];
+	internal static readonly Vector3[,] Move = new Vector3[7, 6];
 
 	private static Quaternion Tw(PoseKind k, int i) => Quaternion.Euler(Tweak[(int)k, i]);
 
@@ -118,6 +121,8 @@ internal static class Fingers
 		public float Thumb, Index, Middle, Point, Up, Sign;
 		public bool Logged;
 		public bool Seen;
+		/// <summary>The tablet pose it holds (PoseKind), or -1.</summary>
+		public int Tablet = -1;
 		public float RetryAt;
 		public int Tries;
 	}
@@ -207,8 +212,16 @@ internal static class Fingers
 		if (!h.Ok || (!onHandle && HeldItem.HoldsItem(bone)))
 		{
 			h.Seen = false;
+			h.Tablet = -1;
 			return;
 		}
+		// holding the tablet (Tablet.Model.cs): the thumb closes to its front, the fingers to its back, in that
+		// model's own pose (FingerEditor)
+		Vector3 fAt = Vector3.zero, fOut = Vector3.zero, bAt = Vector3.zero, bOut = Vector3.zero;
+		bool isBook = false;
+		bool onTablet = !onHandle && global::DreamlightVR.Tablet.FingerGrip(bone, out fAt, out fOut, out bAt, out bOut, out isBook);
+		PoseKind tk = onTablet && isBook ? PoseKind.TabletBook : PoseKind.TabletSlate;
+		h.Tablet = onTablet ? (int)tk : -1;
 		FingerPoses.Poll();
 		int c = HeldItem.OnLeftController(bone) ? 0 : 1;
 		float trig = XR.Trigger(c);
@@ -237,7 +250,7 @@ internal static class Fingers
 		// thumbs-up: the thumb off the stick and buttons while the grip closes the hand stands it up (to the hand's
 		// modelled thumb, the skin's rest), as far as the grip is closed. Without a touch sensor it can't be told.
 		float up = hasThumb && !onThumb ? middle : 0f;
-		if (!onHandle && TouchStop.Pointing(c))
+		if (!onHandle && !onTablet && TouchStop.Pointing(c))
 		{
 			// near a touch surface (TouchStop): the point gesture, the index straight and the others closed
 			index = 0f;
@@ -246,9 +259,9 @@ internal static class Fingers
 			thumb = 0.6f;
 			up = sign = 0f;
 		}
-		if (onHandle)
+		if (onHandle || onTablet)
 		{
-			// round the handle (set below, once the poses are known): no pointing, thumbs-up or OK sign
+			// round the handle or on the tablet (set below, once the poses are known): no pointing, thumbs-up or OK sign
 			point = up = sign = 0f;
 			if (h.Seen)
 			{
@@ -346,6 +359,15 @@ internal static class Fingers
 			h.Index += (Wrap(h, 2, froms, closeds, hAt, hDir, hRad) * hClose - h.Index) * k;
 			h.Middle += (Wrap(h, 4, froms, closeds, hAt, hDir, hRad) * hClose - h.Middle) * k;
 		}
+		else if (onTablet)
+		{
+			// each finger closes until its pad meets the face it rests on
+			float k = 1f - Mathf.Exp(-Speed * Time.unscaledDeltaTime);
+			float pad = TabletPad * VRRig.S;
+			h.Thumb += (Wrap(h, 0, froms, closeds, fAt, fOut, pad, plane: true) - h.Thumb) * k;
+			h.Index += (Wrap(h, 2, froms, closeds, bAt, bOut, pad, plane: true) - h.Index) * k;
+			h.Middle += (Wrap(h, 4, froms, closeds, bAt, bOut, pad, plane: true) - h.Middle) * k;
+		}
 		for (int i = 0; i < 6; i++)
 		{
 			Quaternion open = froms[i];
@@ -354,6 +376,10 @@ internal static class Fingers
 			if (h.Sign > 0.001f)
 			{
 				d = Quaternion.Slerp(d, oks[i], h.Sign);
+			}
+			if (onTablet)
+			{
+				d *= Tw(tk, i);
 			}
 			h.J[i].localRotation = Side(d, h.LeftBone);
 			Vector3 mo = Move[(int)PoseKind.Open, i];
@@ -367,6 +393,10 @@ internal static class Fingers
 			}
 			Vector3 mm = Vector3.Lerp(mo, Move[(int)PoseKind.Closed, i], t);
 			mm = Vector3.Lerp(mm, Move[(int)PoseKind.Ok, i], h.Sign);
+			if (onTablet)
+			{
+				mm += Move[(int)tk, i];
+			}
 			if (mm.sqrMagnitude > 1e-6f || h.Moved[i])
 			{
 				// along the joint's rest axes (fingers run along -x: + along = toward the tip), in the parent's
@@ -402,14 +432,15 @@ internal static class Fingers
 	// How far (0 open .. 1 closed) the finger whose base joint is i0 closes before its tip meets a handle (centre line
 	// through at along dir, radius r with skin): the first closing where the tip is within r of the line, else where it
 	// passes nearest. The finger's two joints are posed to try it (the real pose is set after).
-	private static float Wrap(HandRig h, int i0, Quaternion[] froms, Quaternion[] closeds, Vector3 at, Vector3 dir, float r)
+	// plane: instead a face through at, dir its outward way, the tip stopping within r in front of it.
+	private static float Wrap(HandRig h, int i0, Quaternion[] froms, Quaternion[] closeds, Vector3 at, Vector3 dir, float r, bool plane = false)
 	{
 		const int Steps = 24;
 		float best = 0f, bestD = float.MaxValue, prevT = 0f;
 		for (int s = 0; s <= Steps; s++)
 		{
 			float t = (float)s / Steps;
-			float d = TipDistance(h, i0, froms, closeds, t, at, dir);
+			float d = TipDistance(h, i0, froms, closeds, t, at, dir, plane);
 			if (d <= r)
 			{
 				if (s == 0)
@@ -421,7 +452,7 @@ internal static class Fingers
 				for (int k = 0; k < 5; k++)
 				{
 					float mid = (lo + hi) * 0.5f;
-					if (TipDistance(h, i0, froms, closeds, mid, at, dir) <= r)
+					if (TipDistance(h, i0, froms, closeds, mid, at, dir, plane) <= r)
 					{
 						hi = mid;
 					}
@@ -443,14 +474,14 @@ internal static class Fingers
 	}
 
 	// The fingertip's distance from the handle's centre line with the finger (joints i0, i0 + 1) closed t of the way.
-	private static float TipDistance(HandRig h, int i0, Quaternion[] froms, Quaternion[] closeds, float t, Vector3 at, Vector3 dir)
+	private static float TipDistance(HandRig h, int i0, Quaternion[] froms, Quaternion[] closeds, float t, Vector3 at, Vector3 dir, bool plane = false)
 	{
 		for (int i = i0; i <= i0 + 1; i++)
 		{
 			h.J[i].localRotation = Side(Quaternion.Slerp(froms[i], closeds[i], t), h.LeftBone);
 		}
 		Vector3 tip = Tip(h, i0 + 1);
-		return Vector3.Cross(tip - at, dir).magnitude;
+		return plane ? Vector3.Dot(tip - at, dir) : Vector3.Cross(tip - at, dir).magnitude;
 	}
 
 	// The fingertip of the finger ending in joint j: its tip bone (Nub) if it has one, else as far past the joint as the
@@ -477,6 +508,11 @@ internal static class Fingers
 		if (bone == null || !rigs.TryGetValue(bone.Pointer, out HandRig h) || !h.Ok || !h.Seen)
 		{
 			return null;
+		}
+		if (h.Tablet >= 0)
+		{
+			kind = (PoseKind)h.Tablet;
+			return h.J[i];
 		}
 		if (h.Sign > 0.5f)
 		{

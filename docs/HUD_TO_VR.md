@@ -75,7 +75,8 @@ In order of work. Decisions taken by Izimzizi are marked **(decided)**.
      "Finger survey:" lines record, per menu, the selected item's kind and every button hint with its actions;
      watch37 (`Tablet.Bar.cs`, [UI] TabletBar): the tablet's action bar, Back, Home and one button per hint of the
      open menu (fired as a tap on the hint; a hold action held on our controller while the finger rests), the map's
-     zoom actions as hold buttons on our controller; logged as "Tablet bar:";
+     zoom actions as hold buttons on our controller; logged as "Tablet bar:"; watch38 (`Tablet.Model.cs`): the
+     tablet's solid body (Slate / Storybook), held by its edge on the hand's grip frame with its own finger pose;
    - the footer hints ("Track Duty", "Reset Filters"...) keep working by finger: the game's hints (Shortcut) take no
      clicks, only their button, so a tap does what the button does (FingerTouch.TapShortcut, watch14);
    - button pictures match what the buttons do. The duties menu's Track hint is a Shortcut, which our button pictures
