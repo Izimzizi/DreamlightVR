@@ -6,7 +6,9 @@ each eye sees as pictures and writes `Test:` lines to `BepInEx\LogOutput.log` (P
 measured: the armband's top in your view, its text height in mm, nothing flat floating in play, the tablet shown).
 The command list is at the top of `TestRig.cs`.
 
-A run, on the PC with the game (only while nobody is playing):
+A run, on the PC with the game (only while nobody is playing): if SteamVR (vrserver, vrmonitor, vrcompositor) or
+the game is running, stop there and do none of the steps below (step 1 refuses, and the rest must not go on without
+it). Run it on the person's own config (only [Test] changed), so the checks see their values.
 
 1. `pwsh -File tools/test-rig/use-null-headset.ps1`: backs up `steamvr.vrsettings` to `dist\test-rig\backup\` and
    turns on SteamVR's null headset (it refuses while SteamVR or the game runs).

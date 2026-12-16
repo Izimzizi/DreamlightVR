@@ -90,6 +90,10 @@ becomes that version's section, and the release notes on GitHub are taken from i
   (watch43: the slate tipped to follow the forearm's taper, with new sliders to tip it toward the hand or elbow and
   to turn it on its face; its pages put on its screen after the arm is posed, so they no longer trail it or cover
   the energy bar. The test rig presses with a scripted fingertip: tablet menus, map zoom, Home, Back, armband slides.)
+  (watch44: the slate's screen 0.8 mm out from its front instead of 0.1 mm over the screen's recess, where the two
+  fought in depth and flickered; one tip for the whole forearm, from its taper over its two halves, and the height
+  taken on that line, so sliding the slate along the arm moves it in a straight line; every page fitted inside the
+  screen under the energy bar and cut at its edges.)
 
 - **Items fly into the backpack** (`[UI] BackpackGainFlight`, on): an item you gain (picked up, harvested, fished,
   given, a reward) flies as its 3D model from your hand over your shoulder into the bag, with a light buzz; several

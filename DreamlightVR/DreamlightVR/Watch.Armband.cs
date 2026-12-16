@@ -178,16 +178,38 @@ internal static partial class Watch
 		Vector3 outW = twist.TransformDirection(o);
 		bool measured = FullBody.ArmReach(outW, Mathf.Max(0.2f, mid - span), Mathf.Min(0.85f, mid + span), out back, out _, out how);
 		round = back;
-		// the forearm's taper under it: the surface at its elbow half against its wrist half, the slate tipped to match
-		// (watch42 in the headset: "sits way too flat on my forearm, not following its angles")
+		// the forearm's taper: the surface over its elbow half (25 to 50 % from the elbow bone) against its wrist half
+		// (50 to 75 %), the same for the whole forearm, so moving the slate along the arm doesn't change its tip
+		// (watch43 measured it under the slate itself: "moving along my arm keeps tilting it different ways"); + its
+		// wrist end out, as the surface rises toward the wrist
 		taper = 0f;
-		if (measured && FullBody.ArmReach(outW, Mathf.Max(0.2f, mid - span), mid, out float bWrist, out _, out _)
-			&& FullBody.ArmReach(outW, mid, Mathf.Min(0.85f, mid + span), out float bElbow, out _, out _))
+		float bElbowAt = 0f;
+		if (measured && FullBody.ArmReach(outW, 0.25f, 0.5f, out float bElbow, out _, out _)
+			&& FullBody.ArmReach(outW, 0.5f, 0.75f, out float bWrist, out _, out _))
 		{
-			// mid - span is toward the elbow (mid counts from the elbow bone): its half minus the wrist's
-			taper = Mathf.Clamp(Mathf.Atan2((bWrist - bElbow) * len, half) * Mathf.Rad2Deg, -25f, 25f);
-			how += "; the taper under it " + taper.ToString("F0") + " degrees (" + (bElbow * len / unit * 100f).ToString("F1") + " cm at the elbow end, "
-				+ (bWrist * len / unit * 100f).ToString("F1") + " cm at the wrist end)";
+			taper = Mathf.Clamp(Mathf.Atan2(bWrist - bElbow, 0.25f) * Mathf.Rad2Deg, -20f, 20f);
+			bElbowAt = bElbow;
+			how += "; the forearm's taper " + taper.ToString("F0") + " degrees (" + (bElbow * len / unit * 100f).ToString("F1") + " cm over its elbow half, "
+				+ (bWrist * len / unit * 100f).ToString("F1") + " cm over its wrist half)";
+		}
+		// the height under the slate on that straight line (its elbow half's middle at 37.5 %, its wrist half's at 62.5 %
+		// from the elbow bone), raised to clear the highest of five pieces of the forearm above it: the slate slides along
+		// the arm parallel to it, at the same lift (watch43 took the height under the slate itself)
+		if (measured && taper != 0f)
+		{
+			float slope = Mathf.Tan(taper * Mathf.Deg2Rad), clear = 0f;
+			for (int w = 0; w < 5; w++)
+			{
+				float f0 = 0.2f + w * 0.13f;
+				if (FullBody.ArmReach(outW, f0, f0 + 0.13f, out float bw, out _, out _))
+				{
+					clear = Mathf.Max(clear, bw - (bElbowAt + slope * (f0 + 0.065f - 0.375f)));
+				}
+			}
+			// mid counts from the elbow bone
+			back = bElbowAt + slope * (mid - 0.375f) + clear;
+			round = back;
+			how += "; on the forearm's line " + (back * len / unit * 100f).ToString("F1") + " cm here (clearing it by " + (clear * len / unit * 100f).ToString("F1") + " cm)";
 		}
 		if (!measured)
 		{
@@ -220,7 +242,10 @@ internal static partial class Watch
 		texH = Mathf.RoundToInt(ArmTexW * 5.6f / 11f);
 		faceHalfW = 5.5f * cm;
 		faceHalfH = 2.8f * cm;
-		float zf = frontZ + 0.2f * mm;
+		// 0.8 mm out from the slab's front (outward is -z), 1.1 mm over the screen recess's floor (0.3 mm deep). watch43
+		// put it at frontZ + 0.2 mm: 0.1 mm over that floor, the two fighting in depth (the flicker in the headset); a
+		// test at frontZ + 1.5 mm, under the floor, hid it whole
+		float zf = frontZ - 0.8f * mm;
 		float pw = faceHalfW * (texW + 2f * TexPad) / texW, ph = faceHalfH * (texH + 2f * TexPad) / texH;
 		Mesh face = new Mesh { name = "VR_ArmbandDisplay" };
 		face.vertices = new[]
@@ -381,9 +406,8 @@ internal static partial class Watch
 	// scaled down if it is taller than that.
 	private static float pageH = PageWidth;
 	private const float ArmPageWidth = 520f;
-	private static float fitLogged = -1f;
 
-	// the forearm's taper under the slate (degrees, + its elbow end out), measured when it is built
+	// the forearm's taper (degrees, + its wrist end out), measured when it is built
 	private static float taper;
 
 	/// <summary>After the drawn body is posed (VRRig.BeforeRender, after PoseUpdated: FullBody.Pose): the armband's pages
@@ -438,7 +462,7 @@ internal static partial class Watch
 		float screenW = 2f * faceHalfW * spot.lossyScale.x;
 		float bar = ArmBarBand * screenW;
 		float follow = touching && !slid ? Mathf.Clamp(drag * VRRig.S * 2f, -screenW / 3f, screenW / 3f) : 0f;
-		pages.transform.SetPositionAndRotation(spot.position - spot.up * (bar * 0.5f) - spot.forward * (0.0015f * VRRig.S) + spot.right * follow, spot.rotation);
+		pages.transform.SetPositionAndRotation(spot.position - spot.up * (bar * 0.5f) - spot.forward * (0.0015f * VRRig.S * Mathf.Clamp(Plugin.ArmbandSize.Value, 0.5f, 2f)) + spot.right * follow, spot.rotation);
 	}
 
 	private static void ArmPageLayout()
@@ -465,29 +489,62 @@ internal static partial class Watch
 		dot0.rectTransform.anchoredPosition = new Vector2(-32f, dots);
 		dot1.rectTransform.anchoredPosition = new Vector2(0f, dots);
 		dot2.rectTransform.anchoredPosition = new Vector2(32f, dots);
-		// the quest (and the duty under it) fitted into the room above the dots
-		float room = pageH - 40f;
-		float y0 = float.MaxValue, y1 = float.MinValue;
-		foreach (UnityEngine.UI.Graphic g in questHolder.GetComponentsInChildren<UnityEngine.UI.Graphic>(false))
+		// each page fitted inside the screen under the energy bar, above the dots, and cut at its edges (watch43 in the
+		// headset: the wallet and the effects spilled over the bar and past the slate)
+		float roomW = ArmPageWidth - 24f, roomH = pageH - 44f, centreY = 12f;
+		emptyText.fontSize = 40f;
+		emptyText.rectTransform.anchoredPosition = new Vector2(0f, centreY);
+		foreach (RectTransform h in new[] { questHolder, buffHolder, walletHolder })
 		{
-			if (g == null || !g.enabled)
+			if (h != null && h.gameObject.activeSelf)
+			{
+				FitPage(h, roomW, roomH, centreY, k);
+			}
+		}
+		if (pagesRoot.GetComponent<RectMask2D>() == null)
+		{
+			pagesRoot.gameObject.AddComponent<RectMask2D>();
+		}
+	}
+
+	// a page's drawn bounds (its graphics, in its own space) scaled down to fit the room and centred in it
+	private static void FitPage(RectTransform h, float roomW, float roomH, float centreY, float k)
+	{
+		float x0 = float.MaxValue, x1 = float.MinValue, y0 = float.MaxValue, y1 = float.MinValue;
+		foreach (Graphic g in h.GetComponentsInChildren<Graphic>(false))
+		{
+			if (g == null || !g.enabled || g.color.a <= 0.01f)
 			{
 				continue;
 			}
-			Rect rect = g.rectTransform.rect;
-			float a = questHolder.InverseTransformPoint(g.rectTransform.TransformPoint(rect.min)).y, b = questHolder.InverseTransformPoint(g.rectTransform.TransformPoint(rect.max)).y;
-			y0 = Mathf.Min(y0, a, b);
-			y1 = Mathf.Max(y1, a, b);
+			Rect r = g.rectTransform.rect;
+			foreach (Vector2 c in new[] { r.min, r.max, new Vector2(r.xMin, r.yMax), new Vector2(r.xMax, r.yMin) })
+			{
+				Vector3 p = h.InverseTransformPoint(g.rectTransform.TransformPoint(c));
+				x0 = Mathf.Min(x0, p.x);
+				x1 = Mathf.Max(x1, p.x);
+				y0 = Mathf.Min(y0, p.y);
+				y1 = Mathf.Max(y1, p.y);
+			}
 		}
-		float sc = y0 <= y1 && y1 - y0 > room ? Mathf.Max(0.3f, room / (y1 - y0)) : 1f;
-		questHolder.localScale = new Vector3(sc, sc, 1f);
-		if (y0 <= y1 && Mathf.Abs(sc - fitLogged) > 0.05f)
+		if (x0 > x1)
 		{
-			fitLogged = sc;
-			Plugin.L.LogInfo("Watch: on the armband the tracked quest is " + (y1 - y0).ToString("F0") + " px tall, the room " + room.ToString("F0") + " px: scaled "
-				+ sc.ToString("F2") + " (1 px = " + (k / VRRig.S * 1000f).ToString("F3") + " mm)");
+			return;
+		}
+		float w = x1 - x0, ht = y1 - y0;
+		float sc = Mathf.Clamp(Mathf.Min(roomW / Mathf.Max(1f, w), roomH / Mathf.Max(1f, ht)), 0.25f, 1f);
+		h.localScale = new Vector3(sc, sc, 1f);
+		h.anchoredPosition = new Vector2(-(x0 + x1) * 0.5f * sc, centreY - (y0 + y1) * 0.5f * sc);
+		string key = h.name + (int)(sc * 20f);
+		if (key != fitKey)
+		{
+			fitKey = key;
+			Plugin.L.LogInfo("Watch: on the armband the page " + h.name + " is " + w.ToString("F0") + " x " + ht.ToString("F0") + " px, the room " + roomW.ToString("F0") + " x "
+				+ roomH.ToString("F0") + " px: scaled " + sc.ToString("F2") + " (1 px = " + (k / VRRig.S * 1000f).ToString("F3") + " mm)");
 		}
 	}
+
+	private static string fitKey = "";
 
 	// the watch's layout of the pages (over the watch), put back when the watch is the arm display again
 	private static void WatchPageLayout()

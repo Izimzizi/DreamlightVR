@@ -869,7 +869,7 @@ internal static partial class Watch
 		}
 		// [UI] WatchRoll / Tilt / Spin and Along / Out / Round, round the display's middle
 		// (the armband has its own sliders, built into its mesh)
-		Quaternion turn = armApplied ? Quaternion.AngleAxis(taper + Plugin.ArmbandTilt.Value, Vector3.Cross(faceOut, axis).normalized) * Quaternion.AngleAxis(Plugin.ArmbandSpin.Value, -faceOut)
+		Quaternion turn = armApplied ? Quaternion.AngleAxis(-taper + Plugin.ArmbandTilt.Value, Vector3.Cross(faceOut, axis).normalized) * Quaternion.AngleAxis(Plugin.ArmbandSpin.Value, -faceOut)
 			: Quaternion.AngleAxis(Plugin.WatchRoll.Value, axis)
 			* Quaternion.AngleAxis(Plugin.WatchTilt.Value, Vector3.Cross(faceOut, axis).normalized)
 			* Quaternion.AngleAxis(Plugin.WatchSpin.Value, -faceOut);
