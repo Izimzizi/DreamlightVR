@@ -1845,11 +1845,19 @@ internal static partial class Watch
 				// the drawn finger rests on the glass
 				TouchStop.Want(Hand.Main, normal * depth * s);
 			}
-			if (!slid && open && Mathf.Abs(drag) >= Plugin.WatchSlideTravel.Value * 0.01f)
+			if (!slid && open && armApplied && Mathf.Abs(moved.y) >= Plugin.WatchSlideTravel.Value * 0.01f && Mathf.Abs(moved.y) > Mathf.Abs(moved.x))
+			{
+				// up or down on the armband: through a page taller than its screen
+				slid = true;
+				TouchStop.Fired(Hand.Main);
+				Scroll(moved.y > 0f ? 1 : -1);
+			}
+			else if (!slid && open && Mathf.Abs(drag) >= Plugin.WatchSlideTravel.Value * 0.01f)
 			{
 				slid = true;
 				// towards the 9 o'clock side: the next page; back: the one before (round: quest, effects, wallet)
 				page = (page + (drag < 0f ? 1 : 2)) % 3;
+				scroll = 0f;
 				TouchStop.Fired(Hand.Main);
 				Plugin.L.LogInfo("Watch: slid " + (drag * 100f).ToString("F1") + " cm: " + (page == 0 ? "the tracked quest" : page == 1 ? "the active effects" : "the wallet"));
 			}
@@ -1999,12 +2007,16 @@ internal static partial class Watch
 			OpenBuffs();
 			Centre("buffs", buffHolder, "BuffDetailList");
 			FitBuffs();
-			if (!pieces.ContainsKey("buffs"))
+			if (!pieces.ContainsKey("buffs") || TestNoEffects)
 			{
 				empty = "No active effects";
 			}
 		}
 		emptyText.gameObject.SetActive(empty != null);
+		if (TestNoEffects && page == 1)
+		{
+			buffHolder.gameObject.SetActive(false);
+		}
 		if (empty != null)
 		{
 			emptyText.text = empty;

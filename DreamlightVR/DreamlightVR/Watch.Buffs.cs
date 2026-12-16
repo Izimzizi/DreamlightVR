@@ -30,6 +30,11 @@ internal static partial class Watch
 		{
 			return;
 		}
+		if (armApplied)
+		{
+			// on the armband the page is fitted with the others (FitPage)
+			return;
+		}
 		float h = lr.rect.height * Mathf.Abs(lr.lossyScale.y / Mathf.Max(1e-9f, buffHolder.lossyScale.y));
 		float fit = h > 1f ? Mathf.Min(1f, PageWidth * 0.82f / h) : 1f;
 		float now = buffHolder.localScale.x;

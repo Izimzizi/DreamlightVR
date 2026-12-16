@@ -94,6 +94,12 @@ becomes that version's section, and the release notes on GitHub are taken from i
   fought in depth and flickered; one tip for the whole forearm, from its taper over its two halves, and the height
   taken on that line, so sliding the slate along the arm moves it in a straight line; every page fitted inside the
   screen under the energy bar and cut at its edges.)
+  (watch45: no text on the armband under 4 mm tall at the size slider's value: a page too big for the screen at
+  that size shows its top, with a small ▲ / ▼ where there is more, and sliding up or down on the screen moves
+  through it; sideways slides still turn pages, one per touch. The wallet in cells of icon and amount, as many to
+  a row as fit; a long tracked quest or duty wraps and ends with "..."; an effect's description wraps inside the
+  screen. The test rig confirms the armband page (or the open menu) before each step, and the double page turns it
+  showed were its own fingertip, measured on the wrong hand mid-slide.)
 
 - **Items fly into the backpack** (`[UI] BackpackGainFlight`, on): an item you gain (picked up, harvested, fished,
   given, a reward) flies as its 3D model from your hand over your shoulder into the bag, with a light buzz; several

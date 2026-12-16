@@ -26,6 +26,8 @@ namespace DreamlightVR;
 //   tap T     rest T S     slide T1 T2 S     (the right index tip; T: tablet:NAME, tablet:screen:X,Y, arm:X,Y cm)
 //   garment ID|0|off  (on the mod's body copy only)     rebuild  (the arm display measured and built again)
 //   expect menu NAME|none     expect home     expect armpage N     state
+//   armpage N  (slides until the armband shows page N, else FAIL)     menu NAME|none  (else FAIL and the run stops)
+//   standin TEXT...|off  (the tracker page's text)     standin effects N|off  (N effect rows, copies of the game's)
 internal static class TestRig
 {
 	public static bool Running { get; private set; }
@@ -40,6 +42,11 @@ internal static class TestRig
 	private static float tillEvery, tillNext;
 	private static string runDir;
 	private static bool started;
+
+	/// <summary>Test mode only: a stand-in text for the tracker page (nothing is tracked in the save).</summary>
+	internal static string StandIn;
+
+	private static int gotoPage = -1, gotoTries;
 
 	/// <summary>A test script is running.</summary>
 	internal static bool On => started;
@@ -119,6 +126,27 @@ internal static class TestRig
 		if (now < waitUntil)
 		{
 			return;
+		}
+		// armpage N: slides until the armband shows that page, each slide checked (the script never assumes its page)
+		if (gotoPage >= 0)
+		{
+			if (Watch.TestPage == gotoPage)
+			{
+				Line("PASS armpage " + gotoPage + " after " + gotoTries + " slides");
+				gotoPage = -1;
+			}
+			else if (gotoTries >= 4)
+			{
+				Line("FAIL armpage " + gotoPage + ": still page " + Watch.TestPage + " after 4 slides");
+				gotoPage = -1;
+			}
+			else
+			{
+				gotoTries++;
+				StartStroke("arm:3,-1", "arm:-3,-1", 0.05f, 1.2f, "slide toward page " + gotoPage + " (now " + Watch.TestPage + ")");
+				waitUntil += 0.6f;
+				return;
+			}
 		}
 		// a few commands a frame, up to the next wait
 		for (int n = 0; n < 20 && Running && at < lines.Count && waitFor == null && Time.unscaledTime >= waitUntil; n++)
@@ -256,6 +284,31 @@ internal static class TestRig
 		case "oldplace":
 			Watch.TestOldPlace = a[1] == "on";
 			Line("pages placed " + (Watch.TestOldPlace ? "in the game's update (as up to watch42)" : "after the body's pose"));
+			break;
+		case "armpage":
+			gotoPage = int.Parse(a[1]);
+			gotoTries = 0;
+			break;
+		case "menu":
+		{
+			string open = ScreenPlace.TopMenu == "" ? "none" : ScreenPlace.TopMenu;
+			if (!string.Equals(open, a[1], StringComparison.OrdinalIgnoreCase))
+			{
+				Line("FAIL menu " + a[1] + ": " + open + " is open; the run stops here");
+				at = lines.Count - 1;
+			}
+			break;
+		}
+		case "standin":
+			// standin TEXT...|off: in test mode only, a long text on the tracker page where "Nothing tracked" stands
+			if (a[1] == "effects")
+			{
+				// standin effects N|off: the effects page with N rows (copies of the game's), test mode only
+				Line(Watch.TestEffects(a[2] == "off" ? -1 : int.Parse(a[2])));
+				break;
+			}
+			StandIn = a[1] == "off" ? null : string.Join(" ", a, 1, a.Length - 1);
+			Line("stand-in tracker text " + (StandIn == null ? "off" : "on (" + StandIn.Length + " characters)"));
 			break;
 		case "garment":
 			// garment ID|0|off: drawn on the mod's body copy only (the save's outfit isn't touched)
@@ -475,7 +528,9 @@ internal static class TestRig
 			hand.localRotation = Quaternion.LookRotation(reach.sqrMagnitude > 1e-4f ? reach : yaw * Vector3.forward, yaw * Vector3.up);
 			if (strokeFrames > 0)
 			{
-				FullBody.IndexTip(holder.TransformPoint(lastPos), out Vector3 tip, out _);
+				// the right arm's own (the nearest to the hand was at times the left's, sliding on the left forearm:
+				// the tip jumped and the finger lifted mid-slide, then touched again: two page turns in one slide)
+				FullBody.IndexTipOf(false, out Vector3 tip);
 				tip -= TouchStop.HeldBack(Hand.Main);
 				Vector3 miss = wantL - holder.InverseTransformPoint(tip);
 				tipFix = Vector3.ClampMagnitude(tipFix + miss * 0.4f, 0.3f);

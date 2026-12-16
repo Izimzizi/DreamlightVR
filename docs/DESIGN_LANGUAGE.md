@@ -236,7 +236,10 @@ One touch behaviour for every surface a finger presses: the watch face, the tabl
   1 cm corners, navy #2A344F, a thin gold #F8C060 line round the front, an 11 x 5.6 cm screen set in; no strap
   (watch43: it floats). Its screen: the watch face's navy in a lavender rim, the HUD's energy bar
   along the top (icon at the left, as in the flat HUD), the pages under it, page dots at the bottom, the missed-note
-  badge and the online dot in the lower corners.
+  badge and the online dot in the lower corners. Text on it is never under 4 mm capital height at the size
+  slider's value (watch45): a page that doesn't fit at that size is cut at the screen's edges under the energy bar,
+  shows its top first, marks the rest with a small gold ▲ / ▼, and slides up or down; long lines wrap and end with
+  "...". The wallet is laid out in cells (icon, amount), as many to a row as fit.
 - The VR settings box (watch39; its own world panel since watch40, the quest backdrop's deep blue in a thin gold
   line): opaque; its section column fits, sections at most 66 px and at least 2 cm on the
   panel, scrolling with the picked section and gold ▲ / ▼ cues past that.

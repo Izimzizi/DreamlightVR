@@ -102,6 +102,18 @@ internal static partial class Watch
 			walletRows.Add(WalletRowMake(walletRows.Count));
 		}
 		float top = (have.Count * WalletRow) * 0.5f;
+		// on the armband: cells of an icon and its amount, as many to a row as fit with the amounts at 4 mm (watch44
+		// shrank three rows to 3.2 mm)
+		int cols = 1;
+		float cellW = PageWidth * 0.7f;
+		if (armApplied)
+		{
+			float least = MinText / (50f * 0.7f * mmPerPx);
+			cellW = WalletIcon + 16f + 50f * 0.56f * 6f;
+			cols = Mathf.Max(1, Mathf.FloorToInt((ArmPageWidth - 24f) / least / cellW));
+			cols = Mathf.Min(cols, Mathf.Max(1, have.Count));
+			top = Mathf.CeilToInt(have.Count / (float)cols) * WalletRow * 0.5f;
+		}
 		for (int i = 0; i < walletRows.Count; i++)
 		{
 			WalletRowUi r = walletRows[i];
@@ -111,7 +123,20 @@ internal static partial class Watch
 			{
 				continue;
 			}
-			r.T.anchoredPosition = new Vector2(0f, top - (i + 0.5f) * WalletRow);
+			if (armApplied)
+			{
+				int c = i % cols, row = i / cols;
+				r.T.sizeDelta = new Vector2(cellW, WalletRow);
+				r.T.anchoredPosition = new Vector2((c - (cols - 1) * 0.5f) * cellW, top - (row + 0.5f) * WalletRow);
+				r.Icon.GetComponent<RectTransform>().anchoredPosition = new Vector2(-cellW * 0.5f + WalletIcon * 0.5f, 0f);
+				r.Amount.rectTransform.anchoredPosition = new Vector2(WalletIcon * 0.5f + 8f, 0f);
+				r.Amount.rectTransform.sizeDelta = new Vector2(cellW - WalletIcon - 16f, WalletRow);
+				r.Amount.alignment = TextAlignmentOptions.Left;
+			}
+			else
+			{
+				r.T.anchoredPosition = new Vector2(0f, top - (i + 0.5f) * WalletRow);
+			}
 			int id = have[i].item.ItemID;
 			if (r.Id != id)
 			{
@@ -131,7 +156,8 @@ internal static partial class Watch
 			}
 			r.Amount.text = Amount(have[i].amount);
 		}
-		walletHolder.sizeDelta = new Vector2(PageWidth * 0.7f, Mathf.Max(1, have.Count) * WalletRow + 40f);
+		walletHolder.sizeDelta = armApplied ? new Vector2(cols * cellW + 30f, Mathf.Max(1, Mathf.CeilToInt(have.Count / (float)cols)) * WalletRow + 30f)
+			: new Vector2(PageWidth * 0.7f, Mathf.Max(1, have.Count) * WalletRow + 40f);
 	}
 
 	private static string Amount(int n)

@@ -11,7 +11,8 @@ In order of work. Decisions taken by Izimzizi are marked **(decided)**.
    the back of the left forearm, clear of the outermost cloth measured there on every outfit change, floating (watch43:
    no strap, no watch choice; tipped to follow the forearm's taper, [UI] ArmbandTilt / ArmbandSpin to fine-tune). Everything below that names the watch is on it: the
    energy bar (lying along its top), the pages (always shown, turned by sliding along the arm), notes, the missed-note
-   badge, the pick-up list and the projected timer. Not built: a "wrapping" page (the watch has none to carry over).
+   badge, the pick-up list and the projected timer. Its text is never under 4 mm tall (watch45): pages slide up and down
+   for what doesn't fit; sideways slides turn pages, one per touch. Not built: a "wrapping" page (the watch has none to carry over).
 
 1. **Energy on the watch, as the flat bar.** The watch shows the HUD's energy bar stood upright: the same
    sprites, colours, icon joined at its end, and the same states (low, empty, over-full, refill "+", "not enough"

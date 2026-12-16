@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using Mdl.Ui;
+using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 using Object = UnityEngine.Object;
@@ -489,33 +491,92 @@ internal static partial class Watch
 		dot0.rectTransform.anchoredPosition = new Vector2(-32f, dots);
 		dot1.rectTransform.anchoredPosition = new Vector2(0f, dots);
 		dot2.rectTransform.anchoredPosition = new Vector2(32f, dots);
-		// each page fitted inside the screen under the energy bar, above the dots, and cut at its edges (watch43 in the
-		// headset: the wallet and the effects spilled over the bar and past the slate)
+		// each page inside the screen under the energy bar, above the dots, cut at its edges (watch43 in the headset:
+		// the wallet and the effects spilled over the bar and past the slate), and no text under 4 mm (MinText): a page
+		// that doesn't fit at that size shows its top part, with a mark at the edge with more, and a slide up or down
+		// moves through it (Scroll)
 		float roomW = ArmPageWidth - 24f, roomH = pageH - 44f, centreY = 12f;
+		mmPerPx = k / VRRig.S * 1000f;
+		// the pages in a room of their own, cut at its edges: not over the bar, the page dots or the marks
+		if (clipRoom == null || clipRoom.WasCollected)
+		{
+			clipRoom = Child("Room", pagesRoot, Vector2.zero, Vector2.one);
+			clipRoom.gameObject.AddComponent<RectMask2D>();
+		}
+		clipRoom.anchoredPosition = new Vector2(0f, centreY);
+		clipRoom.sizeDelta = new Vector2(roomW, roomH);
+		foreach (RectTransform c in new[] { questHolder, buffHolder, walletHolder, emptyText.rectTransform })
+		{
+			if (c != null && (c.parent == null || c.parent.Pointer != clipRoom.Pointer))
+			{
+				c.SetParent(clipRoom, false);
+			}
+		}
+		centreY = 0f;
 		emptyText.fontSize = 40f;
-		emptyText.rectTransform.anchoredPosition = new Vector2(0f, centreY);
+		emptyText.enableWordWrapping = true;
+		emptyText.overflowMode = TextOverflowModes.Ellipsis;
+		emptyText.rectTransform.sizeDelta = new Vector2(roomW, roomH);
+		emptyText.rectTransform.anchoredPosition = Vector2.zero;
+		if (TestRig.On && TestRig.StandIn != null && emptyText.gameObject.activeSelf && page == 0)
+		{
+			emptyText.text = TestRig.StandIn;
+		}
+		bool above = false, below = false;
 		foreach (RectTransform h in new[] { questHolder, buffHolder, walletHolder })
 		{
 			if (h != null && h.gameObject.activeSelf)
 			{
-				FitPage(h, roomW, roomH, centreY, k);
+				FitPage(h, roomW, roomH, centreY, out above, out below);
 			}
 		}
-		if (pagesRoot.GetComponent<RectMask2D>() == null)
-		{
-			pagesRoot.gameObject.AddComponent<RectMask2D>();
-		}
+		MoreMark(ref moreUp, "▲", 12f + roomH * 0.5f - 6f, above);
+		MoreMark(ref moreDown, "▼", 12f - roomH * 0.5f + 6f, below);
 	}
 
-	// a page's drawn bounds (its graphics, in its own space) scaled down to fit the room and centred in it
-	private static void FitPage(RectTransform h, float roomW, float roomH, float centreY, float k)
+	private static RectTransform clipRoom;
+
+	private const float MinText = 4.2f;
+	private static float mmPerPx = 0.18f, scroll, scrollMax, scrollStep;
+	private static TextMeshProUGUI moreUp, moreDown;
+
+	private static void MoreMark(ref TextMeshProUGUI t, string mark, float y, bool on)
 	{
-		float x0 = float.MaxValue, x1 = float.MinValue, y0 = float.MaxValue, y1 = float.MinValue;
+		if (t == null || t.WasCollected)
+		{
+			t = Label(pagesRoot, "More" + mark, Vector2.zero, 22f, UiLook.Gold);
+			t.rectTransform.sizeDelta = new Vector2(60f, 26f);
+		}
+		t.text = mark;
+		t.rectTransform.anchoredPosition = new Vector2(ArmPageWidth * 0.5f - 22f, y);
+		t.gameObject.SetActive(on);
+	}
+
+	/// <summary>A slide up (+1) or down (-1) on the armband's page: through a page taller than the screen.</summary>
+	private static void Scroll(int dir)
+	{
+		float was = scroll;
+		scroll = Mathf.Clamp(scroll + dir * scrollStep, 0f, scrollMax);
+		Plugin.L.LogInfo("Watch: slid " + (dir > 0 ? "up" : "down") + " on the page: " + (scroll == was ? "at its " + (dir > 0 ? "end" : "top") : "moved to " + scroll.ToString("F0") + " of " + scrollMax.ToString("F0") + " px"));
+		ArmPageLayout();
+	}
+
+	// a page's drawn bounds (its graphics, in its own space): scaled to fit the room, but not so small its smallest
+	// text is under MinText; centred when it fits, else its top shown, moved by the slides
+	private static void FitPage(RectTransform h, float roomW, float roomH, float centreY, out bool above, out bool below)
+	{
+		above = below = false;
+		float x0 = float.MaxValue, x1 = float.MinValue, y0 = float.MaxValue, y1 = float.MinValue, font = float.MaxValue;
 		foreach (Graphic g in h.GetComponentsInChildren<Graphic>(false))
 		{
 			if (g == null || !g.enabled || g.color.a <= 0.01f)
 			{
 				continue;
+			}
+			TMP_Text tx = g.TryCast<TMP_Text>();
+			if (tx != null && !string.IsNullOrWhiteSpace(tx.text))
+			{
+				font = Mathf.Min(font, tx.fontSize * Mathf.Abs(tx.rectTransform.lossyScale.y / h.lossyScale.y));
 			}
 			Rect r = g.rectTransform.rect;
 			foreach (Vector2 c in new[] { r.min, r.max, new Vector2(r.xMin, r.yMax), new Vector2(r.xMax, r.yMin) })
@@ -532,15 +593,58 @@ internal static partial class Watch
 			return;
 		}
 		float w = x1 - x0, ht = y1 - y0;
-		float sc = Mathf.Clamp(Mathf.Min(roomW / Mathf.Max(1f, w), roomH / Mathf.Max(1f, ht)), 0.25f, 1f);
+		float fit = Mathf.Min(roomW / Mathf.Max(1f, w), roomH / Mathf.Max(1f, ht));
+		// the capital height is about 0.7 of the font size
+		float least = font < float.MaxValue ? MinText / (font * 0.7f * mmPerPx) : 0.25f;
+		float sc = Mathf.Clamp(Mathf.Max(fit, least), 0.25f, 1.5f);
+		if (fit >= least)
+		{
+			sc = Mathf.Min(fit, 1f);
+		}
 		h.localScale = new Vector3(sc, sc, 1f);
-		h.anchoredPosition = new Vector2(-(x0 + x1) * 0.5f * sc, centreY - (y0 + y1) * 0.5f * sc);
-		string key = h.name + (int)(sc * 20f);
+		// wider than the screen at that size (the effects' descriptions): each line wrapped inside the screen's right
+		// edge by a right margin on its text (watch45's test: "Grants Speed Boosts and Lu" ran off it). The margin
+		// is worked out from the text's own rectangle, which stays the game's, so it doesn't add up frame to frame.
+		if (w * sc > roomW + 1f && clipRoom != null)
+		{
+			float edge = roomW * 0.5f - 6f;
+			foreach (TMP_Text tx in h.GetComponentsInChildren<TMP_Text>(false))
+			{
+				RectTransform tr = tx.rectTransform;
+				float xEdge = tr.InverseTransformPoint(clipRoom.TransformPoint(new Vector3(edge, 0f, 0f))).x;
+				float cut = Mathf.Max(0f, tr.rect.xMax - xEdge);
+				Vector4 m = tx.margin;
+				if (Mathf.Abs(m.z - cut) > 0.5f && tr.rect.width - m.x - cut > 60f)
+				{
+					tx.margin = new Vector4(m.x, m.y, cut, m.w);
+					tx.overflowMode = TextOverflowModes.Ellipsis;
+				}
+			}
+		}
+		float drawnH = ht * sc;
+		if (drawnH <= roomH + 1f)
+		{
+			scroll = scrollMax = 0f;
+			h.anchoredPosition = new Vector2(-(x0 + x1) * 0.5f * sc, centreY - (y0 + y1) * 0.5f * sc);
+		}
+		else
+		{
+			scrollMax = drawnH - roomH;
+			scrollStep = roomH * 0.6f;
+			scroll = Mathf.Clamp(scroll, 0f, scrollMax);
+			// its top at the room's top, moved up by the scroll
+			h.anchoredPosition = new Vector2(-(x0 + x1) * 0.5f * sc, centreY + roomH * 0.5f - y1 * sc + scroll);
+			above = scroll > 0.5f;
+			below = scroll < scrollMax - 0.5f;
+		}
+		string key = h.name + (int)(sc * 20f) + (int)scrollMax;
 		if (key != fitKey)
 		{
 			fitKey = key;
 			Plugin.L.LogInfo("Watch: on the armband the page " + h.name + " is " + w.ToString("F0") + " x " + ht.ToString("F0") + " px, the room " + roomW.ToString("F0") + " x "
-				+ roomH.ToString("F0") + " px: scaled " + sc.ToString("F2") + " (1 px = " + (k / VRRig.S * 1000f).ToString("F3") + " mm)");
+				+ roomH.ToString("F0") + " px, its smallest text " + (font < float.MaxValue ? font.ToString("F0") : "-") + " px: scaled " + sc.ToString("F2")
+				+ " (fitting: " + fit.ToString("F2") + ", the least for " + MinText + " mm text: " + least.ToString("F2") + ")"
+				+ (scrollMax > 0f ? ", " + scrollMax.ToString("F0") + " px more under it to slide to" : "") + " (1 px = " + mmPerPx.ToString("F3") + " mm)");
 		}
 	}
 
@@ -579,7 +683,8 @@ internal static partial class Watch
 		int n = 0;
 		foreach (TMPro.TextMeshProUGUI t in pagesRoot.GetComponentsInChildren<TMPro.TextMeshProUGUI>(false))
 		{
-			if (t == null || !t.enabled || string.IsNullOrEmpty(t.text) || t.color.a < 0.1f)
+			// the more marks (▲ ▼) are symbols, not text
+			if (t == null || !t.enabled || string.IsNullOrEmpty(t.text) || t.color.a < 0.1f || t == moreUp || t == moreDown)
 			{
 				continue;
 			}
@@ -588,8 +693,8 @@ internal static partial class Watch
 			small = Mathf.Min(small, mm);
 			n++;
 		}
-		r.Add(n == 0 ? "FAIL armband text: none shown on page " + page : (big >= 4f ? "PASS" : "FAIL") + " armband text: " + n + " lines, capital height " + big.ToString("F1") + " mm the biggest, "
-			+ small.ToString("F1") + " mm the smallest (want 4 mm for the main lines)");
+		r.Add(n == 0 ? "FAIL armband text: none shown on page " + page : (small >= 4f ? "PASS" : "FAIL") + " armband text: " + n + " lines, capital height " + big.ToString("F1") + " mm the biggest, "
+			+ small.ToString("F1") + " mm the smallest (want 4 mm or more for all)");
 		r.Add("INFO armband: " + armLast);
 		return r;
 	}
@@ -615,4 +720,64 @@ internal static partial class Watch
 
 	internal static string TestState => (armApplied ? "armband" : "watch") + " page " + page + " (" + (page == 0 ? "tracker" : page == 1 ? "effects" : "wallet") + "), pages shown "
 		+ (pages != null && !pages.WasCollected && pages.gameObject.activeSelf) + ", lit " + bright.ToString("F2");
+
+	/// <summary>The test rig's stand-in of no effects: the page as the game shows it with none.</summary>
+	internal static bool TestNoEffects;
+
+	private static readonly System.Collections.Generic.List<GameObject> testEffects = new System.Collections.Generic.List<GameObject>();
+
+	/// <summary>The test rig only: the effects page made to show n rows by copying (or hiding) the game's own rows,
+	/// nothing in the game's effects changed; -1 puts it back.</summary>
+	internal static string TestEffects(int n)
+	{
+		foreach (GameObject g in testEffects)
+		{
+			if (g != null && !g.WasCollected)
+			{
+				Object.Destroy(g);
+			}
+		}
+		testEffects.Clear();
+		if (!pieces.TryGetValue("buffs", out Piece p) || p.T == null || p.T.WasCollected)
+		{
+			return "FAIL stand-in effects: the effects list isn't on the page (open the effects page first)";
+		}
+		BuffTip bt = p.T.GetComponent<BuffTip>();
+		RectTransform box = bt != null ? bt._buffContainer : null;
+		if (box == null)
+		{
+			return "FAIL stand-in effects: no effects container";
+		}
+		var rows = new System.Collections.Generic.List<Transform>();
+		for (int i = 0; i < box.childCount; i++)
+		{
+			Transform c = box.GetChild(i);
+			if (c.GetComponent<BuffItem>() != null)
+			{
+				rows.Add(c);
+			}
+		}
+		if (rows.Count == 0)
+		{
+			return "FAIL stand-in effects: no effect rows to copy (none active in the save)";
+		}
+		for (int i = 0; i < rows.Count; i++)
+		{
+			rows[i].gameObject.SetActive(n < 0 || i < n);
+		}
+		for (int i = rows.Count; i < n; i++)
+		{
+			GameObject g = Object.Instantiate(rows[i % rows.Count].gameObject, box);
+			g.name = "VR_TestEffect" + i;
+			g.SetActive(true);
+			testEffects.Add(g);
+		}
+		LayoutRebuilder.ForceRebuildLayoutImmediate(box);
+		TestNoEffects = n == 0;
+		if (n != 0 && buffHolder != null)
+		{
+			buffHolder.gameObject.SetActive(true);
+		}
+		return n < 0 ? "stand-in effects off" : "stand-in effects: " + n + " rows (" + rows.Count + " of the game's, " + testEffects.Count + " copies)";
+	}
 }

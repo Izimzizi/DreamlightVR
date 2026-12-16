@@ -227,6 +227,20 @@ internal static partial class FullBody
 		return true;
 	}
 
+	/// <summary>The test rig: the drawn index tip of that side's hand (not the one nearest a point).</summary>
+	internal static bool IndexTipOf(bool left, out Vector3 tip)
+	{
+		tip = default;
+		Arm a = left ? armL : armR;
+		Vector3[] ends = HandsOn && a != null && a.Hand != null ? FingerEnds(a) : null;
+		if (ends == null)
+		{
+			return false;
+		}
+		tip = ends[1];
+		return true;
+	}
+
 	/// <summary>The drawn hand bone on that side and its forearm's twist bone (the forearm if it has none), with the
 	/// hand's long axis (wrist to knuckles) and its thumb side in the hand bone's own space (from where the finger
 	/// bases sit); false when the hands aren't drawn or not measured.</summary>
