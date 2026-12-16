@@ -40,8 +40,52 @@ internal static partial class SettingsMenu
 
 	private static readonly Color TabLabelIdle = new Color(0.78f, 0.8f, 0.85f);
 
+	// The page column: from under the title to over the footer, a row for the ▲ / ▼ cues at each end (the box is
+	// 0.92 of the 1080-pixel screen: 994 px, 730 of them for the sections; watch38's 15 sections of 66 px ran 220 px
+	// past it, over the footer). Each section as tall as fits, at most 66 px (58 + 8), at least 2 cm on the panel
+	// (1920 px are [UI] PanelWidth wide); past that the column scrolls with the picked section, ▲ / ▼ showing more.
+	private const float ColumnTop = -124f, ColumnBottomPx = 140f, TabMax = 66f, TabGapShare = 0.12f;
+
+	private static Text moreUp, moreDown;
+
+	private static void LayoutTabs()
+	{
+		float avail = 1080f * 0.92f + ColumnTop - ColumnBottomPx;
+		float least = 0.02f * 1920f / Mathf.Max(0.2f, Plugin.PanelWidth.Value);
+		int n = tabBacks.Length;
+		float step = Mathf.Min(TabMax, Mathf.Max(least, avail / n));
+		int fits = Mathf.Max(1, Mathf.FloorToInt(avail / step));
+		int first = n <= fits ? 0 : Mathf.Clamp(page - fits / 2, 0, n - fits);
+		float h = step * (1f - TabGapShare);
+		for (int i = 0; i < n; i++)
+		{
+			bool on = i >= first && i < first + fits;
+			tabBacks[i].gameObject.SetActive(on);
+			if (!on)
+			{
+				continue;
+			}
+			float top = ColumnTop - (i - first) * step;
+			RectTransform rt = tabBacks[i].rectTransform;
+			rt.offsetMin = new Vector2(rt.offsetMin.x, top - h);
+			rt.offsetMax = new Vector2(rt.offsetMax.x, top);
+			tabLabels[i].fontSize = Mathf.Clamp(Mathf.RoundToInt(h * 0.55f), 20, 30);
+		}
+		moreUp.text = first > 0 ? "▲ more" : "";
+		moreDown.text = first + fits < n ? "▼ more" : "";
+		if (n != loggedTabs)
+		{
+			loggedTabs = n;
+			Plugin.L.LogInfo("VR settings: " + n + " sections in a " + avail.ToString("F0") + " px column, " + step.ToString("F0") + " px each (at least "
+				+ least.ToString("F0") + " px = 2 cm), " + (n <= fits ? "all shown" : fits + " shown, scrolling"));
+		}
+	}
+
+	private static int loggedTabs = -1;
+
 	private static void Draw()
 	{
+		LayoutTabs();
 		for (int i = 0; i < tabBacks.Length; i++)
 		{
 			bool shown = i == page;
@@ -150,7 +194,9 @@ internal static partial class SettingsMenu
 		Vector2 topL = new Vector2(0f, 1f), topR = Vector2.one, botL = Vector2.zero, botR = new Vector2(1f, 0f);
 
 		Transform back = Box("Background", panel.transform, new Vector2(0.1f, 0.04f), new Vector2(0.9f, 0.96f), Vector2.zero, Vector2.zero,
-			new Color(0.03f, 0.03f, 0.06f, 0.9f)).transform;
+			// opaque: the VR screen shows just this box (ScreenPlace.SettingsPart), and at 0.9 the game's HUD on the same
+			// screen showed through it (watch38: the emote wheel's icon behind the settings)
+			new Color(0.03f, 0.03f, 0.06f, 1f)).transform;
 		Label("Title", back, topL, topR, new Vector2(36f, -78f), new Vector2(-36f, -14f), 40, TextAnchor.MiddleLeft, f).text =
 			"<b>DreamlightVR  -  settings</b>";
 		Box("TitleLine", back, topL, topR, new Vector2(24f, -84f), new Vector2(-24f, -82f), Line);
@@ -166,6 +212,9 @@ internal static partial class SettingsMenu
 			tabLabels[i] = Label("Label", tabBacks[i].transform, botL, topR, new Vector2(20f, 0f), new Vector2(-10f, 0f), 30, TextAnchor.MiddleLeft, f);
 			tabLabels[i].text = pages[i].Title;
 		}
+		moreUp = Label("MoreUp", back, topL, topL, new Vector2(24f, ColumnTop + 2f), new Vector2(24f + columnW, ColumnTop + 20f), 18, TextAnchor.MiddleCenter, f);
+		moreDown = Label("MoreDown", back, botL, botL, new Vector2(24f, ColumnBottomPx - 22f), new Vector2(24f + columnW, ColumnBottomPx - 2f), 18, TextAnchor.MiddleCenter, f);
+		moreUp.color = moreDown.color = new Color(0.94f, 0.72f, 0.28f);
 		Box("Divider", back, botL, topL, new Vector2(columnW + 44f, 120f), new Vector2(columnW + 47f, -100f), Line);
 
 		// The page: title and position on top, then the labels left and the values right.

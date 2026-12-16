@@ -72,6 +72,9 @@ becomes that version's section, and the release notes on GitHub are taken from i
   slab held by its left edge, or a hardcover book held by its spine, drawn with the game's lit shader; the thumb rests
   on its front and the fingers on its back, each model with its own finger pose (orange / purple in the finger pose
   editor); grip sliders on the Tablet page; it shows at your hip while you aren't holding it.)
+  (watch39: the tablet's body is drawn (it was invisible: made before the game's clothing shader was loaded, on the
+  fallback shader without vertex colours); the VR settings box is opaque, so the HUD no longer shows through it;
+  the settings' section list fits its column, rows at least 2 cm, scrolling with ▲ / ▼ past that.)
 
 - **Items fly into the backpack** (`[UI] BackpackGainFlight`, on): an item you gain (picked up, harvested, fished,
   given, a reward) flies as its 3D model from your hand over your shoulder into the bag, with a light buzz; several

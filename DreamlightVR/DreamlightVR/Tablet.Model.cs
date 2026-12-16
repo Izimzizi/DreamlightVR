@@ -102,6 +102,59 @@ internal static partial class Tablet
 		{
 			model.gameObject.SetActive(on);
 		}
+		if (on)
+		{
+			RetryLit();
+			Report();
+		}
+	}
+
+	// once per model and material, a second after it shows: what is drawn, where, with what, and what the eyes draw
+	private static string reported = "";
+	private static float shownAt = -1f;
+
+	private static void Report()
+	{
+		string key = modelKey + (modelLit ? " lit" : " flat");
+		if (key == reported)
+		{
+			return;
+		}
+		if (shownAt < 0f)
+		{
+			shownAt = Time.unscaledTime;
+			return;
+		}
+		if (Time.unscaledTime - shownAt < 1f)
+		{
+			return;
+		}
+		reported = key;
+		shownAt = -1f;
+		try
+		{
+			MeshRenderer r = model.GetComponent<MeshRenderer>();
+			Mesh mesh = modelFilter.sharedMesh;
+			Material mat = r.sharedMaterial;
+			var sb = new System.Text.StringBuilder("Tablet: model drawn? active " + model.gameObject.activeInHierarchy + ", layer " + model.gameObject.layer
+				+ ", at " + model.position.ToString("F2") + ", bounds " + r.bounds.center.ToString("F2") + " size " + r.bounds.size.ToString("F3")
+				+ ", renderer " + (r.enabled ? "on" : "off") + ", material " + (mat != null ? mat.name + " (" + (mat.shader != null ? mat.shader.name : "no shader") + ", queue " + mat.renderQueue + ")" : "none")
+				+ ", " + (mesh != null ? mesh.vertexCount + " vertices, " + mesh.triangles.Length / 3 + " triangles" : "no mesh") + ", scale " + model.lossyScale.ToString("F2") + "; eyes:");
+			VRRig rig = VRRig.I;
+			for (int e = 0; rig?.Eyes != null && e < 2; e++)
+			{
+				Camera c = rig.Eyes[e];
+				if (c != null)
+				{
+					sb.Append(' ').Append(c.name).Append(" mask 0x").Append(c.cullingMask.ToString("X8")).Append(((c.cullingMask >> model.gameObject.layer) & 1) != 0 ? " (draws its layer)" : " (NOT its layer)");
+				}
+			}
+			Plugin.L.LogInfo(sb.ToString());
+		}
+		catch (System.Exception ex)
+		{
+			Plugin.L.LogWarning("Tablet: model report: " + ex.Message);
+		}
 	}
 
 	/// <summary>
@@ -305,19 +358,61 @@ internal static partial class Tablet
 
 	// the game's lit clothing shader with our swatches (the watch's material's shader if it can't be found by name);
 	// the plain sprite shader (unlit) only if neither is there
-	private static Material BodyMaterial()
+	private static bool modelLit;
+	private static float litTryAt;
+	private static Texture2D mainSwatches;
+
+	// The lit shader isn't loaded when the tablet is first made on entering the world (watch38: the body was made
+	// 200 lines of log before the watch's clothing loaded, and stayed on the fallback): tried again every 2 s until
+	// it is found, by name, on the watch's material, or among the loaded shaders.
+	private static void RetryLit()
 	{
-		if (modelMat != null && !modelMat.WasCollected)
+		if (modelLit || Time.unscaledTime < litTryAt || model == null || model.WasCollected)
 		{
-			return modelMat;
+			return;
 		}
-		Texture2D main = Swatches(SwatchColour, false);
+		litTryAt = Time.unscaledTime + 2f;
+		if (LitShader() == null)
+		{
+			return;
+		}
+		modelMat = null;
+		model.GetComponent<MeshRenderer>().sharedMaterial = BodyMaterial();
+	}
+
+	private static Shader LitShader()
+	{
 		Shader sh = Shader.Find("PBR/PBR Clothing");
 		Material src = Watch.ModelMaterial;
 		if (sh == null && src != null && src.shader != null && src.shader.name == "PBR/PBR Clothing")
 		{
 			sh = src.shader;
 		}
+		if (sh == null)
+		{
+			foreach (Shader s in Resources.FindObjectsOfTypeAll<Shader>())
+			{
+				if (s != null && s.name == "PBR/PBR Clothing")
+				{
+					sh = s;
+					break;
+				}
+			}
+		}
+		return sh;
+	}
+
+	private static Material BodyMaterial()
+	{
+		if (modelMat != null && !modelMat.WasCollected)
+		{
+			return modelMat;
+		}
+		mainSwatches ??= Swatches(SwatchColour, false);
+		Texture2D main = mainSwatches;
+		Shader sh = LitShader();
+		modelLit = sh != null;
+		modelLogged = false;
 		string how;
 		if (sh != null)
 		{
@@ -646,6 +741,14 @@ internal static partial class Tablet
 			mesh.vertices = v.ToArray();
 			mesh.normals = n.ToArray();
 			mesh.uv = uv.ToArray();
+			// white vertex colours: the sprite shader (the fallback) multiplies by them, and a mesh without any was
+			// drawn invisible (watch38; the mod's other meshes on that shader all set them)
+			Color[] white = new Color[v.Count];
+			for (int i = 0; i < white.Length; i++)
+			{
+				white[i] = Color.white;
+			}
+			mesh.colors = white;
 			mesh.triangles = tris.ToArray();
 			mesh.RecalculateTangents();
 			mesh.RecalculateBounds();
