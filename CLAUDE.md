@@ -19,6 +19,23 @@ reports and requests from others are GitHub issues.
 - Release zip: `powershell -File tools/package.ps1` → `dist/`.
 - Repo checks (CI runs the same): `pwsh -File tools/check.ps1 [-Base origin/main]`. CI is `.github/workflows/ci.yml`; releases are made by hand (`CONTRIBUTING.md` > Releasing).
 
+## Test builds
+
+Every install costs the user a headset session, so builds are few and each one answers as much as it can.
+
+- **One recording tour per feature.** Collect every unknown of the feature first, then ship one build that only
+  records them all, with one route for the user to walk and one file to send back. Not one build per unknown.
+- **Recorders ride along afterwards.** A later feature build may carry recording code for the next step's unknowns.
+  A recorder only writes to the log or a file and never changes behaviour; it is removed once its data is in.
+- **Tuning is not guessing.** Sizes, distances, timings and positions ship with live sliders in the VR settings and
+  are tuned in the headset in the same session; the chosen values are then baked in as defaults and the temporary
+  sliders removed. No build per tweak.
+- **Guessing stays banned** for how the game behaves and what its data holds: read the game's code or record it first.
+- **A way back.** A VR form that replaces a flat game menu has a setting that brings the flat menu back, and falls
+  back to it by itself when it fails, so a half-working build never blocks play.
+- **One build per list.** Collect the user's feedback as a list and answer it with one build.
+- **A test route with each build:** at most ten lines, in walking order, saying which parts are unproven.
+
 ## Rules from the user
 
 - The code is our own: written from how the game works, never copied from another mod. Behaviour may change
@@ -29,7 +46,7 @@ reports and requests from others are GitHub issues.
 - No polling for things that don't change mid-game (e.g. controller type comes from an event).
 - When the user lists problems, collect the whole list before starting fixes.
 - Don't guess. When a fix depends on data you don't have (runtime meshes, poses, skin weights, what the user sees),
-  first ship a build that only records that data (log or file dump), ask the user for it, and fix from it. Never ship
+  record that data first (log or file dump) and fix from it, the way `Test builds` above says. Never ship
   a guessed fix alongside, and never chain guess-and-test rounds: they waste the user's time and tokens.
 - Releases happen only when the user says so: build the zip, the user tests that exact zip, then a draft
   GitHub release with it (CONTRIBUTING.md > Releasing). Versions are our own semver from 0.2.0, set only in
