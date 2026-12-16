@@ -6,8 +6,9 @@ using UnityEngine.UI;
 namespace DreamlightVR;
 
 // [UI] FlatHudInPlay Hidden (docs/HUD_TO_VR.md step 11, decided 13 December: "no hud elements floating in front of
-// us once we have all the information that is needed displayed somewhere else"; Shown by default for now): during
-// play, with no menu, pop-up, conversation or item picker up (ScreenPlace's HUD spot), the flat screen isn't drawn.
+// us once we have all the information that is needed displayed somewhere else"; Hidden by default from watch33, key
+// FlatHudInPlay2): during play, with no menu, pop-up, conversation or item picker up (ScreenPlace's HUD spot), the
+// flat screen isn't drawn.
 // The game's HUD keeps running under it, so the watch, the controller hints, the notes and the timer keep their data.
 // Menus and pop-ups still come up within reach as before (ScreenPlace picks Panel for them). The screen comes back
 // while a part of the game's UI with no VR form shows something the player must see or press: a tutorial

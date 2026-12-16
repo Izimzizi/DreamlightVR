@@ -45,6 +45,10 @@ internal class VRRig
 	/// <summary>Raised every frame once the eyes and hands are placed (before the frame is drawn).</summary>
 	public static event System.Action PoseUpdated;
 
+	/// <summary>The view was recentred (and the floor maybe taken again): things placed in front of you are placed
+	/// again from the head (ScreenPlace).</summary>
+	public static event System.Action Recentred;
+
 	public Transform MainHand => RightHand;
 	public Transform OffHand => LeftHand;
 	public Transform MainAim => RightAim;
@@ -392,6 +396,12 @@ internal class VRRig
 			wasSeated = Plugin.Seated.Value;
 			RequestRecenter(full: true);
 		}
+		if (OwnXR.TakeSpaceChange())
+		{
+			// SteamVR moved the room (a recentre, a new floor or play area): centre and floor taken again
+			Plugin.L.LogInfo("Recentre: the OpenXR room changed (reference space change), the view and the floor taken again");
+			RequestRecenter(full: true);
+		}
 		if (centreWanted && TrackingValid)
 		{
 			centreWanted = false;
@@ -403,6 +413,14 @@ internal class VRRig
 				TakeFloor();
 			}
 			Plugin.L.LogInfo("Recentred (facing " + centreYaw.ToString("F1") + " degrees in the room)");
+			try
+			{
+				Recentred?.Invoke();
+			}
+			catch (System.Exception ex)
+			{
+				Plugin.L.LogWarning("Recentred: " + ex.Message);
+			}
 		}
 		float s = ViewAnchor.Scale;
 		if (!Mathf.Approximately(Holder.localScale.x, s))

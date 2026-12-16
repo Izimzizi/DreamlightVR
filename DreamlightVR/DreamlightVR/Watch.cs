@@ -256,6 +256,7 @@ internal static partial class Watch
 		open = false;
 		CloseBuffs();
 		HideFlat(false);
+		HideOnWatch(false);
 		EndNote(noteView);
 		Badge(0);
 		GiveBackAll();

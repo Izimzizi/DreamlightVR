@@ -434,7 +434,7 @@ public partial class Plugin
 		ControllerHintSize = ui.Number("ControllerHintSize", 1f, "Size of the hints beside the controllers (1 = a 2.6 cm high row).");
 		VRButtonPictures = ui.Flag("VRButtonPictures", true,
 			"Button prompts show the VR controller's own buttons (Steam Frame, or Quest / Index) that do the action right now. Off = the game's Xbox pictures.");
-		FlatHudInPlay = ui.Choice("FlatHudInPlay", "Shown",
+		FlatHudInPlay = ui.Choice("FlatHudInPlay2", "Hidden",
 			"The flat HUD screen in front of you during play (no menu open). Hidden: not drawn; the watch, hints, notes and timer still work, menus and pop-ups still come up within reach, and the screen comes back for a tutorial or message the game puts up.",
 			"Shown", "Hidden");
 		UIDistance = ui.Number("Distance", 1.6f, "Distance of the HUD screen shown when no menu is open (metres).");

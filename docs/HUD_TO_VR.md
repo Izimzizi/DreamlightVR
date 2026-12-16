@@ -108,21 +108,27 @@ In order of work. Decisions taken by Izimzizi are marked **(decided)**.
    game's size (logged with the angle they cover in your view).
 10. **Mount and boat panels, online icon, player selector:** on the tablet or the watch; to plan.
 11. **No HUD element floating in front of you** once all the above is in place: the HUD's screen in VR is turned off
-    during play. **(decided)** watch28 (`FlatHud.cs`, [UI] FlatHudInPlay, Shown by default for now): Hidden = the flat
+    during play. **(decided)** watch28 (`FlatHud.cs`, [UI] FlatHudInPlay; watch33: Hidden by default, key
+    FlatHudInPlay2): Hidden = the flat
     screen isn't drawn in play (no menu, pop-up, conversation or item picker up); the HUD keeps running under it for
     the watch, hints, notes and timer; menus and pop-ups come up within reach as before. It comes back while UiRoot's
     TutorialView, TutorialOverlay, Messages or CutsceneSkipVisual shows something (logged: "Flat HUD: the screen
     shows during play for ..."). Online: a dot on the watch display while the game's online icon shows
     (HudMenu._onlineIconCG, in the icon's colour). What the flat HUD still draws in play (from HudMenu's fields; to
     be checked in the headset), and where its information is in VR:
-    - on the watch, but still drawn flat too: the energy bar (ManaBar), the currency list (_currencyItems), the online
-      icon;
+    - on the watch, and (watch33) no longer drawn flat while the watch is on, whatever FlatHudInPlay says: the energy
+      bar (ManaBar, at a thousandth of its size: the watch reads it in its own space) and the currency list
+      (_currencyItems, at no size); the online icon is still drawn flat (with Shown);
     - moved off the HUD (not drawn flat): quest tracker, activity tracker, active effects, obstacle course timer; drawn
       at no size: notifications, currency gains, new items, collection reminder, the button hints with a VR button;
     - no VR form needed: the tool button (the tool ring), the inventory button (the backpack), the emote button and
       hint (no emotes in VR);
     - no VR form yet: the main menu bar (MainMenuBar; the tablet, step 7), the report button and player selector
       (menus; step 10), the mount and boat panels' backgrounds (step 10), hints without a VR button.
+    - watch33: the VR settings show only their own box of the screen (not the HUD round it), placed in front of you
+      as they open; any recentre (ours, or SteamVR's: the OpenXR reference space change, which now recentres and
+      takes the floor again) places the menu panel and the HUD screen in front of you again from the head. A screen
+      at arm's reach with no game menu open is logged with its reason ("VR screen: at arm's reach ...").
 
 ## 2. Inventory of the HUD
 

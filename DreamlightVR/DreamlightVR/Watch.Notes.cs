@@ -251,6 +251,7 @@ internal static partial class Watch
 	private static void Notes()
 	{
 		HideFlat(NotesOn);
+		HideOnWatch(true);
 		if (!NotesOn)
 		{
 			notes.Clear();
@@ -464,6 +465,48 @@ internal static partial class Watch
 				t.localScale = was;
 				flatHidden.Remove(t.Pointer);
 			}
+		}
+	}
+
+	// The HUD's parts the watch shows itself (the energy bar on its display, the currencies on its wallet page): not
+	// drawn on the flat screen while the watch is on, whatever [UI] FlatHudInPlay says. The currency list at no size
+	// (the wallet reads the amounts from the player's data); the energy bar at a thousandth of its size, not none, as
+	// the display reads the bar's images in the bar's own space (InverseTransformPoint, which a zero size breaks).
+	private static readonly Dictionary<IntPtr, Vector3> watchHidden = new Dictionary<IntPtr, Vector3>();
+
+	private static void HideOnWatch(bool hide)
+	{
+		if (hud == null || hud.WasCollected)
+		{
+			watchHidden.Clear();
+			return;
+		}
+		Component bar = hud._manaBar;
+		Component money = hud._currencyItems;
+		Hide(bar, hide, 0.001f, "energy bar");
+		Hide(money, hide, 0f, "currency list");
+	}
+
+	private static void Hide(Component c, bool hide, float size, string what)
+	{
+		if (c == null)
+		{
+			return;
+		}
+		Transform t = c.transform;
+		if (hide)
+		{
+			if (!watchHidden.ContainsKey(t.Pointer))
+			{
+				watchHidden[t.Pointer] = t.localScale;
+				Plugin.L.LogInfo("Watch: the HUD's " + what + " (" + Util.Path(t) + ") hidden from the flat screen (the watch shows it)");
+			}
+			t.localScale = new Vector3(size, size, size);
+		}
+		else if (watchHidden.TryGetValue(t.Pointer, out Vector3 was))
+		{
+			t.localScale = was;
+			watchHidden.Remove(t.Pointer);
 		}
 	}
 

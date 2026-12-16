@@ -300,7 +300,8 @@ internal static partial class SettingsMenu
 			onPage = false;
 			Open = true;
 			SetPanelVisible(true);
-			ScreenPlace.Again();
+			// in front of you as it opens, also over a game menu
+			ScreenPlace.PlaceNow();
 			Draw();
 			Controls.Haptic(Hand.Off, 0.6f, 0.1f);
 			Plugin.L.LogInfo("VR settings menu shown");

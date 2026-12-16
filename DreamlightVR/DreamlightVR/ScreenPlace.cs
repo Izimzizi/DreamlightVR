@@ -61,7 +61,25 @@ internal static class ScreenPlace
 	public static void Init()
 	{
 		VRRig.PoseUpdated += Update;
+		VRRig.Recentred += () =>
+		{
+			// whatever is open: in front of you again, from the head as it is now (watch32's log: recentred four
+			// times with the VR settings open, the panel stayed where it was, as Again keeps an open menu's place)
+			placed = false;
+			hudPlaced = false;
+		};
 	}
+
+	/// <summary>Place the screen in front of you again now, even with a menu open (the VR settings opening).</summary>
+	public static void PlaceNow()
+	{
+		placed = false;
+	}
+
+	// [UI] the VR settings: only their own box of the screen (SettingsMenu.Panel: anchors 0.1..0.9 x 0.04..0.96), at
+	// the panel's size per pixel, so the game's HUD around it isn't drawn with it
+	private static readonly Rect SettingsPart = new Rect(0.1f, 0.04f, 0.8f, 0.92f);
+	private static string armReason = "";
 
 	/// <summary>Put the screen in front of you again (a menu opened, the view was recentred).</summary>
 	public static void Again()
@@ -216,6 +234,7 @@ internal static class ScreenPlace
 			{
 				hudPlaced = false;
 			}
+			armReason = "";
 			Current = spot;
 		}
 		if (menu)
@@ -256,6 +275,12 @@ internal static class ScreenPlace
 				AtArm(head, fwd);
 			}
 			Full();
+			if (SettingsMenu.Open)
+			{
+				width = Plugin.PanelWidth.Value * SettingsPart.width;
+				part = SettingsPart;
+			}
+			ArmReason();
 			break;
 		case Spot.Dialogue:
 			Dialogue(rig, holder, head, fwd, out mainOn, out bubbleOn);
@@ -276,6 +301,22 @@ internal static class ScreenPlace
 		else if (mainOn)
 		{
 			VrScreen.Main.Place(holder.TransformPoint(localPos), holder.rotation * localRot, width * VRRig.S, part);
+		}
+	}
+
+	// a log line each time the screen comes to arm's reach for something other than a game menu (the HUD's own parts
+	// on it), with the reason
+	private static void ArmReason()
+	{
+		string why = topRef != null ? "" : SettingsMenu.Open ? "the VR settings (only their box shown)" : WorldPrompts.PickerUp ? "an item picker of the game"
+			: Game.InMenu && !Game.InWorld ? "the game not in play (" + Game.View + ")" : "between two menus";
+		if (why != armReason)
+		{
+			armReason = why;
+			if (why.Length > 0)
+			{
+				Plugin.L.LogInfo("VR screen: at arm's reach with no game menu open: " + why);
+			}
 		}
 	}
 
