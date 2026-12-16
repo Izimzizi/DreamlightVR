@@ -63,7 +63,7 @@ internal static class ScreenPlace
 		VRRig.PoseUpdated += Update;
 		VRRig.Recentred += () =>
 		{
-			// whatever is open: in front of you again, from the head as it is now (watch32's log: recentred four
+			// whatever is open: in front of you again, from the head as it is now (the watch31 run's log: recentred four
 			// times with the VR settings open, the panel stayed where it was, as Again keeps an open menu's place)
 			placed = false;
 			hudPlaced = false;
