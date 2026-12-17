@@ -30,7 +30,7 @@ internal static partial class Watch
 		{
 			return;
 		}
-		if (armApplied)
+		if (PagesOnScreen)
 		{
 			// on the armband the page is fitted with the others (FitPage)
 			return;

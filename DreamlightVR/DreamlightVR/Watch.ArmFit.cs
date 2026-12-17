@@ -206,7 +206,7 @@ internal static partial class Watch
 		{
 			buffHolder.SetParent(fxWindow, false);
 		}
-		bool on = armApplied && page == 1 && buffHolder.gameObject.activeSelf;
+		bool on = PagesOnScreen && page == 1 && buffHolder.gameObject.activeSelf;
 		List<BuffItem> rows = on ? EffectRows() : new List<BuffItem>();
 		fxCount = rows.Count;
 		fxCounter.gameObject.SetActive(on && fxCount > 1);

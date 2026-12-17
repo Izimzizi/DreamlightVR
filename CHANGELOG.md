@@ -115,6 +115,13 @@ becomes that version's section, and the release notes on GitHub are taken from i
   the sleeve (the watch widened round the forearm so it sits on the cloth measured there), Drawn over the sleeve (it
   stays on the skin, drawn pulled toward your head by the cloth's height so the sleeve can't hide it), or Off; "gap
   above the cloth" ([UI] WatchSleeveGap, 3 mm). The log says "Watch: under a sleeve:" with what it measured.)
+  (watch49: "under a sleeve" is gone again: the game merges skin and clothes into one mesh, so bare skin measured as
+  cloth and the watch came out oversized. Instead, two screens nothing on the body can hide: the palm display
+  ([UI] PalmDisplay: hold the off hand open, palm up, and a small Dreamlight orb forms over it, the pages rising out
+  of it, with sliders for its height, size, palm-up angle and delay) and the phone ([UI] PhoneScreen: while the phone
+  tool is out its screen shows the pages, touched with the other index finger, and a camera icon in its corner opens
+  the camera as the use button does). Both show the same pages as the watch: the energy bar along the top, the
+  tracker, one effect at a time, the wallet. The watch stays as it is.)
 
 - **Items fly into the backpack** (`[UI] BackpackGainFlight`, on): an item you gain (picked up, harvested, fished,
   given, a reward) flies as its 3D model from your hand over your shoulder into the bag, with a light buzz; several

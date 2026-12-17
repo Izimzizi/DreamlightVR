@@ -106,7 +106,7 @@ internal static partial class Watch
 		// shrank three rows to 3.2 mm)
 		int cols = 1;
 		float cellW = PageWidth * 0.7f;
-		if (armApplied)
+		if (PagesOnScreen)
 		{
 			float least = MinText / (50f * 0.7f * mmPerPx);
 			cellW = WalletIcon + 16f + 50f * 0.56f * 6f;
@@ -123,7 +123,7 @@ internal static partial class Watch
 			{
 				continue;
 			}
-			if (armApplied)
+			if (PagesOnScreen)
 			{
 				int c = i % cols, row = i / cols;
 				r.T.sizeDelta = new Vector2(cellW, WalletRow);
@@ -156,7 +156,7 @@ internal static partial class Watch
 			}
 			r.Amount.text = Amount(have[i].amount);
 		}
-		walletHolder.sizeDelta = armApplied ? new Vector2(cols * cellW + 30f, Mathf.Max(1, Mathf.CeilToInt(have.Count / (float)cols)) * WalletRow + 30f)
+		walletHolder.sizeDelta = PagesOnScreen ? new Vector2(cols * cellW + 30f, Mathf.Max(1, Mathf.CeilToInt(have.Count / (float)cols)) * WalletRow + 30f)
 			: new Vector2(PageWidth * 0.7f, Mathf.Max(1, have.Count) * WalletRow + 40f);
 	}
 

@@ -316,21 +316,24 @@ internal static partial class Watch
 
 	// The armband's screen (its width's units: x from the middle, y down from the top, t its height): the navy face in
 	// a lavender rim, round cornered; the energy bar along the top, its icon at the left, as the flat HUD lays it out.
-	private static void DrawArmFace()
+	private static void DrawArmFace() => DrawScreen(ref faceTex, texW, texH, "VR_ArmbandFaceTex");
+
+	// (watch49: also the palm display's and the phone's screen, Watch.Screens)
+	private static void DrawScreen(ref Texture2D tex, int texW, int texH, string name)
 	{
 		int w = texW + 2 * TexPad, h = texH + 2 * TexPad;
-		if (faceTex == null || faceTex.WasCollected || faceTex.width != w || faceTex.height != h)
+		if (tex == null || tex.WasCollected || tex.width != w || tex.height != h)
 		{
-			if (faceTex != null && !faceTex.WasCollected)
+			if (tex != null && !tex.WasCollected)
 			{
-				Object.Destroy(faceTex);
+				Object.Destroy(tex);
 			}
-			faceTex = new Texture2D(w, h, TextureFormat.RGBA32, true);
-			faceTex.name = "VR_ArmbandFaceTex";
-			faceTex.wrapMode = TextureWrapMode.Clamp;
-			faceTex.filterMode = FilterMode.Trilinear;
-			faceTex.anisoLevel = 4;
-			faceTex.hideFlags = HideFlags.HideAndDontSave;
+			tex = new Texture2D(w, h, TextureFormat.RGBA32, true);
+			tex.name = name;
+			tex.wrapMode = TextureWrapMode.Clamp;
+			tex.filterMode = FilterMode.Trilinear;
+			tex.anisoLevel = 4;
+			tex.hideFlags = HideFlags.HideAndDontSave;
 		}
 		float px = texW;
 		float t = (float)texH / texW;
@@ -395,8 +398,8 @@ internal static partial class Watch
 				pix[yy * w + xx] = c;
 			}
 		}
-		faceTex.SetPixels(pix);
-		faceTex.Apply(true, false);
+		tex.SetPixels(pix);
+		tex.Apply(true, false);
 	}
 
 	// the distance from a rounded rectangle round the middle (half sizes hx, hy, corners r); - inside
@@ -423,7 +426,9 @@ internal static partial class Watch
 		{
 			return;
 		}
-		if (armApplied && pages != null && !pages.WasCollected && pages.gameObject.activeSelf && spot != null && !spot.WasCollected && Shown)
+		// watch49: the palm display and the phone are put in their place here too, after the body's pose
+		ScreensAfterPose();
+		if (PagesOnScreen && pages != null && !pages.WasCollected && pages.gameObject.activeSelf && ScreenT != null && !ScreenT.WasCollected && Shown)
 		{
 			SlatePages();
 			if (TestRig.On)
@@ -463,15 +468,17 @@ internal static partial class Watch
 
 	private static void SlatePages()
 	{
-		float screenW = 2f * faceHalfW * spot.lossyScale.x;
+		Transform st = ScreenT;
+		float screenW = ScreenW;
 		float bar = ArmBarBand * screenW;
 		float follow = touching && !slid ? Mathf.Clamp(drag * VRRig.S * 2f, -screenW / 3f, screenW / 3f) : 0f;
-		pages.transform.SetPositionAndRotation(spot.position - spot.up * (bar * 0.5f) - spot.forward * (0.0015f * VRRig.S * Mathf.Clamp(Plugin.ArmbandSize.Value, 0.5f, 2f)) + spot.right * follow, spot.rotation);
+		float lift = screenSpot != null ? 0.0015f * VRRig.S : 0.0015f * VRRig.S * Mathf.Clamp(Plugin.ArmbandSize.Value, 0.5f, 2f);
+		pages.transform.SetPositionAndRotation(st.position - st.up * (bar * 0.5f) - st.forward * lift + st.right * follow, st.rotation);
 	}
 
 	private static void ArmPageLayout()
 	{
-		float screenW = 2f * faceHalfW * spot.lossyScale.x, screenH = 2f * faceHalfH * spot.lossyScale.x;
+		float screenW = ScreenW, screenH = ScreenH;
 		// (the pages' 600 px drawn over 520 px of the screen's width: watch41's test, "Nothing tracked" was 3.7 mm high)
 		float k = screenW / ArmPageWidth;
 		float bar = ArmBarBand * screenW;
@@ -587,7 +594,7 @@ internal static partial class Watch
 	/// <summary>A slide up (+1) or down (-1) on the armband's page: through a page taller than the screen.</summary>
 	private static void Scroll(int dir)
 	{
-		if (armApplied && page == 1 && EffectStep(dir))
+		if (PagesOnScreen && page == 1 && EffectStep(dir))
 		{
 			ArmPageLayout();
 			return;
@@ -701,6 +708,36 @@ internal static partial class Watch
 	// the watch's layout of the pages (over the watch), put back when the watch is the arm display again
 	private static void WatchPageLayout()
 	{
+		// watch49: back from a screen (the palm display or the phone): the pages out of the screen's room, at their
+		// own size, the wallet's rows made again in the watch's layout
+		foreach (RectTransform c in new[] { questHolder, walletHolder, buffHolder, emptyText != null ? emptyText.rectTransform : null })
+		{
+			if (c != null && (c.parent == null || c.parent.Pointer != pagesRoot.Pointer))
+			{
+				c.SetParent(pagesRoot, false);
+			}
+		}
+		walletHolder.localScale = Vector3.one;
+		walletHolder.anchoredPosition = new Vector2(0f, 40f);
+		buffHolder.localScale = Vector3.one;
+		emptyText.fontSize = 34f;
+		emptyText.rectTransform.sizeDelta = new Vector2(PageWidth, 60f);
+		foreach (Component c in new Component[] { fxCounter, moreUp, moreDown })
+		{
+			if (c != null && !c.WasCollected)
+			{
+				c.gameObject.SetActive(false);
+			}
+		}
+		foreach (WalletRowUi r in walletRows)
+		{
+			if (r.T != null && !r.T.WasCollected)
+			{
+				Object.Destroy(r.T.gameObject);
+			}
+		}
+		walletRows.Clear();
+		scroll = 0f;
 		pagesRoot.sizeDelta = new Vector2(PageWidth, PageWidth);
 		questHolder.anchoredPosition = new Vector2(0f, 40f);
 		buffHolder.anchoredPosition = new Vector2(0f, 40f);

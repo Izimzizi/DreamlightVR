@@ -232,6 +232,7 @@ internal static partial class Watch
 			{
 				HideGameWatch(hand);
 			}
+			ScreensTick();
 			TakePieces();
 			Face();
 			Touch();
@@ -255,6 +256,7 @@ internal static partial class Watch
 			return;
 		}
 		Shown = false;
+		ScreensHide();
 		Show(pages, false);
 		foreach (Component c in new Component[] { drawn, faceR })
 		{
@@ -875,19 +877,12 @@ internal static partial class Watch
 			* Quaternion.AngleAxis(Plugin.WatchSpin.Value, -faceOut);
 		Vector3 pivot = armApplied ? faceAt : axis * Vector3.Dot(faceAt, axis);
 		Vector3 move = armApplied ? Vector3.zero : (axis * Plugin.WatchAlong.Value + faceOut * Plugin.WatchOut.Value + faceUp * Plugin.WatchRound.Value) * 0.01f;
-		// over a long sleeve: widened round the forearm (watch48, Watch.Sleeve)
-		SleeveMeshes(hand, lower, axis, out Mesh useModel, out Mesh useFace, out Vector3 useAt);
 		if (drawn == null || drawn.WasCollected)
 		{
 			GameObject g = new GameObject("VR_WatchModel");
 			drawn = g.transform;
-			g.AddComponent<MeshFilter>().sharedMesh = useModel;
+			g.AddComponent<MeshFilter>().sharedMesh = model;
 			g.AddComponent<MeshRenderer>().sharedMaterials = modelMats;
-		}
-		MeshFilter modelF = drawn.GetComponent<MeshFilter>();
-		if (modelF.sharedMesh != useModel)
-		{
-			modelF.sharedMesh = useModel;
 		}
 		Attach(drawn, frame, pivot + move - turn * pivot, turn, Vector3.one);
 		drawn.gameObject.layer = twist.gameObject.layer;
@@ -901,9 +896,9 @@ internal static partial class Watch
 			faceDrawn = null;
 		}
 		MeshFilter mf = faceR.GetComponent<MeshFilter>();
-		if (mf.sharedMesh != useFace)
+		if (mf.sharedMesh != faceMesh)
 		{
-			mf.sharedMesh = useFace;
+			mf.sharedMesh = faceMesh;
 		}
 		Attach(faceR.transform, drawn, Vector3.zero, Quaternion.identity, Vector3.one);
 		faceR.gameObject.layer = 5;
@@ -911,8 +906,7 @@ internal static partial class Watch
 		{
 			spot = new GameObject("VR_WatchSpot").transform;
 		}
-		Attach(spot, drawn, useAt, Quaternion.LookRotation(-faceOut, flip ? -faceUp : faceUp), Vector3.one);
-		SleevePull();
+		Attach(spot, drawn, faceAt, Quaternion.LookRotation(-faceOut, flip ? -faceUp : faceUp), Vector3.one);
 		Shown = true;
 		return true;
 	}
@@ -1070,6 +1064,8 @@ internal static partial class Watch
 				m.mainTexture = faceTex;
 			}
 		}
+		// watch49: the palm display's or the phone's screen, its bar drawn the same way
+		ScreenFace(barState + "/" + questQ);
 	}
 
 	// The bar's images that are on now, in the order the game draws them, each with its rectangle in the bar's space
@@ -1757,14 +1753,16 @@ internal static partial class Watch
 
 	private static void Touch()
 	{
-		Transform f = spot;
+		// watch49: on the palm display or the phone's screen while one is up (the phone's touched by the other hand)
+		Transform f = ScreenT;
+		Hand th = TouchHand;
 		float s = VRRig.S;
-		bool ready = TouchStop.Tip(Hand.Main, out Vector3 tip);
+		bool ready = TouchStop.Tip(th, out Vector3 tip);
 		Vector3 normal = -f.forward;
 		Vector3 rel = tip - f.position;
 		float off = Vector3.Dot(rel, normal) / s;
 		Vector2 at = new Vector2(Vector3.Dot(rel, f.right), Vector3.Dot(rel, f.up)) / s;
-		float hw = faceHalfW * f.lossyScale.x / s, hh = faceHalfH * f.lossyScale.x / s;
+		float hw = ScreenW * 0.5f / s, hh = ScreenH * 0.5f / s;
 		bool inside = Mathf.Abs(at.x) < hw + 0.006f && Mathf.Abs(at.y) < hh + 0.006f;
 		// [UI] WatchSwipeStart: a slide may start this far either side of the face (across it, the way it slides): the
 		// face is 1.5 cm across, and watch39's slides that began beside it were refused ("came in from behind or the
@@ -1774,7 +1772,7 @@ internal static partial class Watch
 		inside = zone;
 		if (ready && inside && off < 0.12f && off > -0.1f)
 		{
-			TouchStop.Near(Hand.Main);
+			TouchStop.Near(th);
 		}
 		switch (contact)
 		{
@@ -1789,7 +1787,7 @@ internal static partial class Watch
 				wasAbove = true;
 				if (off < 0.02f)
 				{
-					TouchStop.Ring(Hand.Main, tip - normal * off * s, normal, off);
+					TouchStop.Ring(th, tip - normal * off * s, normal, off);
 				}
 				break;
 			}
@@ -1809,8 +1807,8 @@ internal static partial class Watch
 			onFace = Mathf.Abs(at.x) < hw + 0.012f;
 			travel = drag = depthMax = 0f;
 			tapped = slid = false;
-			TouchStop.Contact(Hand.Main, tip - normal * off * s, normal);
-			Plugin.L.LogInfo("Watch: contact at (" + (at.x * 100f).ToString("F1") + ", " + (at.y * 100f).ToString("F1") + ") cm on the face; " + TouchStop.Where(Hand.Main, FingerPoint.Of(Hand.Main)));
+			TouchStop.Contact(th, tip - normal * off * s, normal);
+			Plugin.L.LogInfo("Watch: contact at (" + (at.x * 100f).ToString("F1") + ", " + (at.y * 100f).ToString("F1") + ") cm on the face; " + TouchStop.Where(th, FingerPoint.Of(th)));
 			break;
 		case Contact.Behind:
 			if (!ready || !inside || off > 0.01f)
@@ -1833,7 +1831,7 @@ internal static partial class Watch
 			}
 			else if (off > 0.004f)
 			{
-				if (!slid && !tapped && onFace && travel <= Plugin.WatchTapTravel3.Value * 0.01f && bright > 0.9f)
+				if (!slid && !tapped && onFace && travel <= Plugin.WatchTapTravel3.Value * 0.01f && (bright > 0.9f || screenSpot != null))
 				{
 					// a quick tap: lifted before the dwell, without sliding
 					Tap(dwell, "lifted");
@@ -1851,13 +1849,13 @@ internal static partial class Watch
 			if (depth > 0f)
 			{
 				// the drawn finger rests on the glass
-				TouchStop.Want(Hand.Main, normal * depth * s);
+				TouchStop.Want(th, normal * depth * s);
 			}
-			if (!slid && open && armApplied && Mathf.Abs(moved.y) >= Plugin.WatchSlideTravel.Value * 0.01f && Mathf.Abs(moved.y) > Mathf.Abs(moved.x))
+			if (!slid && open && PagesOnScreen && Mathf.Abs(moved.y) >= Plugin.WatchSlideTravel.Value * 0.01f && Mathf.Abs(moved.y) > Mathf.Abs(moved.x))
 			{
 				// up or down on the armband: through a page taller than its screen
 				slid = true;
-				TouchStop.Fired(Hand.Main);
+				TouchStop.Fired(th);
 				Scroll(moved.y > 0f ? 1 : -1);
 			}
 			else if (!slid && open && Mathf.Abs(drag) >= Plugin.WatchSlideTravel.Value * 0.01f)
@@ -1867,10 +1865,10 @@ internal static partial class Watch
 				page = (page + (drag < 0f ? 1 : 2)) % 3;
 				scroll = 0f;
 				fxIndex = 0;
-				TouchStop.Fired(Hand.Main);
+				TouchStop.Fired(th);
 				Plugin.L.LogInfo("Watch: slid " + (drag * 100f).ToString("F1") + " cm: " + (page == 0 ? "the tracked quest" : page == 1 ? "the active effects" : "the wallet"));
 			}
-			else if (!slid && !tapped && onFace && dwell >= Plugin.WatchTapDwell.Value && travel <= Plugin.WatchTapTravel3.Value * 0.01f && bright > 0.9f)
+			else if (!slid && !tapped && onFace && dwell >= Plugin.WatchTapDwell.Value && travel <= Plugin.WatchTapTravel3.Value * 0.01f && (bright > 0.9f || screenSpot != null))
 			{
 				Tap(dwell, "on the glass");
 			}
@@ -1882,18 +1880,22 @@ internal static partial class Watch
 	private static void Tap(float dwell, string how)
 	{
 		tapped = true;
-		TouchStop.Fired(Hand.Main);
+		TouchStop.Fired(TouchHand);
+		if (CameraTap())
+		{
+			return;
+		}
 		if (listUp)
 		{
 			// a tap while the pick-up list shows only clears it
 			ClearPickups();
 		}
-		else if (!armApplied)
+		else if (!PagesOnScreen)
 		{
 			open = !open;
 			Controls.Haptic(Hand.Off, 0.2f, 0.03f);
 		}
-		Plugin.L.LogInfo("Watch: a tap (" + how + ", " + dwell.ToString("F2") + " s on the glass, " + (travel * 100f).ToString("F1") + " cm sideways): " + (listUp ? "pick-up list cleared" : armApplied ? "nothing (the armband's pages are always shown)" : "pages " + (open ? "shown" : "hidden")));
+		Plugin.L.LogInfo("Watch: a tap (" + how + ", " + dwell.ToString("F2") + " s on the glass, " + (travel * 100f).ToString("F1") + " cm sideways): " + (listUp ? "pick-up list cleared" : PagesOnScreen ? "nothing (the pages are always shown on " + (screenSpot != null ? screenHost : "the armband") + ")" : "pages " + (open ? "shown" : "hidden")));
 	}
 
 	// ---- the pages over the watch ----
@@ -1937,9 +1939,9 @@ internal static partial class Watch
 		{
 			return;
 		}
-		if (armApplied)
+		if (PagesOnScreen)
 		{
-			// always shown on the armband's screen
+			// always shown on the armband's, the palm display's or the phone's screen
 			open = true;
 			lowSince = -1f;
 		}
@@ -2037,7 +2039,7 @@ internal static partial class Watch
 	// above the watch, facing you
 	private static void PlacePages()
 	{
-		if (armApplied)
+		if (PagesOnScreen)
 		{
 			ArmPageLayout();
 			return;

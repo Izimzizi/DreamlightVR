@@ -211,8 +211,15 @@ internal static partial class SettingsMenu
 		Slider("  along the forearm (cm)", Plugin.WatchAlong, 0.2f, -6f, 6f, "0.0");
 		Slider("  out from the skin (cm)", Plugin.WatchOut, 0.1f, -2f, 3f, "0.0");
 		Slider("  round the forearm (cm)", Plugin.WatchRound, 0.2f, -4f, 4f, "0.0");
-		Options("  under a sleeve", Plugin.WatchSleeve, "Worn over the sleeve: the watch made wider so it sits on the cloth. Drawn over the sleeve: it stays on the skin but the sleeve doesn't hide it. Off: as the arm is.");
-		Slider("    gap above the cloth (mm)", Plugin.WatchSleeveGap, 0.5f, 0f, 15f, "0.0");
+		Heading("Palm display");
+		Toggle("  palm display", Plugin.PalmDisplay, "Hold your off hand open, palm up: a Dreamlight orb forms over it and the pages rise out of it. Works over any glove or armour.");
+		Slider("    height above the palm (cm)", Plugin.PalmHeight, 0.5f, 4f, 25f, "0.0");
+		Slider("    size (cm wide)", Plugin.PalmSize, 0.5f, 4f, 20f, "0.0");
+		Slider("    palm-up angle (degrees)", Plugin.PalmAngle, 1f, 10f, 80f, "0");
+		Slider("    delay (s)", Plugin.PalmDelay, 0.05f, 0f, 2f, "0.00");
+		Heading("Phone");
+		Toggle("  pages on the phone's screen", Plugin.PhoneScreen, "While the phone tool is out its screen shows the pages; a camera icon in its corner opens the camera, as the use button does.");
+		Slider("    screen covers the face (%)", Plugin.PhoneScreenFill, 5f, 40f, 100f, "0");
 		Heading("Touch");
 		Slider("  slide to turn the page (cm)", Plugin.WatchSlideTravel, 0.1f, 0.5f, 4f, "0.0");
 		Slider("  a slide may start this far outside (cm)", Plugin.WatchSwipeStart, 0.5f, 0f, 6f, "0.0");
