@@ -28,8 +28,6 @@ internal static class ChestPhone
 	private const float GlassCx = -0.0001f, GlassCz = 0.0001f, GlassW = 0.1008f, GlassH = 0.1831f, GlassY = 0.0158f, Corner = 0.0041f;
 	private const float BodyW = 0.104f, BodyT = 0.0168f, BodyH = 0.187f, BackY = -0.001f;
 	private const string MeasuredMesh = "acc_Shanks_Phone";
-	// the held tablet's 60 degrees in the hand's frame (Tablet.Model.cs BaseTilt), which you tuned
-	private const float BaseTurn = 60f;
 
 	private static State state = State.Chest;
 	private static Hand holder = Hand.Off;
@@ -280,27 +278,50 @@ internal static class ChestPhone
 		return true;
 	}
 
-	// In the hand, rigid: from the hand's grip frame (HeldItem.GripPoseOn: +y the handle line toward the thumb, +z the
-	// knuckles, the palm toward +x on the left controller, -x on the right). Its back on the palm, its screen the
-	// palm's way, its long side along the handle line, its top toward the thumb; turned 60 degrees round the palm's
-	// normal toward the knuckles, the tablet's tuned hold (its top where the held tablet's top was: the phone lies
-	// across the palm diagonally, its top toward the index finger); then the sliders (mirrored for the right hand). Its
-	// back's middle is the point placed: 1.5 cm in from the fist's middle toward the palm (the tablet's), [UI]
-	// PhoneGripUp cm up the handle line.
+	// In the hand, rigid (watch51): a phone cradled as people hold one, proven offline on the character's own hand
+	// before it was built (.decomp/avatar export, the mod's finger code replayed; dist/ui-rework/phone-hold-watch51-
+	// left/right.png): its back on the pads of the fingers, which lie behind it and hook their tips round the far long
+	// edge; the near long edge against the base of the thumb, the thumb up along it; the little finger 1 cm over its
+	// bottom end; its long side 17 degrees off the knuckle line toward the fingertips (parallel to where the fingers
+	// bend). The screen faces the palm's way, as in watch50 (toward you when you look at your hand). The numbers are in
+	// the left hand's grip frame (HeldItem.GripPoseOn: +y toward the thumb, +z the knuckles, +x the palm), the phone's
+	// mesh origin, cm at a hand 12.3 cm from wrist to knuckles (yours, log "Hand grip of"); the right hand is the mirror
+	// image. Then the sliders.
+	private static readonly Quaternion HoldRot = new Quaternion(0.56841f, 0.56841f, -0.42060f, 0.42060f);
+	private static readonly Vector3 HoldPos = new Vector3(-1.500f, 0.070f, 5.129f);
+	private const float HoldHand = 0.123f;
+
 	private static void InHand()
 	{
 		bool left = holder == Hand.Off;
 		HeldItem.GripPoseOn(left, out Vector3 g, out Quaternion w);
 		float pal = left ? 1f : -1f, s = VRRig.S;
-		Quaternion local = Quaternion.AngleAxis(BaseTurn, Vector3.right) * Quaternion.LookRotation(Vector3.down, Vector3.right * pal)
-			* Quaternion.AngleAxis(-Plugin.PhoneGripTip.Value, Vector3.right)
+		Quaternion q = left ? HoldRot : new Quaternion(HoldRot.x, -HoldRot.y, -HoldRot.z, HoldRot.w);
+		Vector3 p = new Vector3(HoldPos.x * pal, HoldPos.y, HoldPos.z) * (0.01f * HandScale(left));
+		Quaternion local = q * Quaternion.AngleAxis(-Plugin.PhoneGripTip.Value, Vector3.right)
 			* Quaternion.AngleAxis(pal * Plugin.PhoneGripLong.Value, Vector3.forward)
 			* Quaternion.AngleAxis(pal * Plugin.PhoneGripFace.Value, Vector3.up);
-		Quaternion rot = w * local;
-		Vector3 back = g + w * (new Vector3(pal * (-1.5f - Plugin.PhoneGripPalm.Value), Plugin.PhoneGripUp.Value, Plugin.PhoneGripAlong.Value) * 0.01f * s);
-		root.SetPositionAndRotation(back - rot * (new Vector3(0f, backY, 0f) * meshScale), rot);
+		Vector3 off = new Vector3(pal * Plugin.PhoneGripPalm.Value, Plugin.PhoneGripUp.Value, Plugin.PhoneGripAlong.Value) * (0.01f * s);
+		root.SetPositionAndRotation(g + w * (p + off), w * local);
 		PlaceScreen();
 	}
+
+	// the drawn hand's size against the one the hold was fitted to: its knuckles from the wrist (HeldItem.Grip: the grip
+	// point is 0.7 of that along and 0.35 toward the palm, so |G| = 0.7826 of it), in the world
+	private static float HandScale(bool left)
+	{
+		Transform bone = HeldItem.BoneOn(left);
+		HeldItem.GripFrame gf = bone != null ? HeldItem.Grip(bone) : null;
+		if (gf == null || !gf.Ok)
+		{
+			return 1f;
+		}
+		float l = gf.G.magnitude / 0.7826f * Mathf.Abs(bone.lossyScale.x);
+		return l > 0.03f && l < 0.5f ? l / HoldHand : 1f;
+	}
+
+	/// <summary>Fingers' record: the drawn hand's knuckles from the wrist (m) and its scale against the fitted one.</summary>
+	internal static string HandSize(bool left) => (HandScale(left) * HoldHand).ToString("F3") + " m (x" + HandScale(left).ToString("F2") + " of the fitted hand)";
 
 	// the screen's spot: on the glass's middle, 0.8 mm out (the armband's lesson: 0.1 mm flickered), looking into it,
 	// its up the phone's top (-z)

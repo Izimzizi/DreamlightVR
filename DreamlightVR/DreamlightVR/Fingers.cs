@@ -127,7 +127,27 @@ internal static class Fingers
 		public int Tablet = -1;
 		public float RetryAt;
 		public int Tries;
+		/// <summary>The last joints (Finger02, Finger12, Finger22): only the phone's hold bends them.</summary>
+		public readonly Transform[] D = new Transform[3];
+		public readonly Quaternion[] DWas = new Quaternion[3];
+		public bool DSet;
 	}
+
+	// The phone's cradle (watch51), fitted offline on the character's hand (.decomp/avatar export, this code replayed;
+	// dist/ui-rework/phone-hold-watch51-*.png): the fingers' base and middle joints bent from the skin's rest round their
+	// hinge (degrees, + opens) so the first two finger bones lie flat behind the phone, their pads on its back; the last
+	// joints hook the tips round its far edge; the thumb turned up along its near edge. Left hand's axes (the right gets
+	// the mirror), then the "phone" pose of the finger editor on top.
+	private static readonly float[] PhoneBend = { 0f, 0f, 18f, 68f, 26f, 56f };
+	private static readonly Quaternion PhoneThumb0 = new Quaternion(0.24355f, -0.52710f, 0.34622f, 0.73691f);
+	private static readonly Quaternion PhoneThumb1 = new Quaternion(-0.02274f, -0.02392f, -0.47728f, 0.87813f);
+	// the last joints: their bind rest (the skin's, left hand) and the hook (degrees, - closes)
+	private static readonly string[] Distal = { "Finger02", "Finger12", "Finger22" };
+	private static readonly Quaternion[] DistalRest =
+	{
+		new Quaternion(0f, 0f, -0.08261f, 0.99658f), new Quaternion(0f, 0f, -0.32918f, 0.94427f), new Quaternion(0f, 0f, -0.32220f, 0.94667f)
+	};
+	private static readonly float[] DistalHook = { 0f, -30f, -26f };
 
 	private static readonly Dictionary<IntPtr, HandRig> rigs = new Dictionary<IntPtr, HandRig>();
 
@@ -367,7 +387,7 @@ internal static class Fingers
 			h.Index += (Wrap(h, 2, froms, closeds, hAt, hDir, hRad) * hClose - h.Index) * k;
 			h.Middle += (Wrap(h, 4, froms, closeds, hAt, hDir, hRad) * hClose - h.Middle) * k;
 		}
-		else if (onTablet)
+		else if (onTablet && !onPhone)
 		{
 			// each finger closes until its pad meets the slab, from whichever side it is on (watch41's test pictures:
 			// with the held pose tipped back 60 degrees the index starts on the front and the thumb behind the back, and
@@ -389,6 +409,11 @@ internal static class Fingers
 			{
 				d = Quaternion.Slerp(d, oks[i], h.Sign);
 			}
+			if (onPhone)
+			{
+				// the cradle (above), not a closing of the hand
+				d = i == 0 ? PhoneThumb0 : i == 1 ? PhoneThumb1 : (h.LeftBone ? h.Rest[i] : Side(h.Rest[i], false)) * Quaternion.AngleAxis(PhoneBend[i], Vector3.forward);
+			}
 			if (onTablet)
 			{
 				d *= Tw(tk, i);
@@ -405,6 +430,10 @@ internal static class Fingers
 			}
 			Vector3 mm = Vector3.Lerp(mo, Move[(int)PoseKind.Closed, i], t);
 			mm = Vector3.Lerp(mm, Move[(int)PoseKind.Ok, i], h.Sign);
+			if (onPhone)
+			{
+				mm = Vector3.zero;
+			}
 			if (onTablet)
 			{
 				mm += Move[(int)tk, i];
@@ -422,6 +451,7 @@ internal static class Fingers
 				h.Moved[i] = mm.sqrMagnitude > 1e-6f;
 			}
 		}
+		PhoneDistal(h, onPhone);
 		if (onPhone && Time.unscaledTime >= tabletLogAt)
 		{
 			// the record while the phone is held (once a second): each finger's curl, its tip from the phone's surface,
@@ -433,9 +463,11 @@ internal static class Fingers
 			{
 				palm = ChestPhone.PalmToBack(bone, bone.position + bone.rotation * gf.G);
 			}
-			Plugin.L.LogInfo("Phone grip: " + (HeldItem.OnLeftController(bone) ? "left" : "right") + " hand, pose " + PoseNames[(int)tk] + ", curl thumb " + h.Thumb.ToString("F2") + " / index " + h.Index.ToString("F2")
-				+ " / others " + h.Middle.ToString("F2") + "; fingertips from its surface: thumb " + ChestPhone.FromSurface(bone, Tip(h, 1)) + ", index " + ChestPhone.FromSurface(bone, Tip(h, 3))
-				+ ", others " + ChestPhone.FromSurface(bone, Tip(h, 5)) + "; the palm from its back " + palm + " (pads stop " + (TabletPad * 100f).ToString("F1") + " cm out)");
+			bool lc = HeldItem.OnLeftController(bone);
+			Plugin.L.LogInfo("Phone grip: " + (lc ? "left" : "right") + " hand, the cradle (pose " + PoseNames[(int)tk] + " on top), the hand " + ChestPhone.HandSize(lc) + ", last joints " + (h.D[1] != null && h.D[2] != null ? "hooked" : "NOT FOUND")
+				+ "; fingertips from its surface (offline fit: thumb beside the near edge, the others just past the far edge, none over the screen): thumb " + ChestPhone.FromSurface(bone, DistalTip(h, 0, 1))
+				+ ", index " + ChestPhone.FromSurface(bone, DistalTip(h, 1, 3)) + ", others " + ChestPhone.FromSurface(bone, DistalTip(h, 2, 5)) + "; the middle joints: index " + ChestPhone.FromSurface(bone, h.J[3].position)
+				+ ", others " + ChestPhone.FromSurface(bone, h.J[5].position) + "; the palm from its back " + palm);
 		}
 		else if (onTablet && Time.unscaledTime >= tabletLogAt)
 		{
@@ -469,6 +501,46 @@ internal static class Fingers
 			h.Logged = true;
 			LogTurns(h);
 		}
+	}
+
+	// the fingertip past the last joint (as long again as that joint is from the one before), else Tip
+	private static Vector3 DistalTip(HandRig h, int d, int j)
+	{
+		Transform t = h.D[d];
+		if (t == null || t.WasCollected)
+		{
+			return Tip(h, j);
+		}
+		float len = (t.position - h.J[j].position).magnitude;
+		return t.position + t.rotation * Vector3.left * len;
+	}
+
+	// the last finger joints for the phone's hold: hooked while it is held, given back as they were when let go (the
+	// game's animation normally sets them every frame anyway)
+	private static void PhoneDistal(HandRig h, bool on)
+	{
+		for (int i = 0; i < 3; i++)
+		{
+			Transform t = h.D[i];
+			if (t == null || t.WasCollected)
+			{
+				continue;
+			}
+			if (on)
+			{
+				if (!h.DSet)
+				{
+					h.DWas[i] = t.localRotation;
+				}
+				Quaternion q = DistalRest[i] * Quaternion.AngleAxis(DistalHook[i], Vector3.forward);
+				t.localRotation = Side(q, h.LeftBone);
+			}
+			else if (h.DSet)
+			{
+				t.localRotation = h.DWas[i];
+			}
+		}
+		h.DSet = on;
 	}
 
 	// How far (0 open .. 1 closed) the finger whose base joint is i0 closes before its tip meets a handle (centre line
@@ -658,6 +730,13 @@ internal static class Fingers
 				{
 					h.J[i] = t;
 					h.Pos[i] = t.localPosition;
+				}
+			}
+			for (int i = 0; i < 3; i++)
+			{
+				if (t.name.EndsWith(" " + Distal[i]))
+				{
+					h.D[i] = t;
 				}
 			}
 		}

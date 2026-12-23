@@ -222,7 +222,7 @@ internal static partial class SettingsMenu
 		Slider("    held: turned round its long side (degrees)", Plugin.PhoneGripLong, 2f, -90f, 90f, "0");
 		Slider("    held: turned on its face (degrees)", Plugin.PhoneGripFace, 2f, -90f, 90f, "0");
 		Slider("    held: along the fingers (cm)", Plugin.PhoneGripAlong, 0.1f, -6f, 6f, "0.0");
-		Slider("    held: toward the palm (cm)", Plugin.PhoneGripPalm, 0.1f, -4f, 4f, "0.0");
+		Slider("    held: away from the palm (cm)", Plugin.PhoneGripPalm, 0.1f, -4f, 4f, "0.0");
 		Slider("    held: up / down (cm)", Plugin.PhoneGripUp, 0.1f, -8f, 8f, "0.0");
 		Heading("Touch");
 		Slider("  slide to turn the page (cm)", Plugin.WatchSlideTravel, 0.1f, 0.5f, 4f, "0.0");

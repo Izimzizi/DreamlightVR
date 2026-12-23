@@ -133,6 +133,12 @@ becomes that version's section, and the release notes on GitHub are taken from i
   while it is in a hand. The camera icon equips the game's phone tool, presses its use once (the game's camera opens)
   and puts your tool back when the camera closes. Sliders for its place on the chest, its size and its hold in the
   hand. A tap on the watch still opens the pages over it. The phone tool stays in the tool ring for now.)
+  (watch51: the phone sits in the hand as people hold one: its back on the pads of your fingers, which lie behind it
+  with only their tips round the far edge, the thumb up along the near edge, nothing over the glass; the screen still
+  faces you. The hold was fitted on the character's own hand before it was built. Its hand sliders start from zero
+  again under new names ([UI] PhoneHold*). The status row, the page dots and the camera icon keep 5 mm from the
+  glass's edge. A record of the game's camera while it is open (log lines "Phone camera rec:" and the pictures
+  BepInEx/dreamlightvr_photo_check_N.png and dreamlightvr_photo_eye_N.png), for the camera in the phone itself.)
 
 - **Items fly into the backpack** (`[UI] BackpackGainFlight`, on): an item you gain (picked up, harvested, fished,
   given, a reward) flies as its 3D model from your hand over your shoulder into the bag, with a light buzz; several

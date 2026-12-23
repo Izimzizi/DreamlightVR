@@ -151,6 +151,9 @@ internal static class FrameSubmit
 
 	// The left eye in the game window: the finished output (flipped back) when the UI or DLSS went into it, else
 	// the eye's own picture.
+	/// <summary>The frame the left eye was last copied to the window (PhotoRecord: before or after the game's photo grab).</summary>
+	internal static int MirrorFrame = -1;
+
 	private static void Mirror(EyeCameras eyes)
 	{
 		try
@@ -165,6 +168,7 @@ internal static class FrameSubmit
 				Graphics.Blit(eyes.Drawn(0), (RenderTexture)null);
 			}
 			PerfDiag.Named("submit: desktop mirror blit", t);
+			MirrorFrame = Time.frameCount;
 		}
 		catch
 		{

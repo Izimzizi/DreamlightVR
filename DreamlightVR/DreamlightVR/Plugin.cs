@@ -76,6 +76,7 @@ public partial class Plugin : BasePlugin
 		global::DreamlightVR.Watch.ApplyPatches(h);
 		global::DreamlightVR.Backpack.PatchGains(h);
 		global::DreamlightVR.Backpack.PatchPresent(h);
+		PhotoRecord.ApplyPatches(h);
 		EyeCameras.ApplyPatches(h);
 		FrameSubmit.ApplyPatches(h);
 		HeadAudio.ApplyPatches(h);

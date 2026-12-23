@@ -399,12 +399,13 @@ public partial class Plugin
 		PhoneSideways = ui.Number("PhoneSideways", 0f, "The phone on your chest moved to your right (+) or left (cm).");
 		PhoneTilt = ui.Number("PhoneTilt", 0f, "The phone on your chest tipped with its top out (+) or in (degrees).");
 		PhoneSize = ui.Number("PhoneSize", 1f, "The phone's size (1 = the game's own phone model, as the character's hand holds it).");
-		PhoneGripTip = ui.Number("PhoneGripTip", 0f, "The held phone tipped back, its top away from you (degrees).");
-		PhoneGripLong = ui.Number("PhoneGripLong", 0f, "The held phone turned round its long side (degrees).");
-		PhoneGripFace = ui.Number("PhoneGripFace", 0f, "The held phone turned on its face (degrees).");
-		PhoneGripAlong = ui.Number("PhoneGripAlong", 0f, "The held phone moved along your fingers (cm).");
-		PhoneGripPalm = ui.Number("PhoneGripPalm", 0f, "The held phone moved toward your palm (+) or away (cm).");
-		PhoneGripUp = ui.Number("PhoneGripUp", 2f, "The held phone moved up (+) or down in your hand (cm).");
+		// (watch51: new keys for the new hold; the watch50 PhoneGrip* keys are no longer read)
+		PhoneGripTip = ui.Number("PhoneHoldTip", 0f, "The held phone tipped back, its top away from you (degrees).");
+		PhoneGripLong = ui.Number("PhoneHoldLong", 0f, "The held phone turned round its long side (degrees).");
+		PhoneGripFace = ui.Number("PhoneHoldFace", 0f, "The held phone turned on its face (degrees).");
+		PhoneGripAlong = ui.Number("PhoneHoldAlong", 0f, "The held phone moved along your fingers, toward the fingertips (+) (cm).");
+		PhoneGripPalm = ui.Number("PhoneHoldPalm", 0f, "The held phone moved away from your palm (+) or into it (cm).");
+		PhoneGripUp = ui.Number("PhoneHoldUp", 0f, "The held phone moved up toward your thumb (+) or down in your hand (cm).");
 		WatchTwistFollow = ui.Number("WatchTwistFollow", 100f, "How much of the forearm's twist the watch turns with (%: 0 = none, 100 = as the drawn forearm, up to 200 = more).");
 		WatchAlong = ui.Number("WatchAlong2", 1f, "The watch moved along the forearm (cm; + towards the hand).");
 		WatchOut = ui.Number("WatchOut", 0f, "The watch moved out from the forearm (cm; + away from the skin).");

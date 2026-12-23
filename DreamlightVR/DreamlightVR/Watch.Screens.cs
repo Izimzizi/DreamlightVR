@@ -152,8 +152,12 @@ internal static partial class Watch
 		}
 		hostDrawn = key;
 		// the phone's corners, and the bar short of the right end (the missed notes and the clock are there)
+		// (watch51: 5 mm clear of the glass's edges, the screen being 8.4 cm wide: the energy icon 0.10 in, the bar
+		// ending short of the missed-notes badge)
 		screenCorner = ChestPhone.CornerShare;
-		screenBarEnd = 0.16f;
+		screenBarEnd = 0.04f;
+		screenIconX = -0.40f;
+		screenIconY = PhoneIconY;
 		try
 		{
 			DrawScreen(ref hostTex, hostTexW, hostTexH, "VR_PagesScreenTex");
@@ -162,6 +166,8 @@ internal static partial class Watch
 		{
 			screenCorner = 0.05f;
 			screenBarEnd = 0.46f;
+			screenIconX = -0.44f;
+			screenIconY = 0.075f;
 		}
 		if (hostMat.mainTexture != hostTex)
 		{
@@ -172,7 +178,9 @@ internal static partial class Watch
 	// ---- the phone's own rows: status along the top, dots and camera at the bottom ----
 
 	// the bottom row's height (pages px)
-	private const float PhoneBottomRow = 76f;
+	// the bottom row (dots, camera icon) and the status row's middle (a share of the width down from the top): every
+	// piece 5 mm (30 px, 1 px = 0.164 mm) clear of the glass's edges (watch50 showed them touching it)
+	private const float PhoneBottomRow = 108f, PhoneIconY = 0.095f, PhoneMargin = 30f;
 
 	private static float BarPx => ArmBarBand * ArmPageWidth;
 
@@ -180,7 +188,7 @@ internal static partial class Watch
 	/// the bar is drawn), the dots and the camera icon in the bottom row.</summary>
 	private static void PhoneRows()
 	{
-		float rowY = pageH * 0.5f + BarPx * 0.5f;
+		float rowY = pageH * 0.5f + BarPx - PhoneIconY * ArmPageWidth;
 		if (phoneClock == null || phoneClock.WasCollected)
 		{
 			phoneClock = Label(pagesRoot, "Clock", Vector2.zero, 30f, UiLook.Frame);
@@ -191,11 +199,11 @@ internal static partial class Watch
 			phoneBadge.alignment = TextAlignmentOptions.Center;
 		}
 		phoneClock.text = DateTime.Now.ToString("HH:mm");
-		phoneClock.rectTransform.anchoredPosition = new Vector2(ArmPageWidth * 0.5f - 70f, rowY);
+		phoneClock.rectTransform.anchoredPosition = new Vector2(ArmPageWidth * 0.5f - PhoneMargin - 55f, rowY);
 		phoneClock.gameObject.SetActive(true);
 		int missed = noteView != null && noteView.Now == null ? notes.Count : 0;
 		phoneBadge.text = missed > 9 ? "9+" : missed.ToString();
-		phoneBadge.rectTransform.anchoredPosition = new Vector2(ArmPageWidth * 0.5f - 160f, rowY);
+		phoneBadge.rectTransform.anchoredPosition = new Vector2(ArmPageWidth * 0.5f - PhoneMargin - 150f, rowY);
 		phoneBadge.gameObject.SetActive(missed > 0);
 		float dots = -pageH * 0.5f + PhoneBottomRow * 0.5f;
 		dot0.rectTransform.anchoredPosition = new Vector2(-32f, dots);
@@ -239,7 +247,7 @@ internal static partial class Watch
 	private const float CameraIconW = 64f, CameraIconH = 48f;
 
 	// in the bottom row's left
-	private static Vector2 CameraIconAt => new Vector2(-ArmPageWidth * 0.5f + 56f, -pageH * 0.5f + PhoneBottomRow * 0.5f);
+	private static Vector2 CameraIconAt => new Vector2(-ArmPageWidth * 0.5f + PhoneMargin + CameraIconW * 0.5f, -pageH * 0.5f + PhoneMargin + CameraIconH * 0.5f);
 
 	private static void CameraIcon()
 	{

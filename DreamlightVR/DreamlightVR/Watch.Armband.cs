@@ -319,7 +319,7 @@ internal static partial class Watch
 	private static void DrawArmFace() => DrawScreen(ref faceTex, texW, texH, "VR_ArmbandFaceTex");
 
 	// the corner radius and where the bar may reach (shares of the width): the phone's screen sets its own (Watch.Screens)
-	private static float screenCorner = 0.05f, screenBarEnd = 0.46f;
+	private static float screenCorner = 0.05f, screenBarEnd = 0.46f, screenIconX = -0.44f, screenIconY = 0.075f;
 
 	// (watch50: also the chest phone's screen, Watch.Screens)
 	private static void DrawScreen(ref Texture2D tex, int texW, int texH, string name)
@@ -342,7 +342,7 @@ internal static partial class Watch
 		float t = (float)texH / texW;
 		// the track 4.5 % of the width thick (5 mm), the icon's middle 7.5 % down, 6 % in from the left
 		float k = 0.045f / 20f;
-		float iconX = -0.44f, iconY = 0.075f;
+		float iconX = screenIconX, iconY = screenIconY;
 		float reach = 0f;
 		foreach (BarPart p in barParts)
 		{
