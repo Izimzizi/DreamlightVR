@@ -78,7 +78,7 @@ internal static partial class Backpack
 	private static readonly List<CrateItem> crateMore = new List<CrateItem>();
 	private static CrateStep crateStep;
 	private static int crateNext, crateLeftOut, crateSettled;
-	private static float crateCountAt, crateItemSize, crateBuiltUp, crateMadeAt;
+	private static float crateLookAt, crateCountAt, crateItemSize, crateBuiltUp, crateMadeAt;
 	private static (float Size, int Each, bool Roll, string Look, float Scale) crateAs;
 	// where the game put you, and the way from there to the pot
 	private static Vector3 crateFrom, crateWay;
@@ -101,6 +101,7 @@ internal static partial class Backpack
 			CrateForget();
 			PlayerSpot();
 			crateMadeAt = Time.unscaledTime;
+			crateLookAt = 0f;
 		}
 		if (crateStep != CrateStep.Want && !crateAs.Equals(CrateAsked) && crateHeld[0] == null && crateHeld[1] == null && crateBack.Count == 0)
 		{
@@ -130,6 +131,11 @@ internal static partial class Backpack
 			{
 				c.Left = CrateLeft(c.Id);
 				CrateFill(c);
+				if (!CrateReady)
+				{
+					// (the rolling failed there: all is made anew)
+					return;
+				}
 			}
 		}
 		CrateHands();
@@ -140,6 +146,10 @@ internal static partial class Backpack
 		switch (crateStep)
 		{
 			case CrateStep.Want:
+				if (Time.unscaledTime < crateLookAt)
+				{
+					return;
+				}
 				crateAs = CrateAsked;
 				crateItemSize = crateAs.Size;
 				PotPrefab(PrefabOf(CrateBoxItem), out _);
@@ -161,6 +171,11 @@ internal static partial class Backpack
 						CrateBuild();
 						CrateSays("Nothing to cook with here yet");
 						Plugin.L.LogInfo("Crate: empty: the game's list for this stove has nothing you have");
+					}
+					if (crateBoxes.Count > 0)
+					{
+						// (something may still be bought or picked up)
+						crateLookAt = Time.unscaledTime + 0.5f;
 					}
 					return;
 				}
@@ -213,19 +228,21 @@ internal static partial class Backpack
 				if (crateNext < crateMore.Count)
 				{
 					CrateItem c = crateMore[crateNext++];
-					// (over the others, each a little higher: they fall in)
-					CrateNew(c, new Vector3(c.Home.x, c.Home.y + crateItemSize * (1.1f + 0.35f * (crateNext / (float)crate.Count)), c.Home.z), c.Lies);
+					// (over the others of its kind: they fall in)
+					int under = crateBodies.FindAll(b => b.Of == c).Count;
+					CrateNew(c, new Vector3(c.Home.x, c.Home.y + crateItemSize * 1.05f * under, c.Home.z), c.Lies);
 					return;
 				}
 				crateSettled = 0;
 				crateStep = CrateStep.Settle;
-				if (crateAs.Roll && !RollStart())
+				if (crateAs.Roll)
 				{
-					return;
+					// (failing, it starts again to lie still)
+					RollStart();
 				}
 				return;
 			case CrateStep.Settle:
-				if (crateAs.Roll && !RollSettle(ref crateSettled))
+				if (crateAs.Roll && (!RollSettle(ref crateSettled) || crateStep != CrateStep.Settle))
 				{
 					return;
 				}
@@ -917,6 +934,11 @@ internal static partial class Backpack
 		}
 		for (int i = crateBack.Count - 1; i >= 0; i--)
 		{
+			if (i >= crateBack.Count)
+			{
+				// (the rolling failed meanwhile: all gone)
+				break;
+			}
 			CrateHold g = crateBack[i];
 			float t = Mathf.Clamp01((Time.unscaledTime - g.BackAt) / Mathf.Max(0.05f, Plugin.PickupFlyBack.Value));
 			if (Gone(g.T))

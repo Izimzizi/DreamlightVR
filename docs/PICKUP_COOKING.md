@@ -250,6 +250,7 @@ The file reached 0.6 MB of its 4 MB. The recorder's slowest single calls took up
 | B | Floor grab and shelf grab, stow to pick up or buy (section 5); recorder for C | Floor items, two shops, a cook |
 | C | Build B's faults fixed; pot: add, remove, allowed items, recipe card, fuel, start, result (section 6) | Section 6 |
 | C2 | Build C's faults fixed; the crate of ingredients (section 7) | Section 7 |
+| C3 | The crate's ingredients roll and are pushed by the hands; faults found in C2's log (section 8) | Section 8 |
 | D | Cook book, cook again, fixes from the list | A few meals in a row |
 
 Every VR form here gets a setting that brings the flat menu back, and falls back to it by itself when it fails.
@@ -394,3 +395,60 @@ slot height, card place, meal delay.
 7. Fruit Salad again (two apples) and stir: **no camera scene this time. Take the meal in your hand.**
 8. Touch **"Flat menu"**, leave with B, start again: the pot is back.
 9. Remy's realm kitchen: **the crate has only that kitchen's own food, no coal**.
+
+## 8. Build C3 as built
+
+**What build C2's test showed** (2026-12-23), with causes
+
+- Works: the mesh is read back (44 of 44 grabs), crate, pot, taking out, spoon, a known recipe without a camera scene.
+- A known recipe was called new: we read the flat menu's result picture. Now the game's cookbook is asked
+  (`Cookbook.IsRecipeUnlocked`).
+- A cook with a full bag was given up when the game's menu for it closed. By the code the meal comes after that: the call
+  goes through `InventoryFullInterceptor`, which opens `InventoryFullMenu`, takes its answer and sends the same call
+  again. We now wait 5 s after the menu closes, and the game's skip setting stays ours until the cook is over. That the
+  setting going back too soon caused the camera scene is an inference.
+- Freezes of 93 to 289 ms: the cut-out masks, counted for a million pixels with calls into the game. Now spread over
+  frames with the counting on another thread; until it is ready that item has no fill. The log has the longest step.
+  The loops that look for the item's surface in the hand no longer call into the game per triangle either.
+- A stove with nothing to cook with showed no crate: now an empty one with a note.
+
+**The rolling ingredients** (`Backpack.Pot.Roll.cs`)
+
+- A scene of its own with its own physics, stepped by us each frame (about 90 steps a second, at most 4 a frame), in the
+  crate's space and in real metres. Nothing of the game can touch the items, nor they the game.
+- Each kind has one convex hull of up to 72 corners from its own mesh; thin ones and those that can't be read, a box.
+- Up to three of a kind (`PotCrateEach`), as many as you have, 45 in all. They fall in and settle before they are shown.
+- The drawn hand's palm, fingertips and half way to them push, at most `PotCratePush` fast. Not while that hand holds
+  something, and not for 0.35 s after it lets go of one. The spoon and held items don't push.
+- Let go over the crate it falls in with the hand's speed (at most `PotCrateSpeed`); elsewhere it flies back and falls in
+  from just above. One that is out of the crate or under its floor flies back.
+- When all lie still and no hand is near, nothing is computed.
+- Way back: `PotCrateRoll` off = one of each kind, lying still. If the physics fails it does that by itself and logs it.
+
+**The crate's look**: the game's wooden box (of item 31500497, 0.76 x 0.39 x 0.83 m, open on top, a flat floor inside)
+scaled to what lies in it, on a stand of ours. `PotCrateLook` Built = our slatted crate. The others looked at offline:
+
+| Model | What it is |
+| --- | --- |
+| Wicker basket | Closed, a lid on top |
+| Market basket 01, basket 010 | Shallow oval bowls: items would roll out over the rim |
+| Market basket 04 | A tall vase shape |
+| Fruit basket 004 | A bowl with its fruit in the same mesh |
+| Picnic basket 01 | Looks closed |
+| Crate 01, vegetable crate | Their meshes weren't in the bundles that were exported: not seen |
+
+**Unproven until the test**: everything about how it feels and what it costs (the log has `Crate:` lines, once a second
+while something moves), the hulls, the game box's look with its own material, the full bag, the empty crate.
+
+**Test route** (unproven parts in bold)
+
+1. Home stove, press A: **a wooden box on your left, ingredients lying loose on each other**, up to three of each.
+2. **Push them with an open hand, slowly and fast; dig in.** Do they roll right, too light, too wild? Sliders: "crate: ...".
+3. **Push one over the edge: it flies back.** Grip one, let go over the box: it falls in. Throw one away: it flies back.
+4. Take all of one kind: the box shows fewer as they run out; the card has the real count.
+5. Cook a recipe you know: **the card names it**, no "New recipe". **Take the meal in your hand.**
+6. Fill the bag, cook, throw something away in the game's menu: **the meal still comes, no camera scene**.
+7. Touch "Flat menu", leave with B, start again: **the pot is back**.
+8. Settings: "crate: look" Built, then "crate: ingredients roll" off: **both change at once**. Put back what you like.
+9. A realm kitchen without food: **an empty crate with a note**.
+10. Pick up flowers and leafy things, open the bag: **no short freeze**.

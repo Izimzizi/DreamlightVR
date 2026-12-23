@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using UnityEngine;
 using UnityEngine.Rendering;
 using Object = UnityEngine.Object;
@@ -249,12 +250,12 @@ internal static partial class Backpack
 				{
 					throw j.Work.Exception.InnerException ?? j.Work.Exception;
 				}
-				j.T.SetPixels32(j.Levels[0], 0);
+				j.T.SetPixels32(Il2(j.Levels[0]), 0);
 				break;
 			case 3:
 				for (int level = 1; level < j.Levels.Length; level++)
 				{
-					j.T.SetPixels32(j.Levels[level], level);
+					j.T.SetPixels32(Il2(j.Levels[level]), level);
 				}
 				break;
 			default:
@@ -263,6 +264,13 @@ internal static partial class Backpack
 		}
 		j.Stage++;
 		return false;
+	}
+
+	private static Il2CppStructArray<Color32> Il2(Color32[] from)
+	{
+		var to = new Il2CppStructArray<Color32>(from.Length);
+		from.AsSpan().CopyTo(to.AsSpan());
+		return to;
 	}
 
 	// On another thread: only plain arithmetic here, nothing of Unity's (not even Mathf or a Color32's constructor).

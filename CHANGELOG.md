@@ -31,8 +31,9 @@ becomes that version's section, and the release notes on GitHub are taken from i
   same way: the card shows the price, pulling apart with the other hand sets how many (small numbers slowly, large
   ones faster), and stowing buys. The game's own buttons keep working.
 - **Cook with your hands** (`[UI] HandCooking`, on; first person): at a stove the pot is the menu. A wooden crate beside
-  it holds one of every ingredient the stove takes, from your backpack and your storage. Take them from there or from
-  the backpack and let go over the pot, or throw them in. What is in the pot shows above it: grip it to take it back
+  it holds the ingredients the stove takes, from your backpack and your storage, up to three of each. They are loose:
+  they roll, your hands push them, and one that falls out flies back (`[UI] PotCrateRoll` off: they lie still;
+  `[UI] PotCrateLook`: the game's wooden box or the mod's own crate). Take them from there or from the backpack and let go over the pot, or throw them in. What is in the pot shows above it: grip it to take it back
   out. A card shows the meal and the coal. The spoon in the pot is a real one: lift it out, dip it in, and stir until
   the ring is full to cook. Then take the meal, or leave it and it flies into the backpack. A button by the pot shows
   the game's cooking menu for that visit (the cook book and Autofill are there).

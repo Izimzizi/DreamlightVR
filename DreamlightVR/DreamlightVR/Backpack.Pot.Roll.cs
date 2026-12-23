@@ -206,9 +206,7 @@ internal static partial class Backpack
 			{
 				return false;
 			}
-			rollSaidAt = Time.unscaledTime;
-			rollMs = rollMost = 0.0;
-			rollFrames = rollSteps = 0;
+			RollCount();
 			Plugin.L.LogInfo("Crate: " + crateBodies.Count + " bodies made, " + hulls + " as hulls, the others as boxes, " + w.Elapsed.TotalMilliseconds.ToString("F1") + " ms; scene " + rollScene.name + (made ? " new" : " kept") + ", " + crateBoxes.Count + " crate(s), the first inside " + crateBoxes[0].W.ToString("F2") + " x " + crateBoxes[0].D.ToString("F2") + " x " + crateBoxes[0].Deep.ToString("F2") + " m");
 			return true;
 		}
@@ -217,6 +215,13 @@ internal static partial class Backpack
 			RollFail("making the bodies", ex);
 			return false;
 		}
+	}
+
+	private static void RollCount()
+	{
+		rollSaidAt = Time.unscaledTime;
+		rollMs = rollMost = 0.0;
+		rollFrames = rollSteps = 0;
 	}
 
 	private static GameObject RollWall(Vector3 at, Vector3 size)
@@ -295,13 +300,14 @@ internal static partial class Backpack
 
 	private static void RollGone(CrateBody b)
 	{
-		if (!Gone(b.Rb))
+		Rigidbody r = b.Rb;
+		b.Rb = null;
+		if (!Gone(r))
 		{
-			Object.Destroy(b.Rb.gameObject);
-			b.Rb.gameObject.SetActive(false);
+			r.gameObject.SetActive(false);
+			Object.Destroy(r.gameObject);
 			RollWake();
 		}
-		b.Rb = null;
 	}
 
 	// what lay on or against something that is gone falls
@@ -385,6 +391,10 @@ internal static partial class Backpack
 			bool near = RollHandTargets(Hand.Main, dt, n) | RollHandTargets(Hand.Off, dt, n);
 			if (dt <= 0f || !near && !rollAwake)
 			{
+				if (rollFrames == 0)
+				{
+					rollSaidAt = Time.unscaledTime;
+				}
 				return;
 			}
 			var w = Stopwatch.StartNew();
@@ -403,9 +413,7 @@ internal static partial class Backpack
 			if (Time.unscaledTime - rollSaidAt >= 1f)
 			{
 				Plugin.L.LogInfo("Crate: " + rollMoving + " of " + crateBodies.Count + " moving" + (near ? ", a hand near" : "") + "; " + (rollMs / rollFrames).ToString("F2") + " ms a frame, most " + rollMost.ToString("F2") + ", " + rollSteps + " steps in " + rollFrames + " frames");
-				rollSaidAt = Time.unscaledTime;
-				rollMs = rollMost = 0.0;
-				rollFrames = rollSteps = 0;
+				RollCount();
 				foreach (CrateBody b in crateBodies)
 				{
 					// (the sliders)
@@ -452,6 +460,7 @@ internal static partial class Backpack
 			if (settled || lost)
 			{
 				// (didn't fit: again from above)
+				b.Rb.gameObject.SetActive(false);
 				Object.Destroy(b.Rb.gameObject);
 				b.Rb = null;
 				b.T.localPosition = new Vector3(b.Of.Home.x, crateItemSize * 0.6f, b.Of.Home.z);
