@@ -218,11 +218,14 @@ internal static partial class Watch
 		}
 		try
 		{
+			SlowStart();
 			handName = hand.name;
 			twistName = twist.name;
 			Hook();
 			Load();
-			if (!Place(hand, twist, thumb))
+			bool placed = Place(hand, twist, thumb);
+			SlowMark(0);
+			if (!placed)
 			{
 				Hide();
 				return;
@@ -254,18 +257,29 @@ internal static partial class Watch
 			{
 				open = false;
 			}
+			SlowMark(1);
 			ScreensTick();
+			SlowMark(2);
 			TakePieces();
+			SlowMark(3);
 			Face();
+			SlowMark(4);
 			Touch();
+			SlowMark(8);
 			Pages();
+			SlowMark(9);
 			Notes();
+			SlowMark(10);
 			TimerTick();
+			SlowMark(11);
 			OnlineTick();
+			SlowMark(12);
 			if (watch)
 			{
 				CheckPicture();
 			}
+			SlowMark(13);
+			SlowEnd();
 		}
 		catch (Exception ex)
 		{
@@ -1069,7 +1083,9 @@ internal static partial class Watch
 		barLookAt = Time.unscaledTime + 1f / 30f;
 		Profile prof = BackpackContent.FullProfile;
 		questQ = prof != null && prof.HasTrackedMission;
+		SlowMark(4);
 		ReadBar();
+		SlowMark(5);
 		string state = barState + "/" + questQ + "/" + flip + "/" + texW + "x" + texH;
 		if ((state != faceDrawn && Time.unscaledTime >= barDrawnAt) || faceTex == null || faceTex.WasCollected)
 		{
@@ -1081,8 +1097,53 @@ internal static partial class Watch
 				m.mainTexture = faceTex;
 			}
 		}
-		// watch49: the palm display's or the phone's screen, its bar drawn the same way
+		SlowMark(6);
+		// the phone's screen, its bar drawn the same way
 		ScreenFace(barState + "/" + questQ);
+		SlowMark(7);
+	}
+
+	// Record (watch55): a tick of the watch that took over 20 ms says which of its parts took the time ("Watch: slow
+	// frame"), to name the 150 to 470 ms frames seen in the frame-time log since watch13. Costs a clock read per part.
+	private static readonly System.Diagnostics.Stopwatch slowClock = new System.Diagnostics.Stopwatch();
+	private static readonly string[] SlowNames = { "place", "show/hide", "screens", "game pieces", "face (other)", "bar read", "watch face drawn",
+		"phone screen drawn", "touch", "pages", "notes", "timer", "online", "picture check" };
+	private static readonly double[] slowMs = new double[14];
+	private static double slowLast;
+	private static float slowLogAt;
+
+	private static void SlowStart()
+	{
+		System.Array.Clear(slowMs, 0, slowMs.Length);
+		slowClock.Restart();
+		slowLast = 0;
+	}
+
+	private static void SlowMark(int part)
+	{
+		double now = slowClock.Elapsed.TotalMilliseconds;
+		slowMs[part] += now - slowLast;
+		slowLast = now;
+	}
+
+	private static void SlowEnd()
+	{
+		double total = slowClock.Elapsed.TotalMilliseconds;
+		if (total < 20.0 || Time.unscaledTime < slowLogAt)
+		{
+			return;
+		}
+		slowLogAt = Time.unscaledTime + 1f;
+		var sb = new System.Text.StringBuilder("Watch: slow frame, " + total.ToString("F1") + " ms:");
+		for (int i = 0; i < slowMs.Length; i++)
+		{
+			if (slowMs[i] >= 0.5)
+			{
+				sb.Append(' ').Append(SlowNames[i]).Append(' ').Append(slowMs[i].ToString("F1")).Append(',');
+			}
+		}
+		sb.Append(" (the watch face " + (texW + 2 * TexPad) + " x " + (texH + 2 * TexPad) + " px, the phone screen " + (hostTexW + 2 * TexPad) + " x " + (hostTexH + 2 * TexPad) + " px)");
+		Plugin.L.LogInfo(sb.ToString());
 	}
 
 	// The bar's images that are on now, in the order the game draws them, each with its rectangle in the bar's space
