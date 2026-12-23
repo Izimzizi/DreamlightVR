@@ -80,9 +80,14 @@ Read in `.decomp/`. Everything here is proven from the code unless it is in the 
 
 **Shelves**
 
-- `Mdl.Buildings.ShoppingStall : Stall` runs every shop with shelves. `shelfItems` (GameObject[]), `StoreShelf.
-  SlotPositions`, `OnShelfClicked(GameObject)`, events `StallShelfInteractionEvent` / `StallShelfHoverEvent`
-  (`StallShelfInteractionEventArgs`), `GetShop()`, `ShopName`, `GetShopData`, `RefreshCost`, `AreShelvesShown`.
+- `Mdl.Buildings.ShoppingStall : Stall` runs the shops with stall shelves. `Shelves` (the spots) and `shelfItems`
+  (the objects; shelf i is the `ShopSlot` with `SlotId` i), `OnShelfClicked(GameObject)`, events
+  `StallShelfInteractionEvent` / `StallShelfHoverEvent` (`StallShelfInteractionEventArgs`), `GetShop()`, `ShopName`,
+  `GetShopData`, `RefreshCost`, `AreShelvesShown`.
+- The shop definition has `IsDispenser` and `RestrictItemsToCurrentScene`, and the shelf panel has "free" and
+  "collect" texts for dispensers: the likely form of a kitchen's free shelves (build A records both flags).
+- A second shop system exists: `StoreShelf : StoreDisplay : Display` (`SlotPositions`), bought through
+  `DisplaySlotData`. Which shop uses which is recorded by build A.
 - Buying: `BuyItem(GameObject shelf, int amount, CancellationToken, bool)` -> `TransactionServiceClient.
   ShopBuyItemAsync` (`Profile.CanAddItem`, price from `ItemPriceDatabases.TryGetPrice`).
 - The flat side: `Mdl.Ui.RemiShopMenu` listens to the two shelf events and shows `GardeningStallShelfItemInfoContent`
@@ -107,7 +112,8 @@ Read in `.decomp/`. Everything here is proven from the code unless it is in the 
   scene (`ResultAnimation`: camera move, meal model at `EndFlowMealPosition`, result pop-up). The meal is added to
   the bag by the transaction itself.
 - Allowed ingredients: `CookingStall.GetItemAmount(Item, ItemState)` = 0 when `featureOverride.IsValidItem` says no,
-  else `ProfilePlayer.GetItemAmount(item, state, includePantry: true)` + `GetExtraAmount`. The flat list
+  else `ProfilePlayer.GetItemAmount(item, state, includePantry: true)` + `GetExtraAmount`. That count includes home
+  storage and the other player inventories, so an answer above 0 does not mean the item is in the bag. The flat list
   (`CookingIngredientsContent`: `_allIngredientItems`, `_allAllowedIngredients`, `ingredientState`, `_pantry`,
   `_showBackpackItems`, `GetAvailableIngredients`) is built from it.
 - Stores: the transaction takes ingredients from the backpack, home storage, other inventories and the pantry
@@ -117,8 +123,8 @@ Read in `.decomp/`. Everything here is proven from the code unless it is in the 
 - Fuel: `Definitions.Activities.CookingData.CombustibleItemID` / `CombustileAmount`, taken by the transaction. The
   flat cost is on `Mdl.Ui.CookingStation` (the UI class): `_coalCost`, `_cookButtonIcon`, `_cookButtonAmount`.
   `CookingMenu._flameBuffCounter` is a cooking buff ("x N"), not fuel.
-- Flat flow: `CookingMenu` (`OnPush`, `OnFocusIn`, `StartCooking`, `OnCookingStarted`, `OnCookingCancelled`,
-  `OnSkipCookingResultChanged`) owns a `Mdl.Ui.CookingStation` (`StartCookingTask` -> `CookingStall.
+- Flat flow: `CookingMenu` (`OnPush`, `OnFocusIn`, `StartCooking`, `OnCookingStarted` which closes the menu only
+  when `StartCookingClosesMenu` is set, `OnCookingCancelled`, `OnSkipCookingResultChanged`) owns a `Mdl.Ui.CookingStation` (`StartCookingTask` -> `CookingStall.
   CookWithIngredients`, `OnAutofillClickTask`, `SetIngredients`, `RefreshCookingButton`) and `CookingHistoryContent`.
 
 ## 3. Unproven, and how build A records it
@@ -138,16 +144,33 @@ methods that take no structs. Each block is written once per object or per chang
 | What the stall's interaction does to the player | While the cooking menu is open: avatar and head pose before and after, which control maps are on, whether walking is off, the stall's `IsBusy`, the employee, camera spots. |
 | The order of a cook | Twice a second while the menu is open, on change only: `SelectedIngredientList`, `SelectedRecipe`, `GetChosenRecipeFromIngredients`, `CanStartCooking`, coal cost shown and coal held. On `OnCookingStarted` / `OnCookingCancelled`: time; then what appears at `EndFlowMealPosition`, the result pop-up's class, what the bag gained and lost, the skip-result setting. |
 
+### Build A as built (`PickupRecord*.cs`)
+
+Blocks in the file, by tag: SCENE, STALLS, TASK, MENU; FLOOR, FLOORMODEL (each item kind's prefab is loaded once,
+never placed in the world, then released), CANPICKUP, BAG, COINS; SHOP, DISPLAY, SHELFCLICK, SHELFEVENT, SHOPPANEL,
+AMOUNT; BAGALL, COOKLISTS; STATION, STATIONTREE, SURVEY / SURVEYMODEL / SURVEYEND; POSE; COOKMENU, INGREDIENT, COOK,
+COOKSTART, COOKCANCEL, COOKRESULT; ERROR, SHARE, FULL. Lines in `LogOutput.log` start with "Pickup record:".
+
+Limits: the file stops at 4 MB with a share per large block type; hierarchy work and loads take about 1.5 ms a
+frame each, one load at a time; the station survey runs only while the first cooking menu of a session is open,
+stops on a slow load and pauses for 20 s after a cook starts. Not recorded: `ItemAmountSelector`'s own maximum (the
+shelf panel's is), the result pop-up's class by name (its asset id is), stations that are buildings unless one is in
+the scene. `[Diagnostics] PickupRecord = false` and a restart turn all of it off, patches included.
+
 ### Test route for build A
+
+Nothing here has run in the game yet: every block is unproven until the file comes back.
 
 1. Stand beside an item lying on the ground for three seconds, then pick it up with the button.
 2. Throw one item out of the bag, wait, pick it up again.
-3. A shop with shelves (Goofy's stall or Scrooge's): look at an item, change the amount, buy one.
-4. Remy's realm kitchen: take ingredients from a shelf (more than one), open the stove, add them, cook one meal,
-   then leave the realm.
-5. Home (or any valley stove): open it, add ingredients one by one, cook one meal. Then pick a recipe from the cook
-   book, use Autofill, cook again.
-6. Send `BepInEx\dreamlightvr_pickup_record.txt` and `BepInEx\LogOutput.log`.
+3. Goofy's stall: look at an item, change the amount, buy one. Scrooge's store: look at one item (no need to buy).
+4. Remy's realm kitchen: take ingredients from a shelf (more than one).
+5. Open the stove there, as the first stove of the session, and leave its menu open for a minute before touching
+   anything. Then add the ingredients and cook one meal with "skip result" off. Wait 20 seconds.
+6. Leave the realm and stand still for 5 seconds.
+7. Home (or any valley stove): add ingredients one by one and cook one meal, wait 20 seconds. Then pick a recipe
+   from the cook book, use Autofill and cook again.
+8. Send `BepInEx\dreamlightvr_pickup_record.txt` and `BepInEx\LogOutput.log`.
 
 ## 4. Builds
 
