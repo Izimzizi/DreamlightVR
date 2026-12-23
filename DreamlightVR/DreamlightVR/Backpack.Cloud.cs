@@ -759,7 +759,8 @@ internal static partial class Backpack
 		s.Shown = int.MinValue;
 	}
 
-	private static Transform ItemModel(GameObject prefab, Transform parent, float size, string addr)
+	// live: prefab is an object out in the world, drawn as it stands there now; size is then its scale
+	private static Transform ItemModel(GameObject prefab, Transform parent, float size, string addr, bool live = false)
 	{
 		GameObject inner = new GameObject("Model");
 		Transform t = inner.transform;
@@ -769,10 +770,10 @@ internal static partial class Backpack
 		Matrix4x4 toRoot = prefab.transform.worldToLocalMatrix;
 		Bounds b = default;
 		bool any = false;
-		var renderers = prefab.GetComponentsInChildren<MeshRenderer>(true);
+		var renderers = prefab.GetComponentsInChildren<MeshRenderer>(!live);
 		foreach (MeshRenderer mr in renderers)
 		{
-			if (mr == null || mr.name.IndexOf("Grass Mask", StringComparison.OrdinalIgnoreCase) >= 0 || IsLowerLod(mr))
+			if (mr == null || mr.name.IndexOf("Grass Mask", StringComparison.OrdinalIgnoreCase) >= 0 || IsLowerLod(mr) || live && !mr.enabled)
 			{
 				continue;
 			}
@@ -783,7 +784,20 @@ internal static partial class Backpack
 			}
 			AddMesh(body.transform, mf.sharedMesh, mr.sharedMaterials, toRoot * mr.transform.localToWorldMatrix, ref b, ref any);
 		}
-		if (!any)
+		if (live)
+		{
+			foreach (SkinnedMeshRenderer sr in prefab.GetComponentsInChildren<SkinnedMeshRenderer>(false))
+			{
+				if (sr != null && sr.enabled && sr.sharedMesh != null && !IsLowerLod(sr))
+				{
+					Mesh baked = new Mesh();
+					sr.BakeMesh(baked, true);
+					baked.name = sr.sharedMesh.name;
+					AddMesh(body.transform, baked, sr.sharedMaterials, toRoot * sr.transform.localToWorldMatrix, ref b, ref any);
+				}
+			}
+		}
+		else if (!any)
 		{
 			// no plain meshes: skinned ones (clothing), baked in their bind pose from a hidden copy of the prefab (as
 			// the bag's own model: Backpack.Model.cs), with their own materials
@@ -824,7 +838,8 @@ internal static partial class Backpack
 		{
 			Plugin.L.LogInfo("Backpack: item " + prefab.name + " drawn size " + b.size.ToString("F3") + " (" + addr + ")");
 		}
-		float k = size / Mathf.Max(1e-4f, Mathf.Max(b.size.x, Mathf.Max(b.size.y, b.size.z)));
+		float k = live ? size : size / Mathf.Max(1e-4f, Mathf.Max(b.size.x, Mathf.Max(b.size.y, b.size.z)));
+		modelBox = b;
 		body.transform.localScale = new Vector3(k, k, k);
 		body.transform.localPosition = -b.center * k;
 		if (PanelLayer != 0)
@@ -833,6 +848,9 @@ internal static partial class Backpack
 		}
 		return t;
 	}
+
+	// the last model's own box, before its scale
+	private static Bounds modelBox;
 
 	// a "_LOD1" / "_LOD2" copy with an LOD0 next to it
 	private static bool IsLowerLod(Renderer mr)

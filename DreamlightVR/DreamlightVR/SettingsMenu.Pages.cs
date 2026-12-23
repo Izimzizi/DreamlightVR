@@ -171,6 +171,19 @@ internal static partial class SettingsMenu
 		Slider("  hold trigger to use (s)", Plugin.BackpackUseHold, 0.1f, 0.5f, 1.5f, "0.0");
 		Slider("  throw to drop: speed (m/s)", Plugin.BackpackThrowSpeed, 0.1f, 0.5f, 5f, "0.0");
 
+		NewPage("Pick up by hand");
+		Toggle("Pick up and shop by hand", Plugin.HandPickup, "Grip an item on the ground or a shop shelf, or point at it and grip. Let go over your shoulder or the open bag = yours; elsewhere it goes back.");
+		// for tuning in the headset: baked in and removed once chosen
+		Slider("  near: reach (m)", Plugin.PickupNearReach, 0.01f, 0.02f, 0.4f, "0.00");
+		Slider("  far: range (m)", Plugin.PickupFarRange, 0.25f, 0f, 5f, "0.00");
+		Slider("  far: pointing cone (degrees)", Plugin.PickupCone, 1f, 1f, 30f, "0");
+		Slider("  far: time to the hand (s)", Plugin.PickupPullTime, 0.05f, 0f, 1f, "0.00");
+		Slider("  stow zones: larger by (m)", Plugin.PickupStowZone, 0.02f, -0.04f, 0.3f, "0.00");
+		Slider("  fly back time (s)", Plugin.PickupFlyBack, 0.05f, 0.05f, 1.5f, "0.00");
+		Slider("  in the hand: right (m)", Plugin.PickupHoldSide, 0.01f, -0.3f, 0.3f, "0.00");
+		Slider("  in the hand: up (m)", Plugin.PickupHoldUp, 0.01f, -0.3f, 0.3f, "0.00");
+		Slider("  in the hand: forward (m)", Plugin.PickupHoldForward, 0.01f, -0.3f, 0.5f, "0.00");
+
 		NewPage("UI look");
 		// one look for every VR UI (backpack, tool wheel, watch...): UiLook
 		Options("Item card", Plugin.BackpackItemCard, "Where an item's card shows. AboveItem: over the item your hand is at. Watch: over your watch's face. Off: none.");

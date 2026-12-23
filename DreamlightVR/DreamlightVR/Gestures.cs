@@ -119,12 +119,20 @@ internal static class Gestures
 	/// <summary>The hand is just behind and above the shoulder on its side (as of this frame's gesture check).</summary>
 	public static bool AtShoulder(Hand h) => atShoulder[(int)h];
 
-	// in the head's yaw frame, in real metres
-	private static bool InShoulderZone(Vector3 local)
+	/// <summary>The hand is there now, the zone `more` metres larger on every side (also with the gestures off).</summary>
+	internal static bool OverShoulder(Hand h, float more)
 	{
-		bool behind = local.z < 0.02f && local.z > -0.35f;
-		bool height = local.y > -0.35f && local.y < 0.15f;
-		bool side = Mathf.Abs(local.x) > 0.05f && Mathf.Abs(local.x) < 0.4f;
+		VRRig rig = VRRig.I;
+		Vector3 d = (h == Hand.Main ? rig.MainHand : rig.OffHand).position - rig.Head.position;
+		return InShoulderZone(Quaternion.Inverse(Quaternion.Euler(0f, rig.Head.eulerAngles.y, 0f)) * d / Mathf.Max(0.05f, VRRig.S), more);
+	}
+
+	// in the head's yaw frame, in real metres
+	private static bool InShoulderZone(Vector3 local, float more = 0f)
+	{
+		bool behind = local.z < 0.02f + more && local.z > -0.35f - more;
+		bool height = local.y > -0.35f - more && local.y < 0.15f + more;
+		bool side = Mathf.Abs(local.x) > 0.05f - more && Mathf.Abs(local.x) < 0.4f + more;
 		return behind && height && side;
 	}
 

@@ -149,6 +149,11 @@ internal static partial class Backpack
 		{
 			int i = (int)h;
 			Trail(h, now);
+			if (GrabHas(h))
+			{
+				// (it holds something from the ground or a shelf)
+				continue;
+			}
 			Held hd = held[i];
 			if (!Free(h))
 			{
@@ -607,6 +612,8 @@ internal static partial class Backpack
 	private static bool noSoundLogged;
 	// the notice behind it, in the shared look and timing (Notice.cs)
 	private static Notice noBack;
+	// shown with the bag away too (a refused grab: Backpack.Grab.cs)
+	private static bool noAway;
 	private const float NoPulse = 0.06f, NoGap = 0.08f, ShakeTime = 0.3f;
 	private const string NotReady = "Not ready yet";
 
@@ -614,6 +621,7 @@ internal static partial class Backpack
 	// instead, on a notice in the game's toast look in your view for a moment (wherever you threw)
 	private static void No(Hand h, string why)
 	{
+		noAway = false;
 		Controls.Haptic(h, 0.8f, NoPulse);
 		noPulseAt[(int)h] = Time.unscaledTime + NoPulse + NoGap;
 		NoSound();
@@ -684,7 +692,7 @@ internal static partial class Backpack
 		{
 			return;
 		}
-		if (noBack == null || noBack.Done || state == State.Away)
+		if (noBack == null || noBack.Done || state == State.Away && !noAway)
 		{
 			noLabel.gameObject.SetActive(false);
 			return;
@@ -708,7 +716,7 @@ internal static partial class Backpack
 	{
 		float s = VRRig.S;
 		Vector3 head = VRRig.I.Head.position;
-		if (root == null || root.WasCollected)
+		if (root == null || root.WasCollected || state == State.Away)
 		{
 			return head + VRRig.I.Head.forward * (0.6f * s);
 		}

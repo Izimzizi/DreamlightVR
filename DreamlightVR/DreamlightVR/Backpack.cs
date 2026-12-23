@@ -39,14 +39,15 @@ internal static partial class Backpack
 	/// <summary>The bag is out (in a hand or left in the world).</summary>
 	public static bool Out => state != State.Away;
 
-	/// <summary>That hand holds an item from the bag (also with the bag put away).</summary>
-	public static bool HandHolds(Hand h) => held[(int)h] != null;
+	/// <summary>That hand holds an item from the bag (also with the bag put away), the ground or a shelf.</summary>
+	public static bool HandHolds(Hand h) => held[(int)h] != null || GrabHas(h);
 
 	/// <summary>That hand's grip and trigger belong to the bag: it holds it, or it is near the bag left in the world.</summary>
 	public static bool OwnsHand(Hand h)
 	{
-		// a present open in your hands (Backpack.Present.cs) has both
-		if (PresentActive)
+		// a present open in your hands (Backpack.Present.cs) has both; an item from the ground or a shelf its own
+		// (Backpack.Grab.cs)
+		if (PresentActive || GrabHas(h))
 		{
 			return true;
 		}
@@ -295,7 +296,7 @@ internal static partial class Backpack
 				foreach (Hand h in new[] { Hand.Main, Hand.Off })
 				{
 					// a hand that holds an item or is at one takes that, not the bag (nor while a present from it is out)
-					if (!PresentActive && flyStart < 0f && Controls.Pressed(h, Btn.Grip) && NearBag(h) && !UsesHand(h))
+					if (!PresentActive && flyStart < 0f && Controls.Pressed(h, Btn.Grip) && NearBag(h) && !UsesHand(h) && !GrabHas(h))
 					{
 						Hold(h);
 						Controls.Haptic(h, 0.4f, 0.05f);

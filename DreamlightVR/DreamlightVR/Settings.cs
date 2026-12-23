@@ -61,7 +61,8 @@ public partial class Plugin
 	internal static ConfigEntry<float> BackpackCompanionX, BackpackCompanionY, BackpackCompanionZ, BackpackCompanionTurn, BackpackCompanionTilt, BackpackCardOpacity, BackpackSplitPull, BackpackCloudRadius /* BackpackCloudRadius2 */, BackpackCloudBand /* BackpackCloudBand2 */, BackpackCloudPuff /* BackpackCloudPuff2 */, BackpackCloudCount /* BackpackCloudCount2 */, BackpackCloudSpeed /* BackpackCloudSpeed2 */, BackpackCloudLife, BackpackCloudEvery;
 	internal static ConfigEntry<string> BackpackHold, BackpackHoldTurn, BackpackItemsPlace /* BackpackItemsPlace2 */, BackpackItemCard, BackpackCardStyle, BackpackCompanionPlace, BackpackFlyBack, BackpackHoverMotion, BackpackMarkerPlace, NoticeLook, BackpackSlotLook /* BackpackSlotLook2 */, BackpackLayout /* BackpackLayout2 */;
 	internal static ConfigEntry<float> BackpackSlotsPerPage /* BackpackSlotsPerPage4 */, BackpackSlotsPerRow /* BackpackSlotsPerRow3 */, BackpackPanelGap;
-	internal static ConfigEntry<bool> ControllerHints, WatchTimer, Tablet;
+	internal static ConfigEntry<bool> ControllerHints, WatchTimer, Tablet, HandPickup;
+	internal static ConfigEntry<float> PickupNearReach, PickupFarRange, PickupCone, PickupPullTime, PickupStowZone, PickupFlyBack, PickupHoldSide, PickupHoldUp, PickupHoldForward;
 	internal static ConfigEntry<float> TabletWidth, TabletTilt3, TabletGripPalm2, TabletGripAlong2, TabletGripHeight, TabletGripTurn2, WatchSwipeStart, TabletButtonPictures, TabletGrabBelow, TabletGrabLeft, TabletGrabForward, TabletGrabSize;
 	internal static ConfigEntry<bool> ShowTabletZone, TabletBar, TabletAtHip;
 	internal static ConfigEntry<string> FlatHudInPlay;
@@ -435,6 +436,16 @@ public partial class Plugin
 		BackpackCompanionTilt = ui.Number("BackpackCompanionTilt", 0f, "The companion's slots tipped (degrees; + their top away from you).");
 		BackpackGainFlight = ui.Flag("BackpackGainFlight", true, "Items you gain (picked up, harvested, fished, given...) fly from your hand over your shoulder into the backpack, with a light buzz.");
 		PresentsInHands = ui.Flag("PresentsInHands", true, "Presents (clothing bags, chests, gifts) open in your hands instead of the game's present menu: the items come out in front of you; hold a piece against your chest to put it on, let go to put it away. Off: the game's menu.");
+		HandPickup = ui.Flag("HandPickup", true, "Pick up and shop by hand (first person): grip an item on the ground or on a shop shelf, or point an empty hand at it and grip; let go over your shoulder or over the open backpack to pick it up or buy it, anywhere else and it goes back. Off: the game's button and shop menu only.");
+		PickupNearReach = ui.Number("PickupNearReach", 0.1f, "Test: how near an item on the ground or a shelf the hand takes it (metres).");
+		PickupFarRange = ui.Number("PickupFarRange", 2f, "Test: how far away an item can be to take it by pointing at it (metres).");
+		PickupCone = ui.Number("PickupCone", 8f, "Test: how far beside an item the hand may point and still mean it (degrees).");
+		PickupPullTime = ui.Number("PickupPullTime", 0.2f, "Test: how long an item pointed at takes to fly into the hand (seconds).");
+		PickupStowZone = ui.Number("PickupStowZone", 0f, "Test: how much larger the places to stow an item are than the backpack's own grab spots, on every side (metres).");
+		PickupFlyBack = ui.Number("PickupFlyBack", 0.3f, "Test: how long an item let go of takes to fly back to its place (seconds).");
+		PickupHoldSide = ui.Number("PickupHoldSide", 0f, "Test: the middle of an item from the ground or a shelf in the hand: to the right (metres).");
+		PickupHoldUp = ui.Number("PickupHoldUp", 0f, "Test: the same, up (metres).");
+		PickupHoldForward = ui.Number("PickupHoldForward", 0.03f, "Test: the same, forward (metres).");
 		PickupNote = ui.Flag("PickupNote", true, "A note where an item you gain came from: its icon, name and +amount, facing you for 1.5 s.");
 		BackpackFlyBack = ui.Choice("BackpackFlyBack", "Ball", "A bag left behind when you walk away goes back to your back: Ball = it shrinks to a small ball and flies over your shoulder, Bag = the whole bag flies back in an arc.", "Ball", "Bag");
 		BackpackCardOpacity = ui.Number("BackpackCardOpacity", 0.7f, "How solid the item card is (0 = see-through, 1 = solid); its texts and pictures stay solid.");

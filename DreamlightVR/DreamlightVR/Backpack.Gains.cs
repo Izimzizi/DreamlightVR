@@ -360,6 +360,11 @@ internal static partial class Backpack
 			// over the item's spot, above where the flight starts
 			Watch.SpotNote(from + Vector3.up * (0.12f * VRRig.S), g.Id, name, g.Amount, icon);
 		}
+		if (StowedByHand(g.Id))
+		{
+			// (you put it in yourself)
+			return;
+		}
 		if (!Plugin.Backpack.Value || !Plugin.BackpackGainFlight.Value || string.IsNullOrEmpty(prefab) || flights.Count >= 8)
 		{
 			return;
