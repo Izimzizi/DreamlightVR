@@ -200,6 +200,12 @@ internal static partial class SettingsMenu
 		Slider("  crate: higher by (m)", Plugin.PotCrateUp, 0.02f, -0.8f, 0.4f, "0.00");
 		Slider("  crate: roomier", Plugin.PotCrateSize, 0.1f, 0.7f, 2.5f, "0.0");
 		Slider("  crate: ingredients' size (m)", Plugin.PotCrateItem, 0.01f, 0.04f, 0.3f, "0.00");
+		Options("  crate: look", Plugin.PotCrateLook, "Game: a wooden box of the game's own. Built: the mod's slatted crate.");
+		Toggle("  crate: ingredients roll", Plugin.PotCrateRoll, "On: they roll and your hands push them. Off: one of each kind, lying still.");
+		Slider("  crate: of each kind, at most", Plugin.PotCrateEach, 1f, 1f, 5f, "0");
+		Slider("  crate: hands push up to (m/s)", Plugin.PotCratePush, 0.25f, 0.25f, 5f, "0.00");
+		Slider("  crate: comes to rest sooner", Plugin.PotCrateDamp, 0.1f, 0f, 5f, "0.0");
+		Slider("  crate: items' top speed (m/s)", Plugin.PotCrateSpeed, 0.25f, 0.5f, 6f, "0.00");
 
 		NewPage("UI look");
 		// one look for every VR UI (backpack, tool wheel, watch...): UiLook

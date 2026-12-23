@@ -232,6 +232,7 @@ internal static partial class Backpack
 		WarmTick();
 		GainTick();
 		PresentTick();
+		MaskTick();
 		PotTick();
 		if (state == State.Away)
 		{

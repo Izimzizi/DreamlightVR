@@ -1,6 +1,7 @@
 using System;
 using Definitions.Activities;
 using Definitions.Items;
+using Mdl.Ui;
 using Meta;
 using UnityEngine;
 using Object = UnityEngine.Object;
@@ -216,14 +217,22 @@ internal static partial class Backpack
 		cookName = m != null ? Localized(m.DisplayName) : "";
 		cookPrefab = m?.PrefabAddress;
 		cookStars = m != null ? m.StarRating : 0;
-		cookKnown = !Gone(ui.cookingResult) && ui.cookingResult.gameObject.activeSelf;
+		cookKnown = KnowsRecipe(r);
 		cookHad = CountInBag(cookMeal);
 		cookAt = Time.unscaledTime;
 		cookLeft = false;
+		cookBackAt = -1f;
 		Controls.Haptic(h, 0.7f, 0.12f);
 		SkipOn();
 		Plugin.L.LogInfo("Cooking: start: " + potIn.Count + " in the pot -> " + NameOf(cookMeal) + (cookKnown ? "" : " (a new recipe)") + ", " + cookHad + " in the bag before");
 		pot.StartCooking();
+	}
+
+	// the game's cookbook has it
+	private static bool KnowsRecipe(RecipeItemData r)
+	{
+		var book = r != null ? BackpackContent.PlayerProfile?.Cookbook : null;
+		return book != null && book.IsRecipeUnlocked(r.Item);
 	}
 
 	// the game's own check, in words
@@ -301,6 +310,17 @@ internal static partial class Backpack
 	// the answer: the meal is in the bag
 	private static void CookTick()
 	{
+		// the game's skip setting stays until the cook is over, however long its pop-up is open
+		skipBackAt = Time.unscaledTime + CookWait;
+		if (!PotActive)
+		{
+			cookAt += Time.unscaledDeltaTime;
+			cookBackAt = -1f;
+		}
+		else if (cookLeft && cookBackAt < 0f)
+		{
+			cookBackAt = Time.unscaledTime;
+		}
 		float since = Time.unscaledTime - cookAt;
 		if (cookMeal != 0 && CountInBag(cookMeal) > cookHad)
 		{
@@ -322,8 +342,9 @@ internal static partial class Backpack
 			mealNote = text;
 			return;
 		}
-		// a full bag: the game's menu for it came and went; or the game refused and the ingredients are still in
-		bool back = cookLeft && PotActive, kept = since > 5f && potIn.Count > 0 && PotActive;
+		// a full bag: the game asks what to throw away and then sends the same cook again (its InventoryFullInterceptor),
+		// so the meal comes after that menu is closed; or you cancelled it, and the ingredients are still in
+		bool back = cookBackAt > 0f && Time.unscaledTime - cookBackAt > 5f, kept = !cookLeft && since > 5f && potIn.Count > 0 && PotActive;
 		if (back || kept || since > CookWait)
 		{
 			cookAt = -1f;

@@ -106,6 +106,8 @@ internal static partial class Backpack
 	private static float cookAt = -1f, skipBackAt = -1f;
 	// (a pop-up of the game came over the cook)
 	private static bool cookLeft;
+	// since when the pot is on top again after a pop-up of the game during a cook
+	private static float cookBackAt = -1f;
 	private static bool skipWas, skipSet, cookKnown;
 	private static int cookMeal, cookHad;
 	private static string cookName = "", cookPrefab;
@@ -397,6 +399,7 @@ internal static partial class Backpack
 				Shown(potCard, false);
 				Shown(spoon, false);
 				Shown(crateRoot, false);
+				Shown(crateNote, false);
 				CrateDrop();
 				spoonHand = -1;
 				cookLeft |= Cooking;
@@ -421,6 +424,7 @@ internal static partial class Backpack
 			Shown(potCard, true);
 			Shown(spoon, true);
 			Shown(crateRoot, true);
+			Shown(crateNote, true);
 			DropsTick();
 			ReadPot();
 			if (SettingsMenu.Open)
@@ -912,8 +916,8 @@ internal static partial class Backpack
 			}
 			else if (what == 4)
 			{
-				CrateItem c = CrateAt(h);
-				CrateTake(h, c, c.T, "crate");
+				CrateBody c = CrateAt(h);
+				CrateTake(h, c.Of, c, null, "crate");
 			}
 			else if (what == 2 && spoonHand < 0)
 			{
@@ -952,9 +956,9 @@ internal static partial class Backpack
 		}
 		// (its place is the crate; without one there, the bag)
 		CrateItem home = crate.Find(c => c.Id == spot.Id);
-		if (home != null && crateReady)
+		if (home != null && CrateReady)
 		{
-			CrateTake(h, home, spot.T, "pot");
+			CrateTake(h, home, null, spot.T, "pot");
 		}
 		else if (slot >= 0)
 		{
@@ -991,9 +995,9 @@ internal static partial class Backpack
 	private static void PotCard()
 	{
 		CookingStation ui = pot._mcCookingStation;
-		// the flat menu shows the result's picture only for a recipe you know
-		bool known = potIn.Count > 0 && !Gone(ui.cookingResult) && ui.cookingResult.gameObject.activeSelf;
-		MealItemData m = known ? potStall.GetChosenRecipeFromIngredients()?.ResultItemData : null;
+		// (named only when you know the recipe, as in the flat menu)
+		RecipeItemData r = potIn.Count > 0 ? potStall.GetChosenRecipeFromIngredients() : null;
+		MealItemData m = KnowsRecipe(r) ? r.ResultItemData : null;
 		string name = Cooking ? "Cooking..." : potIn.Count == 0 ? "The pot is empty" : m != null ? Localized(m.DisplayName) : "Unknown dish";
 		int stars = m != null && !Cooking ? m.StarRating : 0;
 		CookingData c = CookingData.Instance;

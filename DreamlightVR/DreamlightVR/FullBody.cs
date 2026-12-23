@@ -254,6 +254,31 @@ internal static partial class FullBody
 		return hand != null && a.HasThumb;
 	}
 
+	/// <summary>What of the hand drawn nearest that controller pushes things (world): its palm; the ends of the thumb,
+	/// the index and the others; half way to each. Returns which of them there are, a bit each (0: no drawn hand).
+	/// </summary>
+	public static int PushPoints(Vector3 controller, Vector3[] at)
+	{
+		if (!HandsOn || armL == null || armR == null || armL.Hand == null || armR.Hand == null)
+		{
+			return 0;
+		}
+		Arm a = Nearest(controller);
+		Vector3 palm = at[0] = a.Hand.position + a.Hand.rotation * a.Knuckles.normalized * (0.07f * VRRig.S);
+		int has = 1;
+		Vector3[] ends = FingerEnds(a);
+		for (int f = 0; ends != null && f < 3; f++)
+		{
+			if (ends[f].sqrMagnitude > 0f)
+			{
+				at[1 + f] = ends[f];
+				at[4 + f] = (palm + ends[f]) * 0.5f;
+				has |= 1 << (1 + f) | 1 << (4 + f);
+			}
+		}
+		return has;
+	}
+
 	private static Arm Nearest(Vector3 controller) =>
 		(armL.Hand.position - controller).sqrMagnitude <= (armR.Hand.position - controller).sqrMagnitude ? armL : armR;
 

@@ -6,27 +6,46 @@ using Object = UnityEngine.Object;
 
 namespace DreamlightVR;
 
-// Cooking with your hands: the ingredients this stove offers, lying in a wooden crate beside the pot (Backpack.Pot.cs
-// has the rest).
+// Cooking with your hands: the ingredients this stove offers, loose in a wooden crate beside the pot (Backpack.Pot.cs
+// has the rest, Backpack.Pot.Roll.cs how they roll).
 //
 // What lies in it is the flat menu's own list: every ingredient the game counts for this stove, wherever you keep it
-// (backpack, home storage, pantry). One loose model of each kind. Gripped (the hand at it, or pointing at it), one of it
-// comes into the hand, held as an item from the ground is; let go over the pot or thrown into it, it goes in; anywhere
-// else it goes back. When none of a kind is left, its model is gone until one comes back out of the pot.
+// (backpack, home storage, pantry). Up to three of each kind lie there ([UI] PotCrateEach), as many as you have. Gripped
+// (the hand at it, or pointing at it) one comes into the hand, held as an item from the ground is; let go over the pot
+// or thrown into it, it goes in; over the crate it falls back in; anywhere else it flies back.
+//
+// The crate is one of the game's own (the wooden box of an item, 31500497) on a stand of ours, or built in code.
 internal static partial class Backpack
 {
-	private const int CrateKinds = 15, CrateMost = 3;
-	private const float CrateDeep = 0.09f, Board = 0.012f, CrateGap = 0.012f;
+	private const int CrateKinds = 15, CrateMost = 3, CrateBodies = 45, CrateBoxItem = 31500497;
+	private const float Board = 0.012f, CrateGap = 0.012f;
+	// the game's box, as its mesh is made: inside it is this wide and deep, its floor this far under its rim, its wall
+	private const float BoxIn = 0.577f, BoxDeep = 0.305f, BoxWall = 0.061f, BoxRim = 0.365f;
 
+	// a kind of ingredient
 	private sealed class CrateItem
 	{
-		public int Id;
+		public int Id, Left;
 		public Item Item;
-		public Transform T;
-		// as it lies there: its size (real metres), which crate, where in it
+		// as it lies when put down: turned so, this large (real metres); its box before that; its place in the crate
 		public Quaternion Lies;
-		public Vector3 Size, At;
-		public int Crate, Left;
+		public Vector3 Size, Box, Home;
+		// its shape for rolling (null: its box)
+		public Mesh Hull;
+	}
+
+	// one lying there
+	private sealed class CrateBody
+	{
+		public CrateItem Of;
+		public Transform T;
+		public Rigidbody Rb;
+	}
+
+	private sealed class CrateBox
+	{
+		public Vector3 Rim;
+		public float W, D, Deep, Wall;
 	}
 
 	// one in a hand, or on its way back
@@ -39,26 +58,39 @@ internal static partial class Backpack
 		public Quaternion Turn;
 		public Vector3 From;
 		public Quaternion FromTurn;
-		// BackAt: since when it flies back (under 0: held); Paused: let go while the VR settings were open
 		public float At, BackAt = -1f;
+		// let go while the VR settings were open: not into the pot
 		public bool Paused;
 	}
 
-	private static Transform crateRoot, crateBoards;
+	private enum CrateStep { Want, Kinds, Lay, Copies, Settle, Ready }
+
+	private static Transform crateRoot, crateBoards, crateNote;
 	private static readonly List<CrateItem> crate = new List<CrateItem>();
+	private static readonly List<CrateBody> crateBodies = new List<CrateBody>();
+	private static readonly List<CrateBox> crateBoxes = new List<CrateBox>();
+	private static readonly List<Mesh> crateMeshes = new List<Mesh>();
 	private static readonly CrateHold[] crateHeld = new CrateHold[2];
 	private static readonly List<CrateHold> crateBack = new List<CrateHold>();
-	private static readonly CrateItem[] cratePointed = new CrateItem[2];
+	private static readonly CrateBody[] cratePointed = new CrateBody[2];
 	private static readonly SpriteRenderer[] crateRings = new SpriteRenderer[2];
-	private static List<int> crateWant;
-	private static int crateNext, crateLeftOut;
-	private static bool crateReady;
-	private static float crateCountAt, crateItemSize, crateBuiltScale, crateBuiltUp;
+	private static readonly List<int> crateWant = new List<int>();
+	private static readonly List<CrateItem> crateMore = new List<CrateItem>();
+	private static CrateStep crateStep;
+	private static int crateNext, crateLeftOut, crateSettled;
+	private static float crateCountAt, crateItemSize, crateBuiltUp, crateMadeAt;
+	private static (float Size, int Each, bool Roll, string Look, float Scale) crateAs;
 	// where the game put you, and the way from there to the pot
 	private static Vector3 crateFrom, crateWay;
 	private static Material woodLight, woodDark;
 
-	// ---- made, one model a frame
+	private static bool CrateReady => crateStep == CrateStep.Ready;
+
+	private static (float, int, bool, string, float) CrateAsked => (
+		Mathf.Clamp(Plugin.PotCrateItem.Value, 0.04f, 0.3f), Mathf.Clamp(Mathf.RoundToInt(Plugin.PotCrateEach.Value), 1, 5),
+		Plugin.PotCrateRoll.Value && !rollBroken, Plugin.PotCrateLook.Value, Mathf.Clamp(Plugin.PotCrateSize.Value, 0.7f, 2.5f));
+
+	// ---- made, a little a frame
 
 	private static void CrateTick()
 	{
@@ -66,63 +98,25 @@ internal static partial class Backpack
 		{
 			crateRoot = NewPart("VR_PotCrate", null);
 			crateRoot.gameObject.layer = 0;
-			crateWant = null;
 			CrateForget();
 			PlayerSpot();
+			crateMadeAt = Time.unscaledTime;
 		}
-		float size = Mathf.Clamp(Plugin.PotCrateItem.Value, 0.04f, 0.3f);
-		if (crateWant != null && Mathf.Abs(size - crateItemSize) > 0.001f && crateHeld[0] == null && crateHeld[1] == null && crateBack.Count == 0)
+		if (crateStep != CrateStep.Want && !crateAs.Equals(CrateAsked) && crateHeld[0] == null && crateHeld[1] == null && crateBack.Count == 0)
 		{
-			crateWant = null;
 			CrateForget();
 		}
-		if (crateWant == null)
+		if (crateStep != CrateStep.Ready)
 		{
-			// (the menu's list isn't there yet the first frames)
-			Allowed(0);
-			if (potOffer.Count == 0)
+			CrateMake();
+			if (crateStep != CrateStep.Ready)
 			{
 				return;
 			}
-			crateWant = new List<int>();
-			foreach (int id in potOffer)
-			{
-				if (CrateLeft(id) > 0 || potIn.Contains(id))
-				{
-					crateWant.Add(id);
-				}
-			}
-			crateLeftOut = Mathf.Max(0, crateWant.Count - CrateKinds * CrateMost);
-			if (crateLeftOut > 0)
-			{
-				crateWant.RemoveRange(CrateKinds * CrateMost, crateLeftOut);
-			}
-			crateNext = 0;
-			crateItemSize = size;
-			crateReady = false;
 		}
-		if (!crateReady)
+		if (Mathf.Abs(crateBuiltUp - Plugin.PotCrateUp.Value) > 0.001f)
 		{
-			if (crateNext < crateWant.Count)
-			{
-				int id = crateWant[crateNext];
-				GameObject prefab = PotPrefab(PrefabOf(id), out bool ready);
-				if (!ready)
-				{
-					return;
-				}
-				crateNext++;
-				CrateModel(id, prefab, size);
-				return;
-			}
-			CrateLay();
-			crateReady = true;
-			crateCountAt = 0f;
-			Plugin.L.LogInfo("Cooking: the crate: " + crate.Count + " kinds of " + potOffer.Count + " this stove takes" + (crateLeftOut > 0 ? ", " + crateLeftOut + " more only in the flat menu" : "") + ": " + string.Join(", ", crate.ConvertAll(c => NameOf(c.Id) + " x" + CrateLeft(c.Id))));
-		}
-		if (Mathf.Abs(crateBuiltScale - CrateScale) > 0.001f || Mathf.Abs(crateBuiltUp - Plugin.PotCrateUp.Value) > 0.001f)
-		{
-			CrateLay();
+			CrateBuild();
 		}
 		if (crateAgainAt > 0f && Time.unscaledTime >= crateAgainAt)
 		{
@@ -135,13 +129,120 @@ internal static partial class Backpack
 			foreach (CrateItem c in crate)
 			{
 				c.Left = CrateLeft(c.Id);
-				Shown(c.T, c.Left > 0);
+				CrateFill(c);
 			}
 		}
 		CrateHands();
 	}
 
-	private static float CrateScale => Mathf.Clamp(Plugin.PotCrateSize.Value, 0.7f, 2.5f);
+	private static void CrateMake()
+	{
+		switch (crateStep)
+		{
+			case CrateStep.Want:
+				crateAs = CrateAsked;
+				crateItemSize = crateAs.Size;
+				PotPrefab(PrefabOf(CrateBoxItem), out _);
+				// (the menu's list isn't there yet the first frames)
+				Allowed(0);
+				crateWant.Clear();
+				foreach (int id in potOffer)
+				{
+					if (CrateLeft(id) > 0 || potIn.Contains(id))
+					{
+						crateWant.Add(id);
+					}
+				}
+				if (crateWant.Count == 0)
+				{
+					if (crateBoxes.Count == 0 && Time.unscaledTime - crateMadeAt > 1f)
+					{
+						crateBoxes.Add(new CrateBox { W = 0.34f, D = 0.34f });
+						CrateBuild();
+						CrateSays("Nothing to cook with here yet");
+						Plugin.L.LogInfo("Crate: empty: the game's list for this stove has nothing you have");
+					}
+					return;
+				}
+				crateLeftOut = Mathf.Max(0, crateWant.Count - CrateKinds * CrateMost);
+				if (crateLeftOut > 0)
+				{
+					crateWant.RemoveRange(CrateKinds * CrateMost, crateLeftOut);
+				}
+				CrateSays(null);
+				crateNext = 0;
+				crateStep = CrateStep.Kinds;
+				return;
+			case CrateStep.Kinds:
+				if (crateNext < crateWant.Count)
+				{
+					int id = crateWant[crateNext];
+					GameObject prefab = PotPrefab(PrefabOf(id), out bool ready);
+					if (ready)
+					{
+						crateNext++;
+						CrateKind(id, prefab);
+					}
+					return;
+				}
+				crateStep = CrateStep.Lay;
+				return;
+			case CrateStep.Lay:
+				PotPrefab(PrefabOf(CrateBoxItem), out bool box);
+				if (!box)
+				{
+					return;
+				}
+				crateMore.Clear();
+				for (int n = 2; n <= crateAs.Each && crateAs.Roll; n++)
+				{
+					foreach (CrateItem c in crate)
+					{
+						if (CrateLeft(c.Id) >= n && crate.Count + crateMore.Count < CrateBodies)
+						{
+							crateMore.Add(c);
+						}
+					}
+				}
+				CrateLay();
+				CrateBuild();
+				crateNext = 0;
+				crateStep = CrateStep.Copies;
+				return;
+			case CrateStep.Copies:
+				if (crateNext < crateMore.Count)
+				{
+					CrateItem c = crateMore[crateNext++];
+					// (over the others, each a little higher: they fall in)
+					CrateNew(c, new Vector3(c.Home.x, c.Home.y + crateItemSize * (1.1f + 0.35f * (crateNext / (float)crate.Count)), c.Home.z), c.Lies);
+					return;
+				}
+				crateSettled = 0;
+				crateStep = CrateStep.Settle;
+				if (crateAs.Roll && !RollStart())
+				{
+					return;
+				}
+				return;
+			case CrateStep.Settle:
+				if (crateAs.Roll && !RollSettle(ref crateSettled))
+				{
+					return;
+				}
+				foreach (CrateItem c in crate)
+				{
+					c.Left = CrateLeft(c.Id);
+				}
+				foreach (CrateBody b in crateBodies)
+				{
+					Shown(b.T, true);
+				}
+				CrateCount();
+				crateStep = CrateStep.Ready;
+				Plugin.L.LogInfo("Cooking: the crate: " + crate.Count + " kinds of " + potOffer.Count + " this stove takes, " + crateBodies.Count + " lying there" + (crateAs.Roll ? " and rolling" : ", still") + (crateLeftOut > 0 ? ", " + crateLeftOut + " more only in the flat menu" : "") + ", " + (Time.unscaledTime - crateMadeAt).ToString("F1") + " s after the menu: " + string.Join(", ", crate.ConvertAll(c => NameOf(c.Id) + " x" + c.Left)));
+				return;
+		}
+	}
 
 	// counted again; after a change in the pot also a second later, when the game has taken what was cooked
 	private static float crateAgainAt = -1f;
@@ -152,6 +253,49 @@ internal static partial class Backpack
 		if (again)
 		{
 			crateAgainAt = Time.unscaledTime + 1f;
+		}
+	}
+
+	// as many of it lying there as there should be: one more falls in, one too many goes (one a frame)
+	private static void CrateFill(CrateItem c)
+	{
+		int there = 0, away = 0;
+		CrateBody last = null;
+		foreach (CrateBody b in crateBodies)
+		{
+			if (b.Of == c)
+			{
+				there++;
+				last = b;
+			}
+		}
+		foreach (CrateHold g in crateHeld)
+		{
+			away += g != null && g.Of == c ? 1 : 0;
+		}
+		foreach (CrateHold g in crateBack)
+		{
+			away += g.Of == c ? 1 : 0;
+		}
+		int each = crateAs.Roll ? crateAs.Each : 1;
+		if (there > Mathf.Max(0, c.Left))
+		{
+			CrateGone(last);
+			Destroy(last.T);
+			crateCountAt = 0f;
+		}
+		else if (there < Mathf.Min(each - away, c.Left) && crateBodies.Count < CrateBodies)
+		{
+			CrateBody b = CrateNew(c, crateAs.Roll ? new Vector3(c.Home.x, crateItemSize * 0.6f, c.Home.z) : c.Home, c.Lies);
+			if (b != null)
+			{
+				Shown(b.T, true);
+				if (crateAs.Roll)
+				{
+					RollBody(b, Vector3.zero);
+				}
+				crateCountAt = 0f;
+			}
 		}
 	}
 
@@ -191,19 +335,17 @@ internal static partial class Backpack
 		crateWay = way.sqrMagnitude > 1e-4f ? way.normalized : Vector3.ProjectOnPlane(VRRig.I.Head.forward, Vector3.up).normalized;
 	}
 
-	private static void CrateModel(int id, GameObject prefab, float size)
+	// a kind: its first one, how it lies, and its shape
+	private static void CrateKind(int id, GameObject prefab)
 	{
-		Transform t = NewPart("Item " + id, crateRoot);
-		Transform m = prefab != null ? ItemModel(prefab, t, size, "in the crate: " + id) : null;
-		if (m == null)
+		var c = new CrateItem { Id = id, Item = Item.New(id), Lies = Quaternion.identity };
+		CrateBody first = CrateNew(c, Vector3.zero, Quaternion.identity);
+		if (first == null)
 		{
-			Destroy(t);
 			Plugin.L.LogInfo("Cooking: " + NameOf(id) + " has no model: not in the crate");
 			return;
 		}
-		InWorld(t, m);
-		t.gameObject.SetActive(false);
-		Vector3 b = modelBox.size * (size / Mathf.Max(1e-4f, Mathf.Max(modelBox.size.x, Mathf.Max(modelBox.size.y, modelBox.size.z))));
+		Vector3 b = c.Box = modelBox.size * (crateItemSize / Mathf.Max(1e-4f, Mathf.Max(modelBox.size.x, Mathf.Max(modelBox.size.y, modelBox.size.z))));
 		// laid down: something tall on its side, and turned a little, always the same way for the same item
 		bool tall = b.y > 1.25f * Mathf.Max(b.x, b.z);
 		float yaw = (id * 7919L % 71) - 35f + (id % 2) * 180f;
@@ -211,13 +353,48 @@ internal static partial class Backpack
 		{
 			b = new Vector3(b.x, b.z, b.y);
 		}
-		float c = Mathf.Abs(Mathf.Cos(yaw * Mathf.Deg2Rad)), s = Mathf.Abs(Mathf.Sin(yaw * Mathf.Deg2Rad));
-		crate.Add(new CrateItem
+		float cos = Mathf.Abs(Mathf.Cos(yaw * Mathf.Deg2Rad)), sin = Mathf.Abs(Mathf.Sin(yaw * Mathf.Deg2Rad));
+		c.Lies = Quaternion.Euler(0f, yaw, 0f) * (tall ? Quaternion.Euler(90f, 0f, 0f) : Quaternion.identity);
+		c.Size = new Vector3(b.x * cos + b.z * sin, b.y, b.x * sin + b.z * cos);
+		crate.Add(c);
+		if (crateAs.Roll)
 		{
-			Id = id, Item = Item.New(id), T = t,
-			Lies = Quaternion.Euler(0f, yaw, 0f) * (tall ? Quaternion.Euler(90f, 0f, 0f) : Quaternion.identity),
-			Size = new Vector3(b.x * c + b.z * s, b.y, b.x * s + b.z * c),
-		});
+			RollShape(c, first.T);
+		}
+	}
+
+	// one more of it, not shown yet; null: no model
+	private static CrateBody CrateNew(CrateItem c, Vector3 at, Quaternion turn)
+	{
+		GameObject prefab = PotPrefab(PrefabOf(c.Id), out _);
+		Transform t = NewPart("Item " + c.Id, crateRoot);
+		Transform m = prefab != null ? ItemModel(prefab, t, crateItemSize, "in the crate: " + c.Id) : null;
+		if (m == null)
+		{
+			Destroy(t);
+			return null;
+		}
+		InWorld(t, m);
+		t.localPosition = at;
+		t.localRotation = turn;
+		t.gameObject.SetActive(false);
+		var b = new CrateBody { Of = c, T = t };
+		crateBodies.Add(b);
+		return b;
+	}
+
+	// no longer lying there; its model is the caller's
+	private static void CrateGone(CrateBody b)
+	{
+		RollGone(b);
+		crateBodies.Remove(b);
+		for (int i = 0; i < 2; i++)
+		{
+			if (cratePointed[i] == b)
+			{
+				cratePointed[i] = null;
+			}
+		}
 	}
 
 	// drawn with the world, not with the UI over it (as the spoon)
@@ -231,29 +408,27 @@ internal static partial class Backpack
 		SetLayer(t, 0);
 	}
 
-	// the items in rows on the crates' floors, and the crates round them
+	// the kinds in rows on the crates' floors, and how large the crates are
 	private static void CrateLay()
 	{
-		crateBuiltScale = CrateScale;
-		crateBuiltUp = Plugin.PotCrateUp.Value;
-		float s = VRRig.S;
-		// from the rim down to the floor you stand on
-		float tall = Mathf.Max(CrateDeep + 0.1f, (PotCentre.y - crateFrom.y) / s + crateBuiltUp);
-		Destroy(crateBoards);
-		crateBoards = NewPart("Boards", crateRoot);
-		crateBoards.gameObject.layer = 0;
 		int out1 = Plugin.PotCrateSide.Value >= 0f ? -1 : 1;
-		float x = 0f, before = 0f;
+		bool square = !Gone(BoxMesh(out _));
+		float x = 0f, before = 0f, k1 = crateAs.Scale;
+		crateBoxes.Clear();
 		for (int k = 0; k * CrateKinds < crate.Count; k++)
 		{
 			List<CrateItem> mine = crate.GetRange(k * CrateKinds, Mathf.Min(CrateKinds, crate.Count - k * CrateKinds));
-			float area = 0f, wide = 0.26f;
+			float area = 0f, wide = 0.26f, more = 0f;
 			foreach (CrateItem c in mine)
 			{
-				area += (c.Size.x + CrateGap) * (c.Size.z + CrateGap);
+				float a = (c.Size.x + CrateGap) * (c.Size.z + CrateGap);
+				area += a;
+				more += a * crateMore.FindAll(o => o == c).Count;
 				wide = Mathf.Max(wide, c.Size.x + 2f * CrateGap);
 			}
-			wide = Mathf.Max(wide, Mathf.Min(0.5f, Mathf.Sqrt(area * 1.5f)));
+			// (more of a kind lie on the others: about two layers)
+			float floor = Mathf.Max(area, (area + more) * 0.6f);
+			wide = Mathf.Max(wide, Mathf.Min(0.5f, Mathf.Sqrt(floor * (square ? 1f : 1.5f))));
 			var rows = new List<(int From, int N, float Wide, float Deep)>();
 			int at = 0;
 			float deep = CrateGap;
@@ -271,65 +446,186 @@ internal static partial class Backpack
 				deep += d + CrateGap;
 				at += n;
 			}
-			float full = Mathf.Max(deep, 0.18f), z = -deep * 0.5f + CrateGap;
-			x += k == 0 ? 0f : out1 * ((before + wide) * 0.5f * crateBuiltScale + 0.05f);
-			before = wide;
+			float full = Mathf.Max(deep, Mathf.Max(0.18f, floor / wide));
+			if (square)
+			{
+				wide = full = Mathf.Max(wide, full);
+			}
+			var box = new CrateBox { W = wide * k1, D = full * k1 };
+			CrateDeep(box);
+			x += k == 0 ? 0f : out1 * ((before + box.W) * 0.5f + 0.05f + 2f * box.Wall);
+			before = box.W;
+			box.Rim = new Vector3(x, 0f, 0f);
+			crateBoxes.Add(box);
+			float gap = (full - deep) / (rows.Count + 1), z = -full * 0.5f + CrateGap + gap;
 			foreach (var r in rows)
 			{
 				float space = (wide - r.Wide) / (r.N + 1), left = -wide * 0.5f + space;
 				for (int i = r.From; i < r.From + r.N; i++)
 				{
 					CrateItem c = mine[i];
-					c.Crate = k;
-					c.At = new Vector3(x + (left + c.Size.x * 0.5f) * crateBuiltScale, -CrateDeep + c.Size.y * 0.5f, (z + r.Deep * 0.5f) * crateBuiltScale);
-					c.T.localPosition = c.At;
-					c.T.localRotation = c.Lies;
+					c.Home = new Vector3(x + (left + c.Size.x * 0.5f) * k1, -box.Deep + c.Size.y * 0.5f, (z + r.Deep * 0.5f) * k1);
+					CrateBody b = crateBodies.Find(o => o.Of == c);
+					b.T.localPosition = c.Home;
+					b.T.localRotation = c.Lies;
 					left += c.Size.x + space;
 				}
-				z += r.Deep + CrateGap;
+				z += r.Deep + CrateGap + gap;
 			}
-			CrateBuild(new Vector3(x, 0f, 0f), wide * crateBuiltScale, full * crateBuiltScale, tall);
 		}
 	}
 
-	// ---- the crate: a floor, slatted sides, and four posts down to the ground with a shelf low between them
-
-	private static void CrateBuild(Vector3 rim, float w, float d, float tall)
+	private static void CrateDeep(CrateBox box)
 	{
-		if (Gone(woodLight) || Gone(woodDark))
+		if (!Gone(BoxMesh(out _)))
 		{
-			// (docs/DESIGN_LANGUAGE.md has no wood: the browns of the plain spoon)
-			woodLight = Util.Keep(Tablet.PlainLit(new Color(0.62f, 0.43f, 0.26f), "VR_CrateWood"));
-			woodDark = Util.Keep(Tablet.PlainLit(new Color(0.45f, 0.29f, 0.16f), "VR_CratePosts"));
+			float k = box.W / BoxIn;
+			box.Deep = BoxDeep * k;
+			box.Wall = BoxWall * k;
+			return;
 		}
+		// (room for what lies on the others)
+		box.Deep = Mathf.Clamp(crateItemSize * (crateMore.Count > 0 ? 1.55f : 0.82f), 0.07f, 0.24f);
+		box.Wall = Board;
+	}
+
+	// ---- the crate: the game's wooden box on a stand, or a floor and slatted sides; four posts down to the ground
+
+	private static Mesh BoxMesh(out MeshRenderer of)
+	{
+		of = null;
+		GameObject prefab = crateAs.Look == "Game" ? PotPrefab(PrefabOf(CrateBoxItem), out _) : null;
+		if (prefab == null)
+		{
+			return null;
+		}
+		foreach (MeshRenderer r in prefab.GetComponentsInChildren<MeshRenderer>(true))
+		{
+			if (r != null && r.name.Contains("WoodenBox"))
+			{
+				of = r;
+				return r.GetComponent<MeshFilter>()?.sharedMesh;
+			}
+		}
+		return null;
+	}
+
+	private static void CrateBuild()
+	{
+		crateBuiltUp = Plugin.PotCrateUp.Value;
+		CrateUnbuild();
+		crateBoards = NewPart("Boards", crateRoot);
+		crateBoards.gameObject.layer = 0;
+		Mesh box = BoxMesh(out MeshRenderer of);
+		if (Gone(box) && crateAs.Look == "Game")
+		{
+			Plugin.L.LogInfo("Crate: the game's wooden box isn't there: built one");
+		}
+		// (docs/DESIGN_LANGUAGE.md has no wood: the browns of the plain spoon, or of the game's box)
+		bool game = !Gone(box);
+		woodLight = Util.Keep(Tablet.PlainLit(game ? new Color(0.56f, 0.46f, 0.34f) : new Color(0.62f, 0.43f, 0.26f), "VR_CrateWood"));
+		woodDark = Util.Keep(Tablet.PlainLit(game ? new Color(0.42f, 0.33f, 0.23f) : new Color(0.45f, 0.29f, 0.16f), "VR_CratePosts"));
+		foreach (CrateBox b in crateBoxes)
+		{
+			CrateDeep(b);
+			// from the rim down to the floor you stand on
+			float tall = Mathf.Max(b.Deep + 0.1f, (PotCentre.y - crateFrom.y) / VRRig.S + crateBuiltUp);
+			if (game)
+			{
+				float k = b.W / BoxIn;
+				GameObject g = new GameObject("Box");
+				g.layer = 0;
+				g.transform.SetParent(crateBoards, false);
+				g.transform.localScale = Vector3.one * k;
+				Vector3 c = box.bounds.center;
+				g.transform.localPosition = b.Rim - new Vector3(c.x, BoxRim, c.z) * k;
+				g.AddComponent<MeshFilter>().sharedMesh = box;
+				g.AddComponent<MeshRenderer>().sharedMaterials = Still(of.sharedMaterials);
+			}
+			CrateStand(b, tall, game);
+		}
+	}
+
+	private static void CrateUnbuild()
+	{
+		Destroy(crateBoards);
+		crateBoards = null;
+		foreach (Mesh m in crateMeshes)
+		{
+			Object.Destroy(m);
+		}
+		crateMeshes.Clear();
+		// (their one-pixel pictures are kept by Util.Keep: few, only when it is built anew)
+		if (!Gone(woodLight))
+		{
+			Object.Destroy(woodLight);
+		}
+		if (!Gone(woodDark))
+		{
+			Object.Destroy(woodDark);
+		}
+	}
+
+	private static void CrateStand(CrateBox b, float tall, bool game)
+	{
 		var light = new Boards();
 		var dark = new Boards();
-		float x = w * 0.5f + Board, z = d * 0.5f + Board, post = 0.026f;
-		light.Add(new Vector3(0f, -CrateDeep - Board * 0.5f, 0f), new Vector3(2f * x, Board, 2f * z));
-		const int slats = 3;
-		float step = CrateDeep / slats, high = step * 0.72f;
-		for (int i = 0; i < slats; i++)
+		float x = b.W * 0.5f + b.Wall, z = b.D * 0.5f + b.Wall, post = 0.026f, top = 0.008f;
+		if (game)
 		{
-			float y = -CrateDeep + step * (i + 0.5f);
-			foreach (int side in new[] { -1, 1 })
+			// (the box stands on the posts and a frame)
+			top = -b.Deep - BoxWall * b.W / BoxIn;
+			x -= post;
+			z -= post;
+			light.Add(new Vector3(0f, top - Board * 0.5f, 0f), new Vector3(2f * x + post, Board, 2f * z + post));
+			top -= Board;
+		}
+		else
+		{
+			light.Add(new Vector3(0f, -b.Deep - Board * 0.5f, 0f), new Vector3(2f * x, Board, 2f * z));
+			int slats = Mathf.Max(3, Mathf.RoundToInt(b.Deep / 0.032f));
+			float step = b.Deep / slats, high = step * 0.72f;
+			for (int i = 0; i < slats; i++)
 			{
-				light.Add(new Vector3(0f, y, side * (z - Board * 0.5f)), new Vector3(2f * x, high, Board));
-				light.Add(new Vector3(side * (x - Board * 0.5f), y, 0f), new Vector3(Board, high, 2f * z));
+				float y = -b.Deep + step * (i + 0.5f);
+				foreach (int side in new[] { -1, 1 })
+				{
+					light.Add(new Vector3(0f, y, side * (z - Board * 0.5f)), new Vector3(2f * x, high, Board));
+					light.Add(new Vector3(side * (x - Board * 0.5f), y, 0f), new Vector3(Board, high, 2f * z));
+				}
 			}
 		}
 		foreach (int sx in new[] { -1, 1 })
 		{
 			foreach (int sz in new[] { -1, 1 })
 			{
-				dark.Add(new Vector3(sx * (x + post * 0.4f), -tall * 0.5f + 0.004f, sz * (z + post * 0.4f)), new Vector3(post, tall + 0.008f, post));
+				float beside = game ? 0f : post * 0.4f;
+				dark.Add(new Vector3(sx * (x + beside), (top - tall) * 0.5f, sz * (z + beside)), new Vector3(post, tall + top, post));
 			}
 		}
-		if (tall > 0.45f)
+		if (tall > b.Deep + 0.36f)
 		{
 			light.Add(new Vector3(0f, -tall + 0.14f, 0f), new Vector3(2f * x, Board, 2f * z));
 		}
-		light.Make("Slats", crateBoards, rim, woodLight);
-		dark.Make("Posts", crateBoards, rim, woodDark);
+		light.Make("Wood", crateBoards, b.Rim, woodLight);
+		dark.Make("Posts", crateBoards, b.Rim, woodDark);
+	}
+
+	// a small card over the crate; null: none
+	private static void CrateSays(string text)
+	{
+		Destroy(crateNote);
+		crateNote = null;
+		if (text == null)
+		{
+			return;
+		}
+		crateNote = NewPart("VR_CrateNote", null);
+		UiLook.CardPart(crateNote, "Frame", new Vector2(0.256f, 0.056f), new Vector3(0f, 0f, 0.002f), UiLook.Faded(UiLook.Frame, UiLook.CardOpacity), 4400);
+		UiLook.CardPart(crateNote, "Face", new Vector2(0.25f, 0.05f), new Vector3(0f, 0f, 0.001f), UiLook.Faded(UiLook.Face, UiLook.CardOpacity), 4401);
+		var t = Text(crateNote, text, 0.14f, new Vector2(0.24f, 0.045f), Vector3.zero);
+		t.color = UiLook.Ink;
+		OnTop(t, 4403);
 	}
 
 	private sealed class Boards
@@ -378,6 +674,7 @@ internal static partial class Backpack
 			m.triangles = t.ToArray();
 			m.RecalculateTangents();
 			m.RecalculateBounds();
+			crateMeshes.Add(m);
 			g.AddComponent<MeshFilter>().sharedMesh = m;
 			g.AddComponent<MeshRenderer>().sharedMaterial = mat;
 		}
@@ -386,18 +683,18 @@ internal static partial class Backpack
 	// ---- the hands
 
 	// what of it that hand is at (near), or points at: the bag and everything at the pot come first
-	private static CrateItem CrateAt(Hand h)
+	private static CrateBody CrateAt(Hand h)
 	{
-		if (!crateReady || Gone(crateRoot) || !crateRoot.gameObject.activeSelf)
+		if (!CrateReady || Gone(crateRoot) || !crateRoot.gameObject.activeSelf)
 		{
 			return null;
 		}
 		float s = VRRig.S, best = Mathf.Max(0.03f, Plugin.PickupNearReach.Value) * s;
 		Vector3 p = HandT(h).position;
-		CrateItem at = null;
-		foreach (CrateItem c in crate)
+		CrateBody at = null;
+		foreach (CrateBody c in crateBodies)
 		{
-			if (c.Left <= 0 || Gone(c.T))
+			if (Gone(c.T))
 			{
 				continue;
 			}
@@ -418,9 +715,9 @@ internal static partial class Backpack
 		}
 		Transform aim = h == Hand.Main ? VRRig.I.MainAim : VRRig.I.OffAim;
 		float range = Mathf.Min(1.5f, Plugin.PickupFarRange.Value) * s, beside = Plugin.PickupCone.Value;
-		foreach (CrateItem c in crate)
+		foreach (CrateBody c in crateBodies)
 		{
-			if (c.Left <= 0 || Gone(c.T))
+			if (Gone(c.T))
 			{
 				continue;
 			}
@@ -455,44 +752,55 @@ internal static partial class Backpack
 				}
 				continue;
 			}
-			CrateItem was = cratePointed[i], now = PotAt(h, out _) == 4 ? CrateAt(h) : null;
+			CrateBody was = cratePointed[i], now = PotAt(h, out _) == 4 ? CrateAt(h) : null;
 			cratePointed[i] = now;
-			if (now != null && now != was)
+			if (now != null && now.Of != was?.Of)
 			{
 				Controls.Haptic(h, 0.25f, 0.02f);
 			}
 		}
 	}
 
-	// one of it into the hand, from where from is
-	private static void CrateTake(Hand h, CrateItem c, Transform from, string where)
+	// into the hand: b, one lying there; or (null) a new one from where from is
+	private static void CrateTake(Hand h, CrateItem c, CrateBody b, Transform from, string where)
 	{
-		GameObject prefab = PotPrefab(PrefabOf(c.Id), out _);
-		Transform t = NewPart("VR_PotIngredient", null);
-		Transform m = prefab != null ? ItemModel(prefab, t, crateItemSize, "from the crate: " + c.Id) : null;
-		if (m == null)
+		Transform t;
+		if (b != null)
 		{
-			Destroy(t);
-			PotNo(h, "Can't be taken");
-			return;
+			CrateGone(b);
+			t = b.T;
+			t.SetParent(null, true);
 		}
-		InWorld(t, m);
+		else
+		{
+			b = CrateNew(c, Vector3.zero, Quaternion.identity);
+			if (b == null)
+			{
+				PotNo(h, "Can't be taken");
+				return;
+			}
+			crateBodies.Remove(b);
+			t = b.T;
+			t.SetParent(null, true);
+			t.SetPositionAndRotation(from.position, from.rotation);
+			t.gameObject.SetActive(true);
+		}
 		t.localScale = Vector3.one * VRRig.S;
-		t.SetPositionAndRotation(from.position, from.rotation);
-		var g = new CrateHold { Of = c, H = h, T = t, At = Time.unscaledTime, From = from.position };
-		g.Turn = Quaternion.Inverse(HandT(h).rotation) * from.rotation;
-		g.Hold = FindHold(t, m, Quaternion.Inverse(from.rotation) * PalmOut(h, out _));
+		var g = new CrateHold { Of = c, H = h, T = t, At = Time.unscaledTime, From = t.position };
+		g.Turn = Quaternion.Inverse(HandT(h).rotation) * t.rotation;
+		g.Hold = FindHold(t, t.Find("Model"), Quaternion.Inverse(t.rotation) * PalmOut(h, out _));
 		crateHeld[(int)h] = g;
 		cratePointed[(int)h] = null;
 		CrateCount();
 		Controls.Haptic(h, 0.3f, 0.03f);
-		Plugin.L.LogInfo("Cooking: took " + NameOf(c.Id) + " from the " + where + " with the " + (h == Hand.Main ? "main" : "off") + " hand, " + (c.Left - 1) + " left; held " + g.Hold.How);
+		Plugin.L.LogInfo("Cooking: took " + NameOf(c.Id) + " from the " + where + " with the " + (h == Hand.Main ? "main" : "off") + " hand, " + CrateLeft(c.Id) + " left; held " + g.Hold.How);
 	}
 
 	private static void CrateLetGo(Hand h, CrateHold g)
 	{
 		crateHeld[(int)h] = null;
 		CrateCount();
+		RollHandOff(h);
 		Vector3 v = HandVelocity(h);
 		string how = "back to the crate";
 		if (!g.Paused && !Gone(g.T) && PotCatches(g.T.position, v, out float time))
@@ -510,32 +818,68 @@ internal static partial class Backpack
 			PotNo(h, why);
 			how = "refused (" + why + "), back to the crate";
 		}
-		Plugin.L.LogInfo("Cooking: let go of " + NameOf(g.Of.Id) + " at " + v.magnitude.ToString("F2") + " m/s: " + how);
-		if (Gone(g.T))
+		else if (!Gone(g.T) && RollOver(crateRoot.InverseTransformPoint(g.T.position)))
 		{
+			Plugin.L.LogInfo("Cooking: let go of " + NameOf(g.Of.Id) + " at " + v.magnitude.ToString("F2") + " m/s: falls into the crate");
+			CrateLand(g, Quaternion.Inverse(crateRoot.rotation) * v);
 			return;
 		}
+		Plugin.L.LogInfo("Cooking: let go of " + NameOf(g.Of.Id) + " at " + v.magnitude.ToString("F2") + " m/s: " + how);
+		if (!Gone(g.T))
+		{
+			CrateFlyBack(g);
+		}
+	}
+
+	private static void CrateFlyBack(CrateHold g)
+	{
 		g.From = g.T.position;
 		g.FromTurn = g.T.rotation;
 		g.BackAt = Time.unscaledTime;
 		crateBack.Add(g);
 	}
 
+	// one of the hands' lies in the crate again, moving with v (the crate's directions)
+	private static void CrateLand(CrateHold g, Vector3 v)
+	{
+		if (!crateAs.Roll && crateBodies.Exists(b => b.Of == g.Of) || !crate.Contains(g.Of) || !CrateReady)
+		{
+			Destroy(g.T);
+			CrateCount();
+			return;
+		}
+		g.T.SetParent(crateRoot, true);
+		g.T.localScale = Vector3.one;
+		var body = new CrateBody { Of = g.Of, T = g.T };
+		crateBodies.Add(body);
+		if (crateAs.Roll)
+		{
+			RollBody(body, v);
+		}
+		else
+		{
+			g.T.localPosition = g.Of.Home;
+			g.T.localRotation = g.Of.Lies;
+		}
+		CrateCount();
+	}
+
 	// WishCard (Backpack.Grab.cs): the card of what a hand means in the crate: its name and how many are left
 	private static bool CrateCard()
 	{
-		CrateItem c = PotActive ? cratePointed[0] ?? cratePointed[1] : null;
-		if (c == null || Gone(c.T))
+		CrateBody b = PotActive ? cratePointed[0] ?? cratePointed[1] : null;
+		if (b == null || Gone(b.T))
 		{
 			return false;
 		}
+		CrateItem c = b.Of;
 		string key = "crate " + c.Id + " x" + c.Left;
 		if (cardWish == null || cardWish.Key != key)
 		{
 			ItemText t = TextsFor(c.Id);
 			cardWish = new CardWish { Key = key, Text = new ItemText { Name = t.Name, Description = t.Description, Energy = t.Energy, Stars = t.Stars, Icon = t.Icon, Cost = c.Left + " left" } };
 		}
-		cardWish.At = c.T.position + Vector3.up * (c.Size.y * 0.5f * VRRig.S);
+		cardWish.At = b.T.position + Vector3.up * (c.Size.y * 0.5f * VRRig.S);
 		return true;
 	}
 
@@ -554,6 +898,13 @@ internal static partial class Backpack
 		at.y = PotCentre.y + Plugin.PotCrateUp.Value * s;
 		crateRoot.SetPositionAndRotation(at, Quaternion.LookRotation(crateWay, Vector3.up));
 		crateRoot.localScale = Vector3.one * s;
+		if (!Gone(crateNote))
+		{
+			Vector3 over = at + Vector3.up * (0.1f * s);
+			crateNote.SetPositionAndRotation(over, UiLook.FacingYou(over, VRRig.I.Head.position, VRRig.I.Head.forward, CardTilt));
+			crateNote.localScale = Vector3.one * s;
+		}
+		RollFrame();
 		foreach (CrateHold g in crateHeld)
 		{
 			if (g == null || Gone(g.T))
@@ -568,20 +919,21 @@ internal static partial class Backpack
 		{
 			CrateHold g = crateBack[i];
 			float t = Mathf.Clamp01((Time.unscaledTime - g.BackAt) / Mathf.Max(0.05f, Plugin.PickupFlyBack.Value));
-			if (t >= 1f || Gone(g.T) || Gone(g.Of.T))
+			if (Gone(g.T))
 			{
-				Destroy(g.T);
 				crateBack.RemoveAt(i);
 				CrateCount();
-				if (!Gone(g.Of.T))
-				{
-					// (no gap until the next count)
-					Shown(g.Of.T, true);
-				}
 				continue;
 			}
+			// rolling: to just over the rim, from where it falls in
+			Vector3 to = crateAs.Roll ? new Vector3(g.Of.Home.x, crateItemSize * 0.6f, g.Of.Home.z) : g.Of.Home;
 			float e = t * t * (3f - 2f * t);
-			g.T.SetPositionAndRotation(Vector3.Lerp(g.From, crateRoot.TransformPoint(g.Of.At), e) + Vector3.up * (Mathf.Sin(t * Mathf.PI) * 0.08f * s), Quaternion.Slerp(g.FromTurn, crateRoot.rotation * g.Of.Lies, e));
+			g.T.SetPositionAndRotation(Vector3.Lerp(g.From, crateRoot.TransformPoint(to), e) + Vector3.up * (Mathf.Sin(t * Mathf.PI) * 0.08f * s), Quaternion.Slerp(g.FromTurn, crateRoot.rotation * g.Of.Lies, e));
+			if (t >= 1f)
+			{
+				crateBack.RemoveAt(i);
+				CrateLand(g, Vector3.zero);
+			}
 		}
 		CrateRings(PotActive && !SettingsMenu.Open);
 	}
@@ -591,7 +943,7 @@ internal static partial class Backpack
 		float strength = Mathf.Clamp01(Plugin.PickupRing.Value);
 		for (int i = 0; i < 2; i++)
 		{
-			CrateItem c = on && strength > 0f ? cratePointed[i] : null;
+			CrateBody c = on && strength > 0f ? cratePointed[i] : null;
 			bool show = c != null && !Gone(c.T) && c.T.gameObject.activeInHierarchy && !(i == 1 && cratePointed[0] == c);
 			SpriteRenderer r = crateRings[i];
 			if (!show)
@@ -637,19 +989,30 @@ internal static partial class Backpack
 	private static void CrateForget()
 	{
 		CrateDrop();
+		RollClear();
+		foreach (CrateBody b in crateBodies)
+		{
+			Destroy(b.T);
+		}
+		crateBodies.Clear();
 		foreach (CrateItem c in crate)
 		{
-			Destroy(c.T);
+			if (c.Hull != null)
+			{
+				Object.Destroy(c.Hull);
+			}
 		}
 		crate.Clear();
-		crateReady = false;
+		crateBoxes.Clear();
+		crateStep = CrateStep.Want;
 	}
 
 	private static void CrateClear()
 	{
 		CrateForget();
+		CrateUnbuild();
+		CrateSays(null);
 		Destroy(crateRoot);
-		crateRoot = crateBoards = null;
-		crateWant = null;
+		crateRoot = null;
 	}
 }

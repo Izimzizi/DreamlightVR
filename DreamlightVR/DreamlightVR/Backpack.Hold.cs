@@ -118,8 +118,14 @@ internal static partial class Backpack
 				{
 					for (int b = 0; b <= 4 - a; b++)
 					{
-						Vector3 p = (tris[i] * a + tris[i + 1] * b + tris[i + 2] * (4 - a - b)) * 0.25f;
-						float d = Vector3.ProjectOnPlane(p, n).sqrMagnitude;
+						// (written out: Unity's own operators are calls into the game, too slow for thousands)
+						Vector3 u = tris[i], v = tris[i + 1], w = tris[i + 2], p = default;
+						int c = 4 - a - b;
+						p.x = (u.x * a + v.x * b + w.x * c) * 0.25f;
+						p.y = (u.y * a + v.y * b + w.y * c) * 0.25f;
+						p.z = (u.z * a + v.z * b + w.z * c) * 0.25f;
+						float along = p.x * n.x + p.y * n.y + p.z * n.z;
+						float d = p.x * p.x + p.y * p.y + p.z * p.z - along * along;
 						if (d < best)
 						{
 							best = d;
@@ -153,17 +159,20 @@ internal static partial class Backpack
 		var hits = new List<float>();
 		for (int i = 0; i + 2 < tris.Count; i += 3)
 		{
-			Vector3 a = tris[i], e1 = tris[i + 1] - a, e2 = tris[i + 2] - a, q = Vector3.Cross(n, e2);
-			float det = Vector3.Dot(e1, q);
-			if (Mathf.Abs(det) < 1e-12f)
+			Vector3 a = tris[i], b = tris[i + 1], c = tris[i + 2];
+			float ax = b.x - a.x, ay = b.y - a.y, az = b.z - a.z, bx = c.x - a.x, by = c.y - a.y, bz = c.z - a.z;
+			float qx = n.y * bz - n.z * by, qy = n.z * bx - n.x * bz, qz = n.x * by - n.y * bx;
+			float det = ax * qx + ay * qy + az * qz;
+			if (Math.Abs(det) < 1e-12f)
 			{
 				continue;
 			}
-			Vector3 s = p - a, r = Vector3.Cross(s, e1);
-			float u = Vector3.Dot(s, q) / det, v = Vector3.Dot(n, r) / det;
+			float sx = p.x - a.x, sy = p.y - a.y, sz = p.z - a.z;
+			float rx = sy * az - sz * ay, ry = sz * ax - sx * az, rz = sx * ay - sy * ax;
+			float u = (sx * qx + sy * qy + sz * qz) / det, v = (n.x * rx + n.y * ry + n.z * rz) / det;
 			if (u >= -1e-4f && v >= -1e-4f && u + v <= 1.0002f)
 			{
-				hits.Add(Vector3.Dot(e2, r) / det);
+				hits.Add((bx * rx + by * ry + bz * rz) / det);
 			}
 		}
 		if (hits.Count == 0)
