@@ -63,7 +63,7 @@ it came from.
 
 ## 2. What the game's code says
 
-Read in `.decomp/`. Everything here is proven from the code unless it is in the "unproven" list of section 3.
+Read in `.decomp/`. Everything here is proven from the code unless it is in the "still unproven" list of section 3.
 
 **Floor pickup**
 
@@ -128,56 +128,115 @@ Read in `.decomp/`. Everything here is proven from the code unless it is in the 
   `Mdl.Ui.CookingStation` (`StartCookingTask` -> `CookingStall.CookWithIngredients`, `OnAutofillClickTask`,
   `SetIngredients`, `RefreshCookingButton`) and `CookingHistoryContent`.
 
-## 3. Unproven, and how build A records it
+## 3. What build A's recording proved
 
-Build A is the one recording tour of this feature (`CLAUDE.md` > Test builds): it changes nothing in the game and
-writes `BepInEx/dreamlightvr_pickup_record.txt` (`[Diagnostics] PickupRecord`, on in this build). Patches only on
-methods that take no structs. Each block is written once per object or per change, with the time and the scene.
+One walk on 2026-12-23: the Peaceful Meadow, Goofy's stall, Scrooge's store, Remy's realm kitchen, a stove at home.
+Everything here was read from that recording unless it says "inference".
 
-| Unproven | Recorded |
-| --- | --- |
-| What a floor item is made of, and what the pickup request needs | Every pickable object within 3 m, once: path, components, layer, item id and name, `IsBackpackItem`, grid id / grid object id as its grid script gives them, position, renderers (mesh name, readable or not, bounds), colliders. On `PickUpAction.CanQueueTask`: the target, the answer, the distance to the head and to the avatar. After it: what the bag gained. |
-| Whether the item's model can be shown in the hand | For the same objects: whether `ItemDatabase` gives a prefab address for the item and whether that prefab loads with the game's loader (as the bag's `ItemModel` does). |
-| Shelves: what holds the item, price, stock, refusals | Every `ShoppingStall` in the scene, once, and again when its menu opens: shop name, `AreShelvesShown`, each `shelfItems` entry (path, position, bounds, item id and name, price, amount on offer if the shop data has one), `StoreShelf` slot positions. On `OnShelfClicked` and the two shelf events: the object and the event's fields. While the amount panel shows: its item, amount, limits, price texts and whether the buy button is live. After a buy: bag and star coin change. |
-| Are the free shelves of Remy's realm kitchen the same kind of shelf | On every scene load: scene name and every `Stall` (type, name, position). On every interaction (`PlayerTask.Execute`): the action's class, the target and its components. On every menu on top: its class. |
-| How kitchen-only ingredients are marked | When the cooking menu opens: every bag slot (item, amount, `ItemState` case and scene), the pantry store's contents, and for each the answer of `CookingStall.GetItemAmount`; the menu's own allowed list and `ingredientState`; the station's `CookingStationInteraction` flags and `featureOverride` type. On leaving a scene: what left the bag. |
-| Station parts (knob, spoon, firebox) | Every `CookingStall`, once: the full hierarchy under it and its furniture (names, meshes with bounds, readable or not, materials), `_cookingPot`, the `CookingDragAndDropSettings` numbers and spots, the `EndFlow*` spots. Then, once per session and one at a time: every cooking-station item in `ItemDatabase` has its prefab loaded, its hierarchy written, and is released (skipped if it costs frames; logged). |
-| What the stall's interaction does to the player | While the cooking menu is open: avatar and head pose before and after, which control maps are on, whether walking is off, the stall's `IsBusy`, the employee, camera spots. |
-| The order of a cook | Twice a second while the menu is open, on change only: `SelectedIngredientList`, `SelectedRecipe`, `GetChosenRecipeFromIngredients`, `CanStartCooking`, coal cost shown and coal held. On `OnCookingStarted` / `OnCookingCancelled`: time; then what appears at `EndFlowMealPosition`, the result pop-up's class, what the bag gained and lost, the skip-result setting. |
+### Floor items
 
-### Build A as built (`PickupRecord*.cs`)
+- A floor item is a scene object under its level grid (`.../Village04Grids/<level grid>/<prefab>(Clone)`; in a realm
+  under the realm's root), layer 10 `GridObjects`. On its root: `ItemScript` (the item), `GridObjectScript` (`GridID`,
+  `GridObjectID`, `GridObjectItemID`, cell, state), `PlayerTaskCollider` and one collider (sphere radius 0.4 to 0.45
+  for soil and soft wood, capsule for the clothing bag and the fish).
+- The amount is in the grid state: `ItemAmountState.Amount` (soil 2, the dropped fish 4). A single soft wood had a null
+  state (inference: null means 1). A bag of clothing holds `ItemAmountState.State.ConsummableData` (`ItemID`, `Amount`).
+- `GridObjectID` goes above 2^31 for things lying in a realm (2147483651): never keep it in an `int`.
+- Thrown out of the bag, an item has the same classes, ids and `PickUpAction`. The clothing bag also carried
+  `RewardSpawnAnimation` (its prefab has it) and `BoingScaleEffect`.
+- All 15 item kinds seen loaded their prefab without a slow frame, and the objects carry their own renderers. Their
+  meshes are not readable: show the object or its prefab, never read vertices. Each has a `Grass Mask` child (a 1 m
+  quad, material `Unlit/GrassMask`) that must be off in the hand. Sizes: soil 0.41 x 0.22 x 0.47 m, soft wood
+  0.80 x 0.15 x 0.88 m, bream 0.47 x 0.41 x 0.74 m.
+- `PlayerTaskCollider`'s action tells the kinds apart: `PickUpAction` (task `PickUp`) for materials and dropped items,
+  `CollectLootPresentAction` for loot chests, none on the flowers.
+- `PickUpAction.CanQueueTask` said yes 13 times, 0.08 to 1.46 m from the character. The bag changed 0.3 to 0.7 s after
+  the task ran. All four pickups went to the backpack.
 
-Blocks in the file, by tag: SCENE, STALLS, TASK, MENU; FLOOR, FLOORMODEL (each item kind's prefab is loaded once,
-never placed in the world, then released), CANPICKUP, BAG, COINS; SHOP, DISPLAY, SHELFCLICK, SHELFEVENT, SHOPPANEL,
-AMOUNT; BAGALL, COOKLISTS; STATION, STATIONTREE, SURVEY / SURVEYMODEL / SURVEYEND; POSE; COOKMENU, INGREDIENT, COOK,
-COOKSTART, COOKCANCEL, COOKRESULT; ERROR, SHARE, FULL. Lines in `LogOutput.log` start with "Pickup record:".
+### Shelves
 
-Limits: the file stops at 4 MB with a share per large block type; hierarchy work and loads take about 1.5 ms a
-frame each, one load at a time; the station survey runs only while the first cooking menu of a session is open,
-stops on a slow load and pauses for 20 s after a cook starts. Not recorded: `ItemAmountSelector`'s own maximum (the
-shelf panel's is), the result pop-up's class by name (its asset id is), stations that are buildings unless one is in
-the scene. `[Diagnostics] PickupRecord = false` and a restart turn all of it off, patches included.
+- Goofy's stall: `ShopName` GardeningStall, menu `GardeningStallMenu`, `IsDispenser` and `RestrictItemsToCurrentScene`
+  false. Remy's shelves: `RatatouilleRealmDispenser01` to `03`, menu `RemiShopMenu`, both flags true.
+- Six shelves each, `Shelves/Element_01` to `06`. The shelf index is the `ShopSlot.SlotId`, not the element's number:
+  at Goofy's stall shelf 0 is `Element_04`.
+- Every filled shelf holds a real object with an `ItemScript`, its renderer (mesh not readable), a disabled collider, a
+  `BoingScaleEffect` and a fitted scale (0.65 to 1.0). It is a child of its spot; the click lands on the spot, which
+  has its own `BoxCollider`.
+- A slot: item, amount (-1 = no limit), `HasLimit`, currency 80000000 `StarCoin`, price. Goofy: seeds unlimited at 1
+  to 10 coins, crops up to 10 at 3 to 66. Dispenser slots still list a price; the panel shows 0 and 99 at most.
+- A stall whose shop has no data (its building is locked, inference) still has its six spots, all empty.
+- A buy: shelf event `StallShelfInteractionEvent` (at Goofy's stall also `OnShelfClicked`; Remy's shelves never called
+  it), the panel 0.2 s later, then on Buy the bag and the coins change in the same frame and the panel hides.
+- Food from a dispenser gets the item state `SceneRestriction` 1540000043 (`Worlds!Ratatouille`) and its own bag slot,
+  apart from unmarked food of the same kind. Leaving the realm took it out of the bag, the meal cooked there included
+  (`MealData.SceneRestriction`).
+- Scrooge's store is the other system: `StoreShelf` (four `SlotPositions`) and `StoreStage`, items with
+  `DisplaySlotData`. Looking at one runs `InteractWithDisplayAction` on the item and opens a `DialogueMenu`.
 
-### Test route for build A
+### Cooking
 
-Nothing here has run in the game yet: every block is unproven until the file comes back.
+| | Realm stove 40001076 | Home stove 40000498 |
+| --- | --- | --- |
+| `State` | PlayerCookingStation | PlayerCookingStation |
+| `featureOverride` | null | null |
+| `RestrictMealsToCurrentScene` | true | false |
+| `NoCombustibleSpent` | true | false |
+| `StartWithIngredientsTab` | true | false |
+| `StartCookingClosesMenu` | false | false |
+| `NeedEmployee` | true (Remy) | false |
+| `_cookingPot` from the root | (0, 1.173, 0) | (0, 1.173, 0) |
+| `EndFlowMealPosition` from the root | (0, 1.175, 0) | (0, 1.175, 0) |
+| Pot shown while idle | yes | no: `ToEnableWhenInteracting` shows it |
 
-1. Stand beside an item lying on the ground for three seconds, then pick it up with the button.
-2. Throw one item out of the bag, wait, pick it up again.
-3. Goofy's stall: look at an item, change the amount, buy one. Scrooge's store: look at one item (no need to buy).
-4. Remy's realm kitchen: take ingredients from a shelf (more than one).
-5. Open the stove there, as the first stove of the session, and leave its menu open for a minute before touching
-   anything. Then add the ingredients and cook one meal with "skip result" off. Wait 20 seconds.
-6. Leave the realm and stand still for 5 seconds.
-7. Home (or any valley stove): add ingredients one by one and cook one meal, wait 20 seconds. Then pick a recipe
-   from the cook book, use Autofill and cook again.
-8. Send `BepInEx\dreamlightvr_pickup_record.txt` and `BepInEx\LogOutput.log`.
+- `CookingDragAndDropSettings`, the same on all five stations seen: force 1000, magnet (5, 7), positionMultiplier
+  (2.5, 1.4), cameraDistance 2, catchDistance 0.5, catchLerp 10, inRadius 0.21, inOffset 0.05; surface and target are
+  both `Pot_Top2`, 0.33 m above the pot's origin.
+- Parts: `Pot01_High`, `Pot_Top2` (the soup), flame meshes, `HobLight`, steam and bubble emitters. The stove bodies are
+  merged meshes.
+- The survey looked at all 51 cooking stations in 2.4 s. No part is named like a knob or a spoon. One has a lid
+  (`EggCookingStation_Lid`), one an animator (`WitchOven`). 37 of 51 have the standard pot `Pot01_High`; the others
+  have their own, such as `CookingWok` (7) or an alchemy pot (3).
+- The interaction moves the character to the station's `AvatarPosition` (0.92 m from the realm stove, 0.765 m from the
+  home stove) facing it, and the head goes along. Walking is off, `IsBusy` is on, control maps 9 (Cooking) and 32
+  (CookingStall) are on.
+- `CanStartCooking` is true from the first ingredient that makes a meal; `SelectedRecipe` may stay empty.
+- One cook at home, from `OnCookingStarted`: bag changed after 0.25 s (ingredients, coal and meal together), meal model
+  seen at `EndFlowMealPosition` after 1 s, then the menu closes and `NewRecipePopup` opens. The cooking menu comes back
+  after it.
+- Bag full: `InventoryFullMenu` opens instead. Backing out keeps the ingredients in the pot. Making room there drops
+  the chosen stack on the floor by the stove.
+- Allowed ingredients: the realm stove listed only the marked food (24 apples held, 5 of them marked: 5 with the
+  menu's `ingredientState`, 24 without). So `GetItemAmount` must be asked with the menu's state. The home stove listed
+  every ingredient in the bag. The pantry store was empty at both.
+- Fuel: coal 31700017, one a cook at home, none at the realm stove.
+- Autofill sets `SelectedRecipe` first, then adds the ingredients one by one 0.3 s apart. Halfway through, the
+  ingredients can already make another meal: wait until autofilling is over.
+
+### Cost
+
+The file reached 0.6 MB of its 4 MB. The recorder's slowest single calls took up to 17 ms (planned: 1.5 ms a frame).
+
+### Still unproven
+
+For build B:
+
+- how far away `CanQueueTask` says no, and what a refused pickup looks like (bag full)
+- the kinds that were not picked up: flowers, loot chests
+- `BuyItem`'s arguments in a real buy, and a refused buy (coins, bag full)
+- a purchase at Scrooge's store
+
+For build C:
+
+- which call adds and which removes an ingredient, the Autofill call, and the cooking transaction's answer
+- `previouslyMadeMeal` before and after a cook
+- whether the character is hidden at a stove, and its animation
+- cooking without coal, a stove outdoors in the valley, a station without the standard pot
 
 ## 4. Builds
 
 | Build | Holds | Test |
 | --- | --- | --- |
-| A | Recording only (section 3) | The route above |
+| A | Recording only, done (section 3) | Walked on 2026-12-23 |
 | B | Floor grab and shelf grab, stow to pick up or buy | Floor items and one shop |
 | C | Pot: add, remove, allowed items, recipe card, fuel, start, result | One meal at home, one in Remy's realm kitchen |
 | D | Cook book, cook again, fixes from the list | A few meals in a row |
