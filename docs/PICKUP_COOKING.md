@@ -218,21 +218,29 @@ Everything here was read from that recording unless it says "inference".
 
 The file reached 0.6 MB of its 4 MB. The recorder's slowest single calls took up to 17 ms (planned: 1.5 ms a frame).
 
+### What build B's test added (2026-12-23)
+
+- Works: far pickup, buying from a shelf (3 and 96 at once), the way back. All 14 grabs were made by pointing.
+- Second cook: the bag changed 0.12 s after `OnCookingStarted`, the meal model stood at `EndFlowMealPosition` by
+  0.81 s, `NewRecipePopup` came at 1.1 s with the game's own camera. The cooking menu comes back after it.
+- The character is drawn as usual while the menu is open and hidden only during the result scene.
+- Spoon: item 31201214 (`RLM_AliceIP_Alic_010_Spoons`) is one spoon, 0.38 m long, one mesh, its bowl at -z.
+- Faults, all with a proven cause:
+  - The backpack stopped opening: a material kept only by the mod was destroyed by the game's clean-up of unused
+    assets, and `??=` doesn't see that. Five of five openings failed there. That an area change triggered it is an
+    inference; the new bag was not the cause.
+  - Ground stacks showed 1: the interop reads an `int?` of the game wrongly. `ItemAmountState.amount_` is now read
+    where it lies.
+  - Items hung in the air beside the fist: the hand was at the middle of the item's box, where these meshes have
+    nothing (5.1 cm to the nearest surface for soil, 5.2 for soft wood, 3.3 for a daisy). Bag items are held the same
+    way but drawn 6 cm large, so the gap is millimetres.
+  - Black round petals, with [Camera] `UiAntiAliasing2` Off: the second drawing that makes an item solid in the UI
+    picture ignored the shader's cut-out (maps texture, green under 0.5).
+
 ### Still unproven
 
-For build B (its headset test shows them; its log has a `Pickup:` line for each):
-
-- what a refused pickup or a refused buy looks like (bag full, coins), and whether the server takes a request from
-  further away than the game itself would send one
-- a purchase at Scrooge's store (build B's recorder)
-
-For build C (build B's recorder):
-
-- which call adds and which removes an ingredient, the Autofill call, and the cooking transaction's answer
-- `previouslyMadeMeal` before and after a cook
-- whether the character is hidden at a stove, and its animation
-- cooking without coal, a stove outdoors in the valley, a station without the standard pot
-- which of the game's own models could be the spoon
+- a full bag or missing coins at a pickup or a buy; a purchase at Scrooge's store (recorder)
+- the cooking transaction without coal; a stove outdoors, a wok, an alchemy pot (recorder)
 
 ## 4. Builds
 
@@ -240,7 +248,7 @@ For build C (build B's recorder):
 | --- | --- | --- |
 | A | Recording only, done (section 3) | Walked on 2026-12-23 |
 | B | Floor grab and shelf grab, stow to pick up or buy (section 5); recorder for C | Floor items, two shops, a cook |
-| C | Pot: add, remove, allowed items, recipe card, fuel, start, result | One meal at home, one in Remy's realm kitchen |
+| C | Build B's faults fixed; pot: add, remove, allowed items, recipe card, fuel, start, result (section 6) | Section 6 |
 | D | Cook book, cook again, fixes from the list | A few meals in a row |
 
 Every VR form here gets a setting that brings the flat menu back, and falls back to it by itself when it fails.
@@ -264,7 +272,7 @@ Every VR form here gets a setting that brings the flat menu back, and falls back
 **Ways it differs from section 1**
 
 - The hovered item is not grown or moved, since it is the game's object: a ring in the bag's slot look goes round it,
-  with its card. Pointing has no line-of-sight test.
+  with its card (since build C a thin ring, `[UI] PickupRing`). Pointing has no line-of-sight test.
 - Not enough coins or no room is the game's refusal at the stow, not a check before the grab.
 - No answer in 10 s counts as a refusal.
 
@@ -274,7 +282,7 @@ fly-back time, place in the hand.
 **Recorder** (record only, `BepInEx/dreamlightvr_pickup_record.txt`): Scrooge purchases, stations and pots of new kinds,
 cooks, and one search of the item database for spoons half a minute after the bag has loaded.
 
-**Test route** (unproven parts in bold)
+**Test route** (walked; unproven parts in bold)
 
 1. Meadow, first person: grip an item at your feet, turn it, let go: it flies back.
 2. Grip it again, let go **over your shoulder**: it is in the bag.
@@ -287,3 +295,52 @@ cooks, and one search of the item database for spoons half a minute after the ba
 9. An outdoor stove, and a wok or alchemy pot if you have one: cook once with Autofill, once by hand (take one
    ingredient back out), and press start once without coal (recorded).
 10. Remy's realm kitchen: take one from a free shelf by hand: **"free" on the card, kept apart in the bag**.
+
+## 6. Build C as built
+
+**Fixes** (causes in section 3)
+
+- Kept materials carry `HideAndDontSave` and are made again when gone (`UiLook.Disc`, `Util.Keep`). The log has a line
+  for each outfit change and each bag-out: model, handle, slots, how often the material was made.
+- `Backpack.Hold.cs`: the hand holds the item's surface on the line out of the palm nearest the item's middle. Thin
+  there: in the middle of the fist. Thick: resting on the palm. The fingers close round it, for bag items too. The
+  game keeps most meshes only on the graphics card, so they are read back once each. If that fails, the hand goes to
+  the middle of the nearest part. The `Pickup: took` line says which it was.
+- `Backpack.Cutout.cs`: the solid drawing takes its shape from the maps texture.
+- The amount pull is slow for the first few and then grows; a thin ring replaces the cloud round world items.
+
+**The pot** (`Backpack.Pot.cs`, `Backpack.Pot.Cook.cs`; `[UI] HandCooking`, on; first person; needs the backpack)
+
+- At a stall in state `PlayerCookingStation` that isn't the tutorial's, `CookingMenu` stays open at no size with its
+  canvases off. The mod then doesn't count it as a menu, so the bag and the hands work. Only B reaches the game.
+- Add: `AddIngredientImmediately`, then the drop path's splash (`sfxIngredientHitPot`, `Success`). Five at most, the
+  number in `AddIngredientTask`. Remove: `SelectedIngredientItem.OnRemoveClickHandler`.
+- Allowed: the item is in the menu's list, carries the kitchen's mark if the menu asks for one, and `GetItemAmount`
+  with the menu's `ingredientState` is above what is already in.
+- Card: name and stars only when the flat menu shows its result picture (a recipe you know), else "Unknown dish".
+  Coal: cost and amount held, with the flat button's icon; nothing where the flat button shows none.
+- Start: `CanStartCooking`, then `CookingMenu.StartCooking`. A refusal shows the reason from `TryCookWithIngredients`.
+- Result: the game's own "skip cooking result" value is set for the one cook and put back, never saved. It has no
+  effect on a **new** recipe: there the game's camera scene and pop-up still show.
+- The meal shows at its real size at `EndFlowMealPosition`. It is in the bag already; taking it holds that bag item.
+- The way back: the "Flat menu" button, `HandCooking` off, or any error in the pot.
+
+**Left out**: eating or using items at a stove (the game is busy with the cooking); a throw beside the pot returns to
+the bag instead of dropping on the ground; cook book, Autofill and cook again (build D, in the flat menu until then).
+
+**Temporary sliders** (VR settings, "Pick up by hand"): ring, amount growth, pot width, spoon turns, length and lean,
+slot height, card place, meal delay.
+
+**Test route** (unproven parts in bold)
+
+1. Backpack out, away, out again in the valley, inside a house and after changing the bag: it opens each time.
+2. Point at soil or wood: only a thin ring. Grip it: **it sits in the palm, fingers round it**, with the real amount.
+3. Grip a yellow or red flower, then look at it in the bag: no black round the petals.
+4. Goofy's stall: pull one apart, slowly, then far. Is 2, 3, 5 easy to hit? Point at nothing: no ring.
+5. Reach right up to an item to grip it; stow one **over the open bag**. Neither has been tried yet.
+6. Home stove, press A as always, then take the bag out: **no flat menu, other items dimmed**. Drop one ingredient in,
+   throw one in, throw a wrong item: it comes back.
+7. Grip one above the pot: it comes out into your hand. Put it back.
+8. Grip the spoon and stir until the ring is full: **a known meal, no camera scene**. Take it; next time leave it.
+9. Stir with an empty pot (refused), touch "Flat menu", leave with B; then **B from the pot**.
+10. Remy's realm kitchen: **only its own food undimmed, no coal**. An outdoor stove or a wok if you pass one.

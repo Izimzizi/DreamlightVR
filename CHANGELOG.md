@@ -28,8 +28,13 @@ becomes that version's section, and the release notes on GitHub are taken from i
 - **Pick up and shop by hand** (`[UI] HandPickup`, on; first person): grip an item on the ground, or point an empty
   hand at it from up to 2 m and grip to pull it in. Let go over your shoulder or over the open backpack to pick it up;
   let go anywhere else and it goes back to its place. The shelves of Goofy's stalls and Remy's realm kitchen work the
-  same way: the card shows the price, pulling apart with the other hand sets how many, and stowing buys. The game's own
-  buttons keep working.
+  same way: the card shows the price, pulling apart with the other hand sets how many (small numbers slowly, large
+  ones faster), and stowing buys. The game's own buttons keep working.
+- **Cook with your hands** (`[UI] HandCooking`, on; first person): at a stove the pot is the menu. Let go of
+  ingredients from the backpack over the pot, or throw them in; the ones this stove doesn't take are dimmed. What is in
+  the pot shows above it: grip it to take it back out. A card shows the meal and the coal. Stir with the spoon until
+  the ring is full to cook, then take the meal, or leave it and it flies into the backpack. A button by the pot shows
+  the game's cooking menu for that visit (the cook book and Autofill are there).
 - **Items fly into the backpack** (`[UI] BackpackGainFlight`, on): an item you gain (picked up, harvested, fished,
   given, a reward) flies as its 3D model from where it came from over your shoulder into the bag, with a light buzz.
   Each pick-up gets a **note at the spot** (`[UI] PickupNote`: icon, name and amount) and goes on the **pick-up list
@@ -445,6 +450,10 @@ becomes that version's section, and the release notes on GitHub are taken from i
 
 ### Fixed
 
+- Backpack: it stopped opening after a while. The game's clean-up of unused assets (as at an area change) could destroy
+  a material the mod keeps for the slots; kept ones are now protected and made again if they are gone.
+- Backpack: flowers and leaves had black edges with [Camera] `UiAntiAliasing2` Off. The part of an item that its
+  material cuts out now stays see-through.
 - Tablet: the map had no zoom buttons. The bar looked for an action named "Zoom" among the map's stick actions;
   none is named so. The game's MapMenu.Update zooms by action 147: Zoom + and - now hold that (watch43).
 

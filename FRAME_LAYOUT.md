@@ -54,6 +54,11 @@ to your mouth to eat / drink it, or hold that hand's trigger to use / open it; w
 shop's shelf with the hand at it, or point an empty hand at it and grip. Let go over a shoulder or over the open bag =
 pick it up / buy it; anywhere else = it goes back. The other hand gripping a shelf's item and pulling apart = how many.
 
+**Cooking with your hands** (`[UI] HandCooking`, first person, both layouts): at a stove, let go of an item from the
+backpack over the pot = it goes in; grip one in the slots above the pot = it comes out; grip the spoon and stir = cook;
+grip the meal = take it. B is the game's back button; the other buttons do nothing there. Fingertip on "Flat menu" = the
+game's cooking menu for that visit.
+
 **Grabbing the VR UI** (first person): grip at your left hip with the left hand = the tablet (the game's menus); grip
 at the phone in front of your chest with either hand = the phone (the watch's pages, the camera). The other index
 finger touches their screens. While the phone's camera is open, the holding hand's trigger takes the picture (the

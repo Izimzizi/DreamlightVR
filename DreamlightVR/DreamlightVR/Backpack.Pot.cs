@@ -388,7 +388,7 @@ internal static partial class Backpack
 				Shown(potCard, false);
 				Shown(spoon, false);
 				spoonHand = -1;
-				cookLeft = Cooking;
+				cookLeft |= Cooking;
 				return;
 			}
 			pot.transform.localScale = Vector3.zero;
@@ -614,9 +614,26 @@ internal static partial class Backpack
 		{
 			return "Not in the backpack any more";
 		}
+		if (!RightKitchen(s))
+		{
+			return "Only this kitchen's own food here";
+		}
 		var menu = pot._mcIngredientsContent;
 		int have = potStall.GetItemAmount(s.Item, menu.IngredientState) - potIn.Count(x => x == id) - potDrops.Count(x => x.Id == id);
 		return have > 0 ? null : "None of it left for this stove";
+	}
+
+	// a stove that cooks only for its own place (Remy's realm kitchen) takes only food marked as taken there: the menu
+	// asks for its ingredients with that mark
+	private static bool RightKitchen(ContainerInventory.Types.Slot s)
+	{
+		ItemState asks = pot._mcIngredientsContent.IngredientState;
+		if (asks == null || asks.StateCase != ItemState.StateOneofCase.SceneRestriction)
+		{
+			return true;
+		}
+		ItemState has = s?.State;
+		return has != null && has.StateCase == ItemState.StateOneofCase.SceneRestriction && has.SceneRestriction == asks.SceneRestriction;
 	}
 
 	// the flat menu's own list for this stove
@@ -654,7 +671,7 @@ internal static partial class Backpack
 		float size = Plugin.BackpackItemSize.Value;
 		foreach (Spot sp in spots)
 		{
-			bool want = on && sp.Slot.Id != 0 && !Allowed(sp.Slot.Id);
+			bool want = on && sp.Slot.Id != 0 && (!Allowed(sp.Slot.Id) || !RightKitchen(SlotAt(sp.Slot.Index)));
 			if (want && Gone(sp.Veil))
 			{
 				sp.Veil = Quad(sp.T, "Veil", new Vector2(size * 1.2f, size * 1.2f), UiLook.Faded(UiLook.Face, 0.75f), Vector3.back * size * 0.55f).transform;
