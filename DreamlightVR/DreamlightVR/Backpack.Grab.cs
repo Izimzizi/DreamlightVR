@@ -444,6 +444,12 @@ internal static partial class Backpack
 			return;
 		}
 		string zone = StowZone(h);
+		if (zone == null && !Gone(g.T) && PotRefusesGrab(h, g.T.position))
+		{
+			g.Shake = true;
+			GoBack(g, "let go over the pot, not from the bag");
+			return;
+		}
 		if (zone == null)
 		{
 			GoBack(g, "let go elsewhere");

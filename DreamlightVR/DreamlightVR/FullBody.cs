@@ -2617,7 +2617,7 @@ internal static partial class FullBody
 			facing = gameFacing;
 			hasFacing = true;
 		}
-		if (Plugin.BodyFacesHead.Value && rig != null && rig.TrackingValid && HeldItem.Active && !Game.InMenu && !Game.CutsceneOn && Game.Driving && !HeldItem.PlayerBusy())
+		if (Plugin.BodyFacesHead.Value && rig != null && rig.TrackingValid && HeldItem.Active && !Game.InMenu && !Backpack.PotActive && !Game.CutsceneOn && Game.Driving && !HeldItem.PlayerBusy())
 		{
 			Vector3 hf = rig.Head.forward;
 			hf.y = 0f;

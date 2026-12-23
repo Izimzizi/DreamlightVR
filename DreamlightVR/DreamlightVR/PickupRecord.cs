@@ -16,17 +16,16 @@ namespace DreamlightVR;
 
 // Record only, for what docs/PICKUP_COOKING.md (section 3) still lists as open, written to
 // BepInEx/dreamlightvr_pickup_record.txt (new each game start, at most MaxBytes). It only reads: nothing in the game is
-// called that changes something, and the patches are postfixes on methods taking no structs. The one thing it loads is
-// the prefabs of items that could be a spoon (never instantiated, released again). [Diagnostics] PickupRecord; removed
-// once its data is in.
+// called that changes something, and the patches are postfixes on methods taking no structs. [Diagnostics]
+// PickupRecord; removed once its data is in.
 //
 //  - PickupRecord.cs: the file, the patches, menus on top, the job queues.
 //  - PickupRecord.World.cs: the bag's gains and losses, coins, interactions.
 //  - PickupRecord.Store.cs: a purchase at a store display (Scrooge's store).
 //  - PickupRecord.Cooking.cs: new kinds of stations and pots, a cook from start to result, the player at the stove.
-//  - PickupRecord.Spoons.cs: hierarchies and prefab loads, the item database searched for spoons.
+//  - PickupRecord.Objects.cs: hierarchies.
 //
-// Cost: work that walks many objects is a job (an iterator) that runs for at most JobMs a frame; loads go one at a time.
+// Cost: work that walks many objects is a job (an iterator) that runs for at most JobMs a frame.
 internal static partial class PickupRecord
 {
 	private const int MaxBytes = 4000000;
@@ -37,7 +36,7 @@ internal static partial class PickupRecord
 	// the big blocks' parts of the file, so none of them takes the room of what comes later on the route
 	private static readonly Dictionary<string, int> Shares = new Dictionary<string, int>
 	{
-		{ "STOREMENU", 400000 }, { "POT", 500000 }, { "STATIONTREE", 700000 }, { "SPOON", 500000 }
+		{ "STOREMENU", 400000 }, { "POT", 500000 }, { "STATIONTREE", 700000 }
 	};
 	private static readonly Dictionary<string, int> used = new Dictionary<string, int>();
 
@@ -47,8 +46,6 @@ internal static partial class PickupRecord
 
 	// jobs run in order; a job yields after each small step
 	private static readonly List<(string Name, IEnumerator<bool> Run)> jobs = new List<(string, IEnumerator<bool>)>();
-	// prefab loads, one at a time; a load yields true while it waits for the game's loader
-	private static readonly List<(string Name, IEnumerator<bool> Run)> loads = new List<(string, IEnumerator<bool>)>();
 
 	private static float quickAt, halfAt;
 	private static string lastTop = "", lastMain = "";
@@ -125,12 +122,6 @@ internal static partial class PickupRecord
 	{
 		if (!on || full)
 		{
-			// what is still loaded is let go (here, not in Append: a load may be the one writing)
-			foreach (var l in loads)
-			{
-				Try(l.Name + " end", l.Run.Dispose);
-			}
-			loads.Clear();
 			jobs.Clear();
 			return;
 		}
@@ -147,11 +138,9 @@ internal static partial class PickupRecord
 			Try("store menu", StoreTick);
 			Try("new stations", StationsTick);
 			Try("cooking menu", CookTick);
-			Try("spoons", SpoonTick);
 			Try("cook result", ResultTick);
 		}
 		RunQueue(jobs, JobMs);
-		RunQueue(loads, JobMs);
 	}
 
 	private static void RunQueue(List<(string Name, IEnumerator<bool> Run)> queue, double ms)
@@ -259,7 +248,7 @@ internal static partial class PickupRecord
 	// ScreenPlace reads the menus on top every frame; here only the changes are written
 	private static void MenuTop()
 	{
-		string top = ScreenPlace.TopMenu, main = ScreenPlace.MainMenuName;
+		string top = ScreenPlace.TopMenu, main = Backpack.PotActive ? "CookingMenu" : ScreenPlace.MainMenuName;
 		if (top == lastTop && main == lastMain)
 		{
 			return;

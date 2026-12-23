@@ -126,10 +126,10 @@ internal static partial class Backpack
 		return sp != null && sp.Slot.Id != 0;
 	}
 
-	// how many of that slot the hands hold
+	// how many of that slot the hands hold, or are in the pot at a stove (Backpack.Pot.cs)
 	private static int HeldFrom(int slot, Hand except = (Hand)(-1))
 	{
-		int n = 0;
+		int n = PotOut(slot);
 		for (int i = 0; i < 2; i++)
 		{
 			if (held[i] != null && held[i].Slot == slot && i != (int)except)
@@ -149,9 +149,9 @@ internal static partial class Backpack
 		{
 			int i = (int)h;
 			Trail(h, now);
-			if (GrabHas(h))
+			if (GrabHas(h) || Stirs(h))
 			{
-				// (it holds something from the ground or a shelf)
+				// (it holds something from the ground or a shelf, or the pot's spoon)
 				continue;
 			}
 			Held hd = held[i];
@@ -332,8 +332,12 @@ internal static partial class Backpack
 		bool outwards = Vector3.Dot(v, away) > 0f;
 		float speed = v.magnitude;
 		Spot sp = SpotAtHand(h);
-		string how;
-		if (speed > Plugin.BackpackThrowSpeed.Value && outwards)
+		string how = PotLetGo(h, hd, v);
+		if (how != null)
+		{
+			// (at a stove: into the pot, refused by it, or thrown beside it)
+		}
+		else if (speed > Plugin.BackpackThrowSpeed.Value && outwards)
 		{
 			how = Drop(h, hd);
 		}
@@ -453,6 +457,11 @@ internal static partial class Backpack
 	// at the mouth (once per touch): eat / drink one; the trigger of the holding hand: use / open one
 	private static void Mouth(Hand h, Held hd)
 	{
+		// (at a stove the game is busy with the cooking: nothing is eaten or used there)
+		if (PotActive)
+		{
+			return;
+		}
 		int i = (int)h;
 		if (Controls.Pressed(h, Btn.Trigger))
 		{

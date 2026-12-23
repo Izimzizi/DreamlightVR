@@ -196,7 +196,7 @@ internal static partial class PickupRecord
 		if (main == "CookingMenu" && before != "CookingMenu")
 		{
 			// (null while a pop-up is over it: CookTick asks again)
-			cookMenu = ScreenPlace.TopMenuRef?.TryCast<CookingMenu>();
+			cookMenu = Backpack.PotMenu ?? ScreenPlace.TopMenuRef?.TryCast<CookingMenu>();
 			cookStall = null;
 			cookOpen = true;
 			cookOpenAt = Time.unscaledTime;
@@ -226,7 +226,7 @@ internal static partial class PickupRecord
 		}
 		if (cookMenu == null)
 		{
-			cookMenu = ScreenPlace.TopMenuRef?.TryCast<CookingMenu>();
+			cookMenu = Backpack.PotMenu ?? ScreenPlace.TopMenuRef?.TryCast<CookingMenu>();
 		}
 		if (cookMenu == null || cookMenu.WasCollected)
 		{

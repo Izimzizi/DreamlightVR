@@ -888,13 +888,13 @@ internal static partial class Backpack
 
 	// icon + amount pairs in one centred row, its top at y, shrunk to fit the card's inner width; a pair without a text is
 	// an icon alone (the stars), packed closer
-	private static float ValuesRow(List<(Texture tex, Rect uv, string text, Color color)> vals, float y)
+	private static float ValuesRow(List<(Texture tex, Rect uv, string text, Color color)> vals, float y, Transform body = null)
 	{
 		const float icon = 0.012f, gap = 0.003f, between = 0.012f, size = 0.065f;
 		GameObject rg = new GameObject("Row");
 		rg.layer = UiPass.Layer;
 		Transform row = rg.transform;
-		row.SetParent(infoBody, false);
+		row.SetParent(body != null ? body : infoBody, false);
 		List<TextMeshPro> texts = new List<TextMeshPro>();
 		float total = 0f;
 		bool iconsOnly = true;

@@ -63,6 +63,8 @@ internal static partial class Backpack
 		// the count under it, and what it shows (what is left while some is in a hand)
 		public TextMeshPro Count;
 		public int Shown;
+		// at a stove that doesn't take it: the dark disc in front (Backpack.Pot.cs)
+		public Transform Veil;
 	}
 
 	private sealed class Tab

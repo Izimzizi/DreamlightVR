@@ -63,6 +63,8 @@ public partial class Plugin
 	internal static ConfigEntry<float> BackpackSlotsPerPage /* BackpackSlotsPerPage4 */, BackpackSlotsPerRow /* BackpackSlotsPerRow3 */, BackpackPanelGap;
 	internal static ConfigEntry<bool> ControllerHints, WatchTimer, Tablet, HandPickup;
 	internal static ConfigEntry<float> PickupNearReach, PickupFarRange, PickupCone, PickupPullTime, PickupStowZone, PickupFlyBack, PickupHoldSide, PickupHoldUp, PickupHoldForward, PickupRing, PickupAmountGrowth;
+	internal static ConfigEntry<bool> HandCooking;
+	internal static ConfigEntry<float> PotZone, PotStirTurns, PotSpoonSize, PotSpoonLean, PotSlotsUp, PotCardSide, PotCardUp, PotMealDelay;
 	internal static ConfigEntry<float> TabletWidth, TabletTilt3, TabletGripPalm2, TabletGripAlong2, TabletGripHeight, TabletGripTurn2, WatchSwipeStart, TabletButtonPictures, TabletGrabBelow, TabletGrabLeft, TabletGrabForward, TabletGrabSize;
 	internal static ConfigEntry<bool> ShowTabletZone, TabletBar, TabletAtHip;
 	internal static ConfigEntry<string> FlatHudInPlay;
@@ -443,6 +445,15 @@ public partial class Plugin
 		PickupHoldForward = ui.Number("PickupHoldForward2", 0f, "Test: the same, forward (metres).");
 		PickupRing = ui.Number("PickupRing", 0.5f, "Test: how strong the thin ring round an item on the ground or a shelf that your hand means is (0: none).");
 		PickupAmountGrowth = ui.Number("PickupAmountGrowth", 1f, "Test: how fast the amount grows as your hands pull a shelf's item apart, after the first few (0: 3 cm for each).");
+		HandCooking = ui.Flag("HandCooking", true, "Cook with your hands (first person): at a stove the pot is the menu. Drop ingredients from the backpack into it, stir with the spoon to cook, take the meal. A button by the pot shows the game's menu for that visit. Off: the game's cooking menu.");
+		PotZone = ui.Number("PotZone", 0.1f, "Test: how far beside the pot's opening something dropped still falls in (metres).");
+		PotStirTurns = ui.Number("PotStirTurns", 2f, "Test: how many times round the pot the spoon goes to start the cook.");
+		PotSpoonSize = ui.Number("PotSpoonSize", 0.38f, "Test: the spoon's length (metres).");
+		PotSpoonLean = ui.Number("PotSpoonLean", 20f, "Test: how far the spoon leans in the pot (degrees).");
+		PotSlotsUp = ui.Number("PotSlotsUp", 0.42f, "Test: how high above the pot its ingredients show (metres).");
+		PotCardSide = ui.Number("PotCardSide", 0.34f, "Test: how far to the left of the pot the meal's card is, and to the right the button for the flat menu (metres).");
+		PotCardUp = ui.Number("PotCardUp", 0.12f, "Test: how high above the pot both are (metres).");
+		PotMealDelay = ui.Number("PotMealDelay", 5f, "Test: how long a cooked meal waits by the stove before it flies into the backpack (seconds).");
 		PickupNote = ui.Flag("PickupNote", true, "A note where an item you gain came from: its icon, name and +amount, facing you for 1.5 s.");
 		BackpackFlyBack = ui.Choice("BackpackFlyBack", "Ball", "A bag left behind when you walk away goes back to your back: Ball = it shrinks to a small ball and flies over your shoulder, Bag = the whole bag flies back in an arc.", "Ball", "Bag");
 		BackpackCardOpacity = ui.Number("BackpackCardOpacity", 0.7f, "How solid the item card is (0 = see-through, 1 = solid); its texts and pictures stay solid.");

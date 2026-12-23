@@ -287,7 +287,7 @@ internal static class Gestures
 	private static void Talk()
 	{
 		waveCooldown = Time.unscaledTime + 2f;
-		if (Game.InMenu || !Game.Driving)
+		if (Game.InMenu || !Game.Driving || Backpack.PotActive)
 		{
 			return;
 		}

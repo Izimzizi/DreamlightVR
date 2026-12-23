@@ -1,0 +1,385 @@
+using System;
+using Definitions.Activities;
+using Definitions.Items;
+using Meta;
+using UnityEngine;
+using Object = UnityEngine.Object;
+
+namespace DreamlightVR;
+
+// Cooking with your hands: the spoon, the start, the meal (Backpack.Pot.cs has the rest).
+internal static partial class Backpack
+{
+	// ---- the spoon
+
+	private static float AngleOf(Vector3 at)
+	{
+		Vector3 d = at - PotCentre;
+		return Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg;
+	}
+
+	private static void SpoonTick()
+	{
+		float size = Mathf.Clamp(Plugin.PotSpoonSize.Value, 0.1f, 1f);
+		if (!spoonBuilt || !Gone(spoon) && Mathf.Abs(size - spoonLength) > 0.001f)
+		{
+			BuildSpoon(size);
+		}
+		if (spoonHand < 0)
+		{
+			spoonSweep = Mathf.MoveTowards(spoonSweep, 0f, Time.unscaledDeltaTime * 720f);
+			DotRing(ref potRing, potRingT, SweepPart(), 0.14f);
+			return;
+		}
+		Hand h = (Hand)spoonHand;
+		if (!Controls.Held(h, Btn.Grip) || Cooking)
+		{
+			spoonHand = -1;
+			Plugin.L.LogInfo("Cooking: the spoon let go at " + (SweepPart() * 100f).ToString("F0") + "%");
+			return;
+		}
+		Vector3 at = HandT(h).position;
+		// (over the very middle the angle means nothing)
+		float now = Flat(at - PotCentre) > 0.02f * VRRig.S ? AngleOf(at) : spoonLast;
+		spoonSweep += Mathf.DeltaAngle(spoonLast, now);
+		spoonLast = now;
+		spoonAngle = now;
+		if (Mathf.Abs(spoonSweep - spoonTick) >= 30f)
+		{
+			spoonTick = spoonSweep;
+			Controls.Haptic(h, 0.15f + 0.35f * SweepPart(), 0.02f);
+		}
+		DotRing(ref potRing, potRingT, SweepPart(), 0.14f);
+		if (SweepPart() >= 1f)
+		{
+			spoonHand = -1;
+			spoonSweep = 0f;
+			StartCook(h);
+		}
+	}
+
+	private static float SweepPart() => Mathf.Clamp01(Mathf.Abs(spoonSweep) / (360f * Mathf.Max(0.25f, Plugin.PotStirTurns.Value)));
+
+	// its origin at the bowl's end, its handle along +y
+	private static void BuildSpoon(float size)
+	{
+		GameObject prefab = PotPrefab(PrefabOf(SpoonItem), out bool ready);
+		if (!ready)
+		{
+			return;
+		}
+		Destroy(spoon);
+		spoon = NewPart("VR_PotSpoon", null);
+		spoonLength = size;
+		spoonBuilt = true;
+		Transform m = prefab != null ? ItemModel(prefab, spoon, size, "the pot's spoon") : null;
+		Transform mesh = m != null ? m.Find("Meshes") : null;
+		if (mesh != null && mesh.childCount > 0)
+		{
+			// (the mesh lies along its z, the bowl at -z: read from the game's file)
+			Vector3 handle = m.InverseTransformDirection(mesh.GetChild(0).TransformDirection(Vector3.forward));
+			m.localRotation = Quaternion.FromToRotation(handle, Vector3.up);
+			m.localPosition = Vector3.up * (size * 0.5f);
+		}
+		else
+		{
+			Material wood = Util.MakeUnlitMaterial(new Color(0.55f, 0.36f, 0.2f), 2450);
+			WoodPart(PrimitiveType.Cylinder, new Vector3(0f, size * 0.55f, 0f), new Vector3(0.014f, size * 0.45f, 0.014f), wood);
+			WoodPart(PrimitiveType.Sphere, new Vector3(0f, 0.03f, 0f), new Vector3(0.05f, 0.07f, 0.018f), wood);
+		}
+		ToPanelLayer(spoon);
+		Vector3 head = VRRig.I.Head.position;
+		spoonAngle = AngleOf(head) - 35f;
+		Plugin.L.LogInfo("Cooking: the spoon stands in the pot, " + size.ToString("F2") + " m" + (mesh != null ? "" : " (a plain one: the game's isn't there)"));
+	}
+
+	private static void WoodPart(PrimitiveType type, Vector3 at, Vector3 size, Material mat)
+	{
+		GameObject g = GameObject.CreatePrimitive(type);
+		Object.Destroy(g.GetComponent<Collider>());
+		g.transform.SetParent(spoon, false);
+		g.transform.localPosition = at;
+		g.transform.localScale = size;
+		if (mat != null)
+		{
+			g.GetComponent<MeshRenderer>().sharedMaterial = mat;
+		}
+	}
+
+	private static void SpoonPlace()
+	{
+		if (Gone(spoon))
+		{
+			return;
+		}
+		float s = VRRig.S, deep = 0.06f * s;
+		Vector3 c = PotCentre;
+		Vector3 round = Quaternion.Euler(0f, spoonAngle, 0f) * Vector3.forward;
+		float wide = potStall.CookingDragAndDropSettings.inRadius * 0.45f;
+		Vector3 bowl, axis;
+		if (spoonHand >= 0)
+		{
+			// the handle runs through the hand, the bowl goes round with it
+			Vector3 hand = FistSpot0((Hand)spoonHand);
+			bowl = c + round * Mathf.Min(wide, Flat(hand - c) * 0.5f) + Vector3.down * deep;
+			axis = (hand - bowl).normalized;
+			// (a hand down at the soup doesn't lay it flat)
+			if (axis.y < 0.35f)
+			{
+				axis = (Vector3.ProjectOnPlane(axis, Vector3.up).normalized + Vector3.up * 0.4f).normalized;
+			}
+		}
+		else
+		{
+			bowl = c + round * wide + Vector3.down * deep;
+			axis = Quaternion.AngleAxis(Plugin.PotSpoonLean.Value, Vector3.Cross(Vector3.up, round)) * Vector3.up;
+		}
+		spoonAxis = axis;
+		spoon.SetPositionAndRotation(bowl, Quaternion.FromToRotation(Vector3.up, axis));
+		spoon.localScale = Vector3.one * s;
+	}
+
+	// the middle of the drawn fist
+	private static Vector3 FistSpot0(Hand h)
+	{
+		PalmOut(h, out Vector3 fist);
+		return fist;
+	}
+
+	// ---- the start
+
+	private static void StartCook(Hand h)
+	{
+		var ui = pot._mcCookingStation;
+		if (!potStall.CanStartCooking)
+		{
+			string why = WhyNot();
+			Plugin.L.LogInfo("Cooking: not started: " + why);
+			PotNo(h, why);
+			return;
+		}
+		if (!Gone(ui._btnStartCooking) && !ui._btnStartCooking.IsInteractable)
+		{
+			ui.RefreshCookingButton(true);
+		}
+		RecipeItemData r = potStall.GetChosenRecipeFromIngredients();
+		MealItemData m = r?.ResultItemData;
+		cookMeal = m != null ? m.ID : 0;
+		cookName = m != null ? Localized(m.DisplayName) : "";
+		cookPrefab = m?.PrefabAddress;
+		cookStars = m != null ? m.StarRating : 0;
+		cookKnown = !Gone(ui.cookingResult) && ui.cookingResult.gameObject.activeSelf;
+		cookHad = CountInBag(cookMeal);
+		cookAt = Time.unscaledTime;
+		cookLeft = false;
+		Controls.Haptic(h, 0.7f, 0.12f);
+		SkipOn();
+		Plugin.L.LogInfo("Cooking: start: " + potIn.Count + " in the pot -> " + NameOf(cookMeal) + (cookKnown ? "" : " (a new recipe)") + ", " + cookHad + " in the bag before");
+		pot.StartCooking();
+	}
+
+	// the game's own check, in words
+	private static string WhyNot()
+	{
+		if (potIn.Count == 0)
+		{
+			return "The pot is empty";
+		}
+		var r = potStall.TryCookWithIngredients();
+		var why = r != null ? r.Result : CookWithIngredients.Types.Result.InvalidIngredients;
+		Plugin.L.LogInfo("Cooking: the game's check says " + why);
+		if (why == CookWithIngredients.Types.Result.NotEnoughCombustible)
+		{
+			return Localized("menu.error_not_enough_cooking_combustible").Replace("{cookingCombustible}", NameOf(CookingData.Instance.CombustibleItemID));
+		}
+		return why switch
+		{
+			CookWithIngredients.Types.Result.InventoryFull => "Backpack is full",
+			CookWithIngredients.Types.Result.NotEnoughIngredients => "Not enough ingredients",
+			CookWithIngredients.Types.Result.InvalidIngredients => "These don't make a meal",
+			_ => "Can't cook now",
+		};
+	}
+
+	// The game's "skip the cooking result" setting, on for one cook: then a known recipe has no camera scene (a new one
+	// always has it). The stored value is set and put back directly, so the game doesn't save it as your choice.
+	private static void SkipOn()
+	{
+		var data = Mdl.Systems.GameSettingsSystem.Settings?.Data;
+		if (data == null)
+		{
+			Plugin.L.LogInfo("Cooking: the game's skip setting isn't there: its scene is shown");
+			return;
+		}
+		if (!skipSet)
+		{
+			skipWas = data.skipCookingResults_;
+			skipSet = true;
+		}
+		data.skipCookingResults_ = true;
+		skipBackAt = Time.unscaledTime + CookWait;
+	}
+
+	private static void SkipBack()
+	{
+		if (!skipSet)
+		{
+			return;
+		}
+		skipSet = false;
+		skipBackAt = -1f;
+		try
+		{
+			var data = Mdl.Systems.GameSettingsSystem.Settings?.Data;
+			if (data != null)
+			{
+				data.skipCookingResults_ = skipWas;
+			}
+		}
+		catch (Exception ex)
+		{
+			Warn("the skip setting", ex);
+		}
+	}
+
+	private static void SkipTick()
+	{
+		if (skipSet && skipBackAt > 0f && Time.unscaledTime >= skipBackAt)
+		{
+			SkipBack();
+		}
+	}
+
+	// the answer: the meal is in the bag
+	private static void CookTick()
+	{
+		float since = Time.unscaledTime - cookAt;
+		if (cookMeal != 0 && CountInBag(cookMeal) > cookHad)
+		{
+			int n = CountInBag(cookMeal) - cookHad;
+			cookAt = -1f;
+			skipBackAt = Time.unscaledTime + 1.5f;
+			potCardAt = 0f;
+			Plugin.L.LogInfo("Cooking: cooked " + n + " x " + NameOf(cookMeal) + ", " + since.ToString("F2") + " s after the start" + (cookKnown ? "" : ", a new recipe: the game's own scene and pop-up"));
+			// (one still waiting from the cook before goes into the bag)
+			MealHome();
+			mealId = cookMeal;
+			mealPrefab = cookPrefab;
+			mealSlot = -1;
+			mealAt = -1f;
+			// (a new recipe: once the game's scene and pop-up, about a second after the start, are over)
+			mealWait = Time.unscaledTime + (cookKnown ? 0.3f : 2f);
+			mealSpot = potStall.EndFlowMealPosition;
+			string text = cookName + (cookStars > 0 ? "\n" + cookStars + (cookStars == 1 ? " star" : " stars") : "") + (cookKnown ? "" : "\nNew recipe");
+			mealNote = text;
+			return;
+		}
+		// a full bag: the game's menu for it came and went; or the game refused and the ingredients are still in
+		bool back = cookLeft && PotActive, kept = since > 5f && potIn.Count > 0 && PotActive;
+		if (back || kept || since > CookWait)
+		{
+			cookAt = -1f;
+			potCardAt = 0f;
+			SkipBack();
+			Plugin.L.LogInfo("Cooking: no new meal in the bag, " + since.ToString("F1") + " s after the start: " + (back ? "the game's pop-up came and went" : kept ? "the ingredients are still in the pot" : "no answer seen"));
+		}
+	}
+
+	// ---- the meal
+
+	private static float mealWait = -1f;
+	private static Transform mealSpot;
+	private static string mealNote;
+
+	private static void MealTick()
+	{
+		float now = Time.unscaledTime;
+		if (mealWait > 0f && now >= mealWait && PotActive)
+		{
+			GameObject prefab = PotPrefab(mealPrefab, out bool ready);
+			if (!ready)
+			{
+				return;
+			}
+			mealWait = -1f;
+			if (mealNote != null)
+			{
+				NoLabel(Hand.Main, mealNote);
+				noAway = true;
+				mealNote = null;
+			}
+			mealSlot = SlotWith(mealId);
+			if (prefab == null || Gone(mealSpot) || mealSlot < 0)
+			{
+				Plugin.L.LogInfo("Cooking: the meal isn't shown (" + (prefab == null ? "no model" : mealSlot < 0 ? "not in the bag any more" : "no place") + "); it is in the bag");
+				return;
+			}
+			MakeMeal(prefab);
+			mealAt = now;
+			Plugin.L.LogInfo("Cooking: the meal " + NameOf(mealId) + " of slot " + mealSlot + " by the stove at " + meal.position.ToString("F2") + ", into the bag in " + Plugin.PotMealDelay.Value.ToString("F1") + " s");
+		}
+		if (Gone(meal))
+		{
+			meal = null;
+			return;
+		}
+		if (SettingsMenu.Open)
+		{
+			mealAt += Time.unscaledDeltaTime;
+			return;
+		}
+		foreach (Hand h in new[] { Hand.Main, Hand.Off })
+		{
+			if (!Controls.Pressed(h, Btn.Grip) || PotAt(h, out _) != 3)
+			{
+				continue;
+			}
+			GameObject prefab = PotPrefab(mealPrefab, out _);
+			Transform look = prefab != null ? ItemModel(prefab, meal, Plugin.BackpackItemSize.Value, "the meal in the hand") : null;
+			if (Peek(mealSlot).Id == mealId)
+			{
+				HoldFromStove(h, mealSlot, mealId, look);
+				Controls.Haptic(h, 0.3f, 0.03f);
+				Plugin.L.LogInfo("Cooking: the meal taken in the hand");
+			}
+			Destroy(meal);
+			meal = null;
+			return;
+		}
+		if (now - mealAt > Plugin.PotMealDelay.Value)
+		{
+			Plugin.L.LogInfo("Cooking: the meal flies into the bag");
+			MealHome();
+		}
+	}
+
+	// at its real size, standing on the game's spot
+	private static void MakeMeal(GameObject prefab)
+	{
+		meal = NewPart("VR_PotMeal", null);
+		Transform m = ItemModel(prefab, meal, 1f, "the meal by the stove");
+		if (m == null)
+		{
+			Destroy(meal);
+			meal = null;
+			throw new Exception("the meal " + mealId + " has no mesh");
+		}
+		float s = VRRig.S;
+		Bounds b = modelBox;
+		m.localScale = Vector3.one * (Mathf.Max(b.size.x, Mathf.Max(b.size.y, b.size.z)) / s);
+		meal.localScale = Vector3.one * s;
+		meal.SetPositionAndRotation(mealSpot.position + Vector3.up * (b.size.y * 0.5f), mealSpot.rotation);
+		ToPanelLayer(meal);
+	}
+
+	// into the bag (it is there already: only what you see)
+	private static void MealHome()
+	{
+		if (!Gone(meal))
+		{
+			flying.Add(new Flying { T = meal, From = meal.position, Slot = mealSlot, At = Time.unscaledTime });
+		}
+		meal = null;
+		mealWait = -1f;
+	}
+}

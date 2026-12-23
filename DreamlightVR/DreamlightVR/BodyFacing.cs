@@ -64,7 +64,7 @@ internal static class BodyFacing
 			}
 			VRRig rig = VRRig.I;
 			long tq = PerfDiag.Now;
-			bool on = Plugin.BodyFacesHead.Value && rig != null && rig.TrackingValid && Game.FirstPerson && Game.Driving && !Game.InMenu && !Game.BuildMode && !Game.CutsceneOn && !HeldItem.PlayerBusy();
+			bool on = Plugin.BodyFacesHead.Value && rig != null && rig.TrackingValid && Game.FirstPerson && Game.Driving && !Game.InMenu && !Backpack.PotActive && !Game.BuildMode && !Game.CutsceneOn && !HeldItem.PlayerBusy();
 			PerfDiag.Named("tick: BodyFacing busy check", tq);
 			Quaternion want = bodyRest;
 			// standing still: the character itself turns to where you look, so the game highlights and uses

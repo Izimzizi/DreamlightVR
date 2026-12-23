@@ -132,6 +132,11 @@ internal static class ScreenPlace
 		{
 			// the game's inventory opened out of sight for the backpack (Backpack.Menu.cs) isn't shown
 			top = Backpack.Warming || Backpack.PresentActive || PhoneCamera.Busy ? null : FindTop();
+			// nor its cooking menu, while the pot is the menu
+			if (Backpack.PotTakes(top))
+			{
+				top = null;
+			}
 		}
 		catch
 		{

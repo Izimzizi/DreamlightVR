@@ -308,6 +308,13 @@ internal static partial class Backpack
 		bool left = HeldItem.OnLeftController(bone);
 		Hand h = left ? Hand.Off : Hand.Main;
 		Grab g = grabs[(int)h];
+		if (Stirs(h) && Tablet.ToBone(bone, out Matrix4x4 to))
+		{
+			at = to.MultiplyPoint3x4(FistSpot0(h));
+			dir = to.MultiplyVector(spoonAxis).normalized;
+			radius = 2f * FingerPad * VRRig.S;
+			return true;
+		}
 		bool world = g != null && g.P == Phase.Held && g.Hold != null, bag = !world && held[(int)h] != null && !Gone(held[(int)h].T);
 		if (!world && !bag || !Tablet.ToBone(bone, out Matrix4x4 m))
 		{

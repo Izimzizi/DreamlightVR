@@ -120,7 +120,7 @@ internal static class ToolCast
 		VRRig rig = VRRig.I;
 		FishingRod rod = HeldItem.CarriedRod;
 		Transform c = HeldItem.ToolController;
-		if (!Plugin.PhysicalCast.Value || rig == null || !rig.TrackingValid || !Game.FirstPerson || !Game.Driving || SettingsMenu.Open || ItemCalibration.Active || rod == null || rod.WasCollected || c == null)
+		if (!Plugin.PhysicalCast.Value || rig == null || !rig.TrackingValid || !Game.FirstPerson || !Game.Driving || Backpack.PotActive || SettingsMenu.Open || ItemCalibration.Active || rod == null || rod.WasCollected || c == null)
 		{
 			Release("let go (rod not in hand)");
 			havePrev = false;

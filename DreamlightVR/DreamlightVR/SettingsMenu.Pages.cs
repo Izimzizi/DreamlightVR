@@ -186,6 +186,16 @@ internal static partial class SettingsMenu
 		Slider("  in the hand: up (m)", Plugin.PickupHoldUp, 0.01f, -0.3f, 0.3f, "0.00");
 		Slider("  in the hand: forward (m)", Plugin.PickupHoldForward, 0.01f, -0.3f, 0.5f, "0.00");
 
+		Toggle("Cook with your hands", Plugin.HandCooking, "At a stove the pot is the menu: drop ingredients in, stir with the spoon to cook. Off: the game's cooking menu.");
+		Slider("  pot: wider by (m)", Plugin.PotZone, 0.02f, 0f, 0.4f, "0.00");
+		Slider("  spoon: turns to cook", Plugin.PotStirTurns, 0.5f, 0.5f, 6f, "0.0");
+		Slider("  spoon: length (m)", Plugin.PotSpoonSize, 0.02f, 0.2f, 0.7f, "0.00");
+		Slider("  spoon: lean (degrees)", Plugin.PotSpoonLean, 5f, 0f, 50f, "0");
+		Slider("  ingredients: above the pot (m)", Plugin.PotSlotsUp, 0.02f, 0.1f, 0.8f, "0.00");
+		Slider("  card: beside the pot (m)", Plugin.PotCardSide, 0.02f, 0.1f, 0.7f, "0.00");
+		Slider("  card: above the pot (m)", Plugin.PotCardUp, 0.02f, -0.2f, 0.6f, "0.00");
+		Slider("  meal: into the bag after (s)", Plugin.PotMealDelay, 0.5f, 1f, 15f, "0.0");
+
 		NewPage("UI look");
 		// one look for every VR UI (backpack, tool wheel, watch...): UiLook
 		Options("Item card", Plugin.BackpackItemCard, "Where an item's card shows. AboveItem: over the item your hand is at. Watch: over your watch's face. Off: none.");

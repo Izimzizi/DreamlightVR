@@ -45,7 +45,7 @@ internal static class ToolPour
 	{
 		ready = false;
 		VRRig rig = VRRig.I;
-		if (rig == null || !rig.TrackingValid || !HeldItem.Active || !Game.Driving || !Game.FirstPerson || SettingsMenu.Open || ItemCalibration.Active || Game.PlayerRoot == null || !Can())
+		if (rig == null || !rig.TrackingValid || !HeldItem.Active || !Game.Driving || Backpack.PotActive || !Game.FirstPerson || SettingsMenu.Open || ItemCalibration.Active || Game.PlayerRoot == null || !Can())
 		{
 			tiltedFor = 0f;
 			return;
