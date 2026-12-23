@@ -166,6 +166,7 @@ internal static class WorldPrompts
 			}
 		}
 
+		PictureSizes();
 		bool picker = false;
 		Canvas w = World();
 		if (w == null)
@@ -301,6 +302,38 @@ internal static class WorldPrompts
 			}
 		}
 	}
+
+	// The button pictures (VrGlyphs' VR_Glyph, drawn again when the game refreshes a prompt) at [UI] PromptPictureSize
+	// of the game's size: the game sizes them for a flat screen, where a prompt is a small part of a big picture; in
+	// the headset the same prompt is ~1-2 degrees, and its button a fraction of that (logged once, with the sizes).
+	private static void PictureSizes()
+	{
+		float k = Mathf.Clamp(Plugin.PromptPictureSize.Value, 0.5f, 4f);
+		foreach (Prompt p in prompts.Values)
+		{
+			if (p.G == null || p.G.WasCollected)
+			{
+				continue;
+			}
+			foreach (RectTransform t in p.G.GetComponentsInChildren<RectTransform>(true))
+			{
+				if (t.name != "VR_Glyph" || Mathf.Abs(t.localScale.x - k) < 1e-3f)
+				{
+					continue;
+				}
+				t.localScale = new Vector3(k, k, 1f);
+				if (pictureLogs++ < 3)
+				{
+					Vector2 px = t.rect.size;
+					float deg = px.y * Plugin.WorldPromptSize.Value * Mathf.Rad2Deg;
+					Plugin.L.LogInfo("World prompt: button picture " + px.x.ToString("F0") + " x " + px.y.ToString("F0") + " px in " + TypeOf(p.G)
+						+ ": " + deg.ToString("F2") + " degrees in your view at the game's size, " + (deg * k).ToString("F2") + " now (x" + k.ToString("F1") + ")");
+				}
+			}
+		}
+	}
+
+	private static int pictureLogs;
 
 	// Near your character (game units, so the same in the diorama), or right where you look.
 	private static bool Wanted(Vector3 pos, Vector3 eye, Vector3 look, Transform me)

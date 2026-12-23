@@ -50,6 +50,11 @@ character back in the middle at the starting size.
 hand on it for half a second: the whole stack), let go over another slot to move it, throw it to drop it, bring it
 to your mouth to eat / drink it, or hold that hand's trigger to use / open it; wave a raised hand at a villager = start talking to them (like A).
 
+**Grabbing the VR UI** (first person): grip at your left hip with the left hand = the tablet (the game's menus); grip
+at the phone in front of your chest with either hand = the phone (the watch's pages, the camera). The other index
+finger touches their screens. While the phone's camera is open, the holding hand's trigger takes the picture (the
+game doesn't get that trigger then).
+
 ## Ideas not done yet
 
 1. **Thumbrest touch** (both controllers report it) as a button of its own. The fingers already use the

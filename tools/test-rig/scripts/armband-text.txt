@@ -1,0 +1,75 @@
+# armband-text: every armband page on the 4 mm text check: a long stand-in tracker text, the effects page with 0, 1, 2, 3, 6 and 10 stand-in rows and its up and down slides, the wallet
+head 0 1.2 0 0 0
+hand R 0.25 -0.55 0.05 0 0 0
+hand L -0.25 -0.55 0.05 0 0 0
+presstill world A 4 240
+wait 3
+stick R 1 0 0.3
+wait 0.6
+stick R 1 0 0.3
+wait 0.6
+stick R 1 0 0.3
+wait 0.6
+stick R 1 0 0.3
+wait 1
+head 0 1.2 0 0 35
+hand L -0.08 -0.30 0.30 0 90 -90
+wait 2
+armpage 0
+standin Catch fish in the Dreamlight Valley river, then bring three of the biggest to the chef at the restaurant before the evening, and after that talk to everyone in the plaza about the coming festival
+wait 1.5
+capture t_standin
+check armband
+standin off
+armpage 1
+wait 1
+standin effects 0
+wait 1.5
+capture fx0
+check armband
+standin effects 1
+wait 1.5
+capture fx1
+check armband
+standin effects 2
+wait 1.5
+capture fx2
+check armband
+standin effects 3
+wait 1.5
+capture fx3
+check armband
+standin effects 6
+wait 1.5
+capture fx6
+check armband
+standin effects 10
+wait 1.5
+capture fx10
+check armband
+menu none
+armpage 1
+slide arm:0,-1.5 arm:0,1.5 1.2
+wait 1
+expect armpage 1
+capture fx10_down1
+slide arm:0,-1.5 arm:0,1.5 1.2
+wait 1
+expect armpage 1
+capture fx10_down2
+slide arm:0,-1.5 arm:0,1.5 1.2
+wait 1
+capture fx10_down3
+slide arm:0,1.5 arm:0,-1.5 1.2
+wait 1
+expect armpage 1
+capture fx10_up
+standin effects off
+wait 1
+armpage 2
+wait 1
+capture w_wallet
+check armband
+armpage 0
+log arm8 done
+quit

@@ -217,6 +217,34 @@ internal static class GameControls
 		return best;
 	}
 
+	/// <summary>A game action's name (its id if unknown).</summary>
+	public static string ActionName(int actionId)
+	{
+		foreach (var kv in actionIds)
+		{
+			if (kv.Value == actionId)
+			{
+				return kv.Key;
+			}
+		}
+		return "action " + actionId;
+	}
+
+	/// <summary>For the log: the contexts our layout maps an action in, each with whether the game has it on now.</summary>
+	public static string ContextsOf(int actionId)
+	{
+		string name = ActionName(actionId), s = "";
+		foreach (Layouts.Entry e in Layouts.All)
+		{
+			if (e.Action == name)
+			{
+				bool? on = ContextOn(e.Context);
+				s += (s.Length > 0 ? ", " : " [") + e.Context + " " + (on == null ? "unknown" : on.Value ? "on" : "off");
+			}
+		}
+		return s.Length > 0 ? s + "]" : " [in no context of ours]";
+	}
+
 	private static bool Create()
 	{
 		try
@@ -539,6 +567,15 @@ internal static class GameControls
 		axis[1] = move.y;
 		axis[2] = right.x;
 		axis[3] = right.y;
+		// the tablet's bar: a button or a stick held by the finger (Tablet.Bar.cs)
+		if (Tablet.BarAxis >= 0 && Tablet.BarAxis < axis.Length)
+		{
+			axis[Tablet.BarAxis] = Tablet.BarAxisValue;
+		}
+		if (Tablet.BarEl >= 5 && Tablet.BarEl < button.Length)
+		{
+			button[Tablet.BarEl] = true;
+		}
 		if (calibrating)
 		{
 			return;
@@ -558,8 +595,9 @@ internal static class GameControls
 			TapOrHold(1, Controls.Held(Hand.Off, Btn.Secondary), Layouts.El.Y, Layouts.El.Menu, now);
 		}
 		// a hand holding the backpack keeps its trigger (it lets the bag float)
-		Set(Layouts.El.LeftTrigger, Controls.Held(Hand.Off, Btn.Trigger) && !Backpack.OwnsHand(Hand.Off));
-		Set(Layouts.El.RightTrigger, Controls.Held(Hand.Main, Btn.Trigger) && !Backpack.OwnsHand(Hand.Main));
+		// (and the hand holding the phone while its camera is open: its shutter)
+		Set(Layouts.El.LeftTrigger, Controls.Held(Hand.Off, Btn.Trigger) && !Backpack.OwnsHand(Hand.Off) && !PhoneCamera.OwnsTrigger(Hand.Off));
+		Set(Layouts.El.RightTrigger, Controls.Held(Hand.Main, Btn.Trigger) && !Backpack.OwnsHand(Hand.Main) && !PhoneCamera.OwnsTrigger(Hand.Main));
 
 		// stick clicks: both together open the VR settings menu, main grip + main click switches the view
 		bool l3 = Controls.Held(Hand.Off, Btn.StickClick);

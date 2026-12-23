@@ -8,11 +8,11 @@ using Object = UnityEngine.Object;
 
 namespace DreamlightVR;
 
-// What the backpack's texts sit on, drawn over everything (no depth test, after the bag and the slots):
-//  - notes ("no"): the game's own tool wheel cloud, the real particle effect (Toolbox._selectingToolVFXPrefab, the
-//    cloud the game plays on the hand while you pick a tool), a copy of it behind the text, grown to cover the whole
-//    text; our own soft cloud shape (Shapes.Cloud) if the player's toolbox has no such effect;
-//  - item cards (Backpack.Info.cs): rounded parts (CardPart), sliced so their corners keep their shape at any size.
+// The game's own tool wheel cloud, the real particle effect (Toolbox._selectingToolVFXPrefab, the cloud the game plays
+// on the hand while you pick a tool), for the backpack slots' Cloud look (copied round each slot, its puffs placed on
+// a ring); and the item cards' rounded parts (CardPart, Backpack.Info.cs), sliced so their corners keep their shape at
+// any size. Notices are in the game's toast look (Toast.cs), or behind this cloud with [UI] NoticeLook Cloud (the
+// mod's older look, kept to compare: CoverTexts; our own soft cloud shape, Shapes.Cloud, without the game's effect).
 internal static partial class Backpack
 {
 	private sealed class CloudBack
@@ -28,11 +28,11 @@ internal static partial class Backpack
 		public float Life = -1f;
 		// the effect's growing over a puff's life (GrowthOf)
 		public float[] Grow;
+		// our own flat cloud (no game effect): its material; how visible
 		public Material Flat;
 		public float Alpha;
 	}
 
-	private static Shader uiShader;
 	private static bool cloudLogged;
 
 	// the box the texts cover (their rendered text, in the parent's space), with a margin
@@ -64,25 +64,10 @@ internal static partial class Backpack
 		return Rect.MinMaxRect(r.xMin - pad, r.yMin - pad, r.xMax + pad, r.yMax + pad);
 	}
 
-	private static Material OnTopMaterial(int queue, Color color)
-	{
-		uiShader ??= Shader.Find("UI/Default");
-		if (uiShader == null)
-		{
-			return null;
-		}
-		Material m = new Material(uiShader) { renderQueue = queue, color = color };
-		m.SetFloat("unity_GUIZTestMode", (float)CompareFunction.Always);
-		return m;
-	}
+	// the shared look (UiLook)
+	private static Material OnTopMaterial(int queue, Color color) => UiLook.OnTopMaterial(queue, color);
 
-	// a text drawn over everything (TextMeshPro reads unity_GUIZTestMode)
-	private static void OnTop(TextMeshPro t, int queue)
-	{
-		Material tm = t.fontMaterial;
-		tm.SetFloat("unity_GUIZTestMode", (float)CompareFunction.Always);
-		tm.renderQueue = queue;
-	}
+	private static void OnTop(TextMeshPro t, int queue) => UiLook.OnTop(t, queue);
 
 	private static void SetLayer(Transform t, int layer)
 	{
@@ -146,7 +131,7 @@ internal static partial class Backpack
 		c.T.localScale = new Vector3(box.width * 1.25f / 2.56f, box.height * 1.6f / 2.56f, 1f);
 		SpriteRenderer sr = f.AddComponent<SpriteRenderer>();
 		sr.sprite = Shapes.Cloud;
-		c.Flat = OnTopMaterial(queue, new Color(0.6f, 0.45f, 1f, 0.85f));
+		c.Flat = OnTopMaterial(queue, new Color(0.6f, 0.45f, 1f, 0.85f) /* the tool cloud's purple: [UI] NoticeLook Cloud only */);
 		if (c.Flat != null)
 		{
 			sr.sharedMaterial = c.Flat;
@@ -593,24 +578,23 @@ internal static partial class Backpack
 		c.Alpha = a;
 	}
 
+	// ---- for every notice (Notice.cs) ----
+
+	internal static object NoticeCloud(Transform parent, int queue, TextMeshPro text) => CoverTexts(null, parent, queue, text);
+
+	internal static void NoticeCloudFade(object c, float a) => FadeCloud(c as CloudBack, a);
+
+	internal static void NoticeCloudDestroy(object c)
+	{
+		if (c is CloudBack k && k.T != null && !k.T.WasCollected)
+		{
+			Object.Destroy(k.T.gameObject);
+		}
+	}
+
+	internal static Rect NoticeBox(TextMeshPro text) => TextBox(0f, text);
+
 	// ---- the item card ----
 
-	// one rounded part of a card, of that size and colour, its middle at "at"
-	private static void CardPart(Transform parent, string name, Vector2 size, Vector3 at, Color color, int queue)
-	{
-		GameObject g = new GameObject(name);
-		g.layer = UiPass.Layer;
-		g.transform.SetParent(parent, false);
-		g.transform.localPosition = at;
-		SpriteRenderer r = g.AddComponent<SpriteRenderer>();
-		r.sprite = Shapes.RoundRect;
-		r.drawMode = SpriteDrawMode.Sliced;
-		r.size = size;
-		Material m = OnTopMaterial(queue, Color.white);
-		if (m != null)
-		{
-			r.sharedMaterial = m;
-		}
-		r.color = color;
-	}
+	private static void CardPart(Transform parent, string name, Vector2 size, Vector3 at, Color color, int queue) => UiLook.CardPart(parent, name, size, at, color, queue);
 }

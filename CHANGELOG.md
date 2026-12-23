@@ -14,6 +14,58 @@ becomes that version's section, and the release notes on GitHub are taken from i
 - **Steam Frame support.** Frame controllers are detected automatically and get their own layout: real d-pad,
   bumpers, Menu and View (see `FRAME_LAYOUT.md`). The grips are kept free for VR interaction.
 - **VR settings menu** in the headset: click both sticks together.
+- **A watch on your left wrist** ([UI] `Watch`, on): by default the red fitness watch (`[UI] WatchModel2`; Worn
+  draws the one your character wears, else the Gray Watch), riding your forearm like a real watch. Our display lies
+  exactly on the fitness watch's own screen: a quest mark while you track a quest, the HUD's own energy bar stood
+  upright, and a dot while you are online; dim until you look at your wrist. Tap it with your right index finger to
+  show the game's quest tracker (or activity tracker) over it; slide across for the active effects (one at a time,
+  up or down for the next) and your wallet. The Watch settings page tunes its place, how much of the forearm's twist
+  it follows, and how far a slide goes and how short a tap is.
+- **Notes from the watch** (`[UI] WatchNotes`, on): the game's pop-ups (level up, friendship, quests and duties done,
+  unlocks, currency, new items) buzz your left wrist and rise from the watch when you look at it, oldest first; a
+  badge counts those waiting. They no longer show on the flat screen (the game still plays their sounds). Off: the
+  flat pop-ups are back. The obstacle course timer is projected above the watch while it runs (`[UI] WatchTimer`).
+- **Items fly into the backpack** (`[UI] BackpackGainFlight`, on): an item you gain (picked up, harvested, fished,
+  given, a reward) flies as its 3D model from where it came from over your shoulder into the bag, with a light buzz.
+  Each pick-up gets a **note at the spot** (`[UI] PickupNote`: icon, name and amount) and goes on the **pick-up list
+  on the watch** (`[UI] WatchPickupList`), shown when you raise your wrist.
+- **The phone at your chest** (`[UI] ChestPhone`, on): a copy of the game's phone hangs in front of your chest, clear
+  of whatever you wear there. Grip it with either free hand and it sits in the hand as a phone does (on the pads of
+  your fingers, the thumb along its edge, nothing over the glass); let go and it glides back. Its screen shows the
+  watch's pages laid out for it (energy, missed notes, clock, the tracker, effects, wallet, pick-up list), touched
+  with the other index finger. Sliders for its place on the chest, its size and its hold in the hand (`[UI] Phone*`).
+- **The camera in the phone** (`[UI] PhoneCamera`, on): the camera icon on the held phone opens a camera in the phone
+  itself. You stay in your own view and can walk; the phone's screen is the viewfinder of its back camera, or of its
+  front camera with your whole character, head included. Upright it takes a tall picture, on its side a wide one,
+  always saved upright. Buttons on its screen: shutter, the other lens, the bigger view (a hologram over the phone,
+  `[UI] PhoneHologram` and its size) and close; the holding hand's trigger shoots too, with a flash on the phone's
+  screen and a buzz. Each picture goes the game's own way, out of sight: saved to the game's picture folder, and
+  photo tasks count what the phone saw. The viewfinder draws only while the camera is open, at most
+  `[UI] PhoneCameraFps` (30) pictures a second; `[UI] PhoneCameraFov` sets the lens. Off: the game's own camera.
+- **The tablet at your hip** (`[UI] Tablet`, on): grip at your left hip with the off hand to take it, let go and it
+  flies back. Its home screen opens the game's menus (map, quests, duties, collection, events, shop, community,
+  wardrobe, furniture, mounts, settings), shown on it while you hold it; under a menu a bar on its chin has Back, Home
+  and a button for each of the menu's button hints (on the map: zoom). The grab spot is placed from your head, so it
+  works seated; the Tablet settings page tunes it and the hold.
+- **Touching things:** the touch point is the drawn index fingertip; the watch, the phone, the tablet and menu
+  screens are solid for the drawn finger, a ring shows where it will land, a tick and a flash at contact. Menus react
+  to the finger (highlight, tooltip) within 1 cm of the screen. A tap on a duty, event or collection entry tracks it
+  (`[UI] TapToTrack`), and a menu's footer hints ("Track Duty", "Reset Filters"...) can be tapped.
+- **No flat HUD during play** (`[UI] FlatHudInPlay2`, Hidden): the energy, currencies, pop-ups and tracker are on
+  the watch and the phone; menus and pop-ups still come up. The HUD's button hints (dismount, dive, sprint, mount and
+  boat controls) float beside the controller with the button (`[UI] ControllerHints`).
+- **The VR settings are their own panel** in front of you, opaque, with a section list and scrolling; opening them
+  leaves the HUD alone. A recentre (ours or SteamVR's) puts the menu panel in front of you again.
+- **Presents open in your hands** (`[UI] PresentsInHands`, on): a clothing bag, chest or gift no longer opens the
+  flat present menu. The items come out in front of you as 3D models (clothing as the garment itself); hold a piece
+  against your chest until the ring fills to put it on, let go to put it away. A gift bag opened from the backpack
+  stays in your hand. If anything fails the flat menu comes back. "Rebuild body" in the Body settings builds your
+  body again if an arm looks wrong after changing clothes.
+- **The VR UI's design language** (`docs/DESIGN_LANGUAGE.md`): the game's own flat UI's palette, font, frames and
+  motion, and the rule that every VR piece copies its flat counterpart; `docs/HUD_TO_VR.md` says how each part of
+  the HUD moves into VR. Notices are in the game's toast look (`[UI] NoticeLook` Cloud brings the old cloud back).
+- **One look for every VR UI:** the colours, cards and their settings are shared (the backpack, the tool wheel, the
+  watch and the phone use the same ones). The settings menu has a "UI look" page.
 - **One setting for the VR UI's anti-aliasing** ([Camera] `UiAntiAliasing2`, Off by default): Off draws the UI (the
   backpack, the tool wheel, the UI screen) after the world in every anti-aliasing mode, sharp and in its own colours
   (the game's tonemapping and colour grading no longer darken it), against the world's depth, so your hands and the
@@ -87,7 +139,7 @@ becomes that version's section, and the release notes on GitHub are taken from i
   item, and nothing is used if you stop sooner) (the trigger doesn't reach the game while you hold an item);
   anything refused (part of a stack with no free slot, not food, can't be used) gets one clear "no": two short sharp
   pulses, the game's own can't-drop sound, the item shaking before it flies back, and a few words on what to do
-  instead on the game's tool wheel cloud (its real particle effect, without its flashes), coming out of the bag
+  instead on a notice in the game's toast look (its blue band with the gold lines, fading in and out), coming out of the bag
   where the items aren't (in front of it, or above it when the items are in front), drawn over everything. The
   game's own inventory is opened once out of sight the first time the bag comes out, for eating, dropping and
   buying. `[UI] Backpack`, `BackpackItemSize`, `BackpackItemsPlace2`, `BackpackLayout2`, `BackpackPanelGap`,
@@ -384,6 +436,9 @@ becomes that version's section, and the release notes on GitHub are taken from i
   are ignored. (#14)
 
 ### Fixed
+
+- Tablet: the map had no zoom buttons. The bar looked for an action named "Zoom" among the map's stick actions;
+  none is named so. The game's MapMenu.Update zooms by action 147: Zoom + and - now hold that (watch43).
 
 - Full body: shadow edges near and far swam while you walked or turned your head. The view's eye height followed
   the character's eye bones, which bob with every step, so the world's scale (and with it the eyes' near plane and

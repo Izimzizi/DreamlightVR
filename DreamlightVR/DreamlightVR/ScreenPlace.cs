@@ -23,7 +23,8 @@ internal static class ScreenPlace
 		Theater,
 		Hud,
 		Panel,
-		Dialogue
+		Dialogue,
+		Tablet
 	}
 
 	public static Spot Current { get; private set; } = Spot.Off;
@@ -60,7 +61,22 @@ internal static class ScreenPlace
 	public static void Init()
 	{
 		VRRig.PoseUpdated += Update;
+		VRRig.Recentred += () =>
+		{
+			// whatever is open: in front of you again, from the head as it is now (the watch31 run's log: recentred four
+			// times with the VR settings open, the panel stayed where it was, as Again keeps an open menu's place)
+			placed = false;
+			hudPlaced = false;
+		};
 	}
+
+	/// <summary>Place the screen in front of you again now, even with a menu open (the VR settings opening).</summary>
+	public static void PlaceNow()
+	{
+		placed = false;
+	}
+
+	private static string armReason = "";
 
 	/// <summary>Put the screen in front of you again (a menu opened, the view was recentred).</summary>
 	public static void Again()
@@ -76,6 +92,12 @@ internal static class ScreenPlace
 
 	/// <summary>The type name of the game's menu or pop-up on top ("" when only the HUD shows).</summary>
 	public static string TopMenu => topName;
+
+	/// <summary>The game's menu or pop-up on top (null when only the HUD shows).</summary>
+	public static Menu TopMenuRef => topRef != null && !topRef.WasCollected ? topRef : null;
+
+	/// <summary>The type name of the main menu stack's top under any pop-up ("" when the HUD is on top).</summary>
+	public static string MainMenuName { get; private set; } = "";
 
 	private static Menu FindTop()
 	{
@@ -109,10 +131,21 @@ internal static class ScreenPlace
 		try
 		{
 			// the game's inventory opened out of sight for the backpack (Backpack.Menu.cs) isn't shown
-			top = Backpack.Warming ? null : FindTop();
+			top = Backpack.Warming || Backpack.PresentActive || PhoneCamera.Busy ? null : FindTop();
 		}
 		catch
 		{
+		}
+		try
+		{
+			UiRoot root = top != null ? BaseUiRoot.Instance?.TryCast<UiRoot>() : null;
+			MenuStack main = root?._menuStack;
+			Menu m = main != null && !main.IsHudOnTop ? main.Top : null;
+			MainMenuName = m != null && m.isActiveAndEnabled ? m.GetIl2CppType().Name : "";
+		}
+		catch
+		{
+			MainMenuName = "";
 		}
 		IntPtr p = top != null ? top.Pointer : IntPtr.Zero;
 		if (p == topMenu)
@@ -123,6 +156,7 @@ internal static class ScreenPlace
 		topRef = top;
 		topName = top != null ? top.GetIl2CppType().Name : "";
 		turnedToSpeaker = false;
+		TabletRecord.Top(top, topName);
 		if (top != null)
 		{
 			Plugin.L.LogInfo("VR screen: menu " + topName);
@@ -150,9 +184,10 @@ internal static class ScreenPlace
 		}
 		ReadTop();
 		Menu top = topRef;
-		if (SettingsMenu.Open)
+		// a menu opened from the tablet in your hand (and its pop-ups): on its screen
+		if (top != null && Tablet.ShowsMenu)
 		{
-			return Spot.Panel;
+			return Spot.Tablet;
 		}
 		if (top == null)
 		{
@@ -173,13 +208,22 @@ internal static class ScreenPlace
 		{
 			return;
 		}
+		// the held tablet first, where the hand is this frame: the screen on it takes its pose
+		Tablet.FollowHand();
+		FingerSurvey.Tick();
 		Spot spot = Pick();
-		bool menu = spot == Spot.Panel || spot == Spot.Dialogue;
-		if (spot == Spot.Hud && !Fresh && Time.unscaledTime - lastMenu < 0.3f)
+		bool menu = spot == Spot.Panel || spot == Spot.Dialogue || spot == Spot.Tablet;
+		bool kept = false;
+		if (spot == Spot.Hud && Current != Spot.Tablet && !Fresh && Time.unscaledTime - lastMenu < 0.3f)
 		{
-			// between two menus the game shows the HUD for a moment: keep the panel
+			// between two menus the game shows the HUD for a moment: keep the panel (not the tablet: kept there, the
+			// screen on it showed the game's HUD after Home closed its menu). Only for those 0.3 s: the time of the last
+			// real menu is not moved on by keeping it (it was, so the panel with the whole flat HUD on it stayed at arm's
+			// reach for good after a menu or the VR settings closed: watch34's log, "between two menus" and then the
+			// tablet taken with the screen still at the Panel spot and no menu open)
 			spot = Current;
 			menu = true;
+			kept = true;
 		}
 		if (spot != Current)
 		{
@@ -192,9 +236,10 @@ internal static class ScreenPlace
 			{
 				hudPlaced = false;
 			}
+			armReason = "";
 			Current = spot;
 		}
-		if (menu)
+		if (menu && !kept)
 		{
 			lastMenu = Time.unscaledTime;
 		}
@@ -223,6 +268,8 @@ internal static class ScreenPlace
 		{
 		case Spot.Hud:
 			Hud(head, fwd);
+			// [UI] FlatHudInPlay Hidden: not drawn in play unless something on it needs you (FlatHud)
+			mainOn = FlatHud.Draw();
 			break;
 		case Spot.Panel:
 			if (!placed)
@@ -230,10 +277,17 @@ internal static class ScreenPlace
 				AtArm(head, fwd);
 			}
 			Full();
+			ArmReason();
 			break;
 		case Spot.Dialogue:
 			Dialogue(rig, holder, head, fwd, out mainOn, out bubbleOn);
 			break;
+		case Spot.Tablet:
+			VrScreen.Main.Show(true);
+			VrScreen.Bubble.Show(false);
+			Tablet.ScreenPose(out Vector3 tp, out Quaternion tr, out float tw);
+			VrScreen.Main.Place(tp, tr, tw, new Rect(0f, 0f, 1f, 1f));
+			return;
 		}
 		VrScreen.Main.Show(mainOn);
 		VrScreen.Bubble.Show(bubbleOn);
@@ -244,6 +298,22 @@ internal static class ScreenPlace
 		else if (mainOn)
 		{
 			VrScreen.Main.Place(holder.TransformPoint(localPos), holder.rotation * localRot, width * VRRig.S, part);
+		}
+	}
+
+	// a log line each time the screen comes to arm's reach for something other than a game menu (the HUD's own parts
+	// on it), with the reason
+	private static void ArmReason()
+	{
+		string why = topRef != null ? "" : WorldPrompts.PickerUp ? "an item picker of the game"
+			: Game.InMenu && !Game.InWorld ? "the game not in play (" + Game.View + ")" : "between two menus";
+		if (why != armReason)
+		{
+			armReason = why;
+			if (why.Length > 0)
+			{
+				Plugin.L.LogInfo("VR screen: at arm's reach with no game menu open: " + why);
+			}
 		}
 	}
 

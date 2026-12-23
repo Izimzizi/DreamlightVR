@@ -1,0 +1,44 @@
+# run3: turn away from the door, VR settings; the tablet close up
+head 0 1.2 0 0 0
+hand R 0.25 -0.55 0.05 0 0 0
+hand L -0.25 -0.55 0.05 0 0 0
+presstill world A 4 240
+wait 4
+stick R 1 0 0.3
+wait 0.6
+stick R 1 0 0.3
+wait 0.6
+stick R 1 0 0.3
+wait 0.6
+stick R 1 0 0.3
+wait 1
+capture t_turned
+settings
+wait 1
+capture c_open
+settings
+wait 0.1
+capture c_closed_010
+wait 0.2
+capture c_closed_030
+wait 0.3
+capture c_closed_060
+check screen
+# the tablet: taken at the hip, held up close, looked at
+hand L -0.20 -0.60 -0.18 0 0 0
+wait 1
+hold LG on
+wait 1
+head 0 1.2 0 0 30
+hand L -0.12 -0.22 0.30 0 0 0
+wait 3
+capture b_tablet_close
+check tablet
+hand L -0.12 -0.22 0.30 0 60 0
+wait 1
+capture b_tablet_turned
+hold LG off
+wait 2
+check screen
+log run3 done
+quit

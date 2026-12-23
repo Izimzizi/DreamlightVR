@@ -322,7 +322,8 @@ internal static partial class Backpack
 			return;
 		}
 		Vector3 v = HandVelocity(h);
-		Vector3 away = HandT(h).position - BagCentre();
+		// (the bag away: away from your head; an item let go flies over the shoulder into the bag)
+		Vector3 away = HandT(h).position - (state == State.Away ? VRRig.I.Head.position : BagCentre());
 		bool outwards = Vector3.Dot(v, away) > 0f;
 		float speed = v.magnitude;
 		Spot sp = SpotAtHand(h);
@@ -510,8 +511,15 @@ internal static partial class Backpack
 			return;
 		}
 		Controls.Haptic(h, 0.35f, 0.05f);
+		// (a clothing bag is a "consumable" to the game: any use may open a present; its model stays in the hand for it)
+		lastUseAt = Time.unscaledTime;
+		PresentOpenedFrom(hd.T != null && !hd.T.WasCollected ? hd.T.position : HandT(h).position);
 		hd.Amount--;
 		Plugin.L.LogInfo("Backpack: item " + hd.Id + how + what + ", " + hd.Amount + " left in the hand");
+		if (!mouth && (what.StartsWith("consumable") || what.StartsWith("present")))
+		{
+			KeepGiftBag(h, hd);
+		}
 		if (hd.Amount <= 0)
 		{
 			Release(h);
@@ -596,14 +604,14 @@ internal static partial class Backpack
 	private static readonly float[] noPulseAt = { -1f, -1f };
 	private static Transform noLabel;
 	private static TextMeshPro noText;
-	private static float noUntil;
 	private static bool noSoundLogged;
-	private static CloudBack noBack;
-	private const float NoPulse = 0.06f, NoGap = 0.08f, NoLabelTime = 2f, ShakeTime = 0.3f;
+	// the notice behind it, in the shared look and timing (Notice.cs)
+	private static Notice noBack;
+	private const float NoPulse = 0.06f, NoGap = 0.08f, ShakeTime = 0.3f;
 	private const string NotReady = "Not ready yet";
 
 	// refused: two short pulses, the game's own "can't drop" sound (BackpackContent.failDropOnClickSfx), and what to do
-	// instead, on a small panel in your view for a moment (wherever you threw)
+	// instead, on a notice in the game's toast look in your view for a moment (wherever you threw)
 	private static void No(Hand h, string why)
 	{
 		Controls.Haptic(h, 0.8f, NoPulse);
@@ -644,7 +652,7 @@ internal static partial class Backpack
 			g.layer = UiPass.Layer;
 			noLabel = g.transform;
 			noText = Text(noLabel, "", 0.2f, new Vector2(0.4f, 0.08f), Vector3.zero);
-			noText.color = Color.white;
+			noText.color = UiLook.Frame;
 			// drawn over everything, after the bag and the slots
 			OnTop(noText, 4501);
 		}
@@ -652,13 +660,12 @@ internal static partial class Backpack
 		bool was = noLabel.gameObject.activeSelf;
 		noLabel.gameObject.SetActive(true);
 		noText.text = why;
-		// the tool cloud behind the whole text (it faces away from you: +z is further), sized to it
-		noBack = CoverTexts(noBack, noLabel, 4500, noText);
+		// the notice behind the whole text (it faces away from you: +z is further), sized to it
+		noBack = Notice.Behind(noBack, noLabel, 4499, noText, was);
 		if (!was)
 		{
 			noLabel.position = NoSpot();
 		}
-		noUntil = Time.unscaledTime + NoLabelTime;
 	}
 
 	// each frame (UsePlace): the second pulses, the label facing you and fading
@@ -677,7 +684,7 @@ internal static partial class Backpack
 		{
 			return;
 		}
-		if (now > noUntil || state == State.Away)
+		if (noBack == null || noBack.Done || state == State.Away)
 		{
 			noLabel.gameObject.SetActive(false);
 			return;
@@ -691,11 +698,7 @@ internal static partial class Backpack
 		{
 			noLabel.rotation = Quaternion.LookRotation(look, Vector3.up);
 		}
-		float a = Mathf.Clamp01((noUntil - now) / 0.4f);
-		Color c = noText.color;
-		c.a = a;
-		noText.color = c;
-		FadeCloud(noBack, a);
+		noBack?.Tick(noText);
 	}
 
 	// 0.6 m in front of your eyes, a little below the middle of your view
@@ -907,8 +910,18 @@ internal static partial class Backpack
 			float t = (since - (f.Shake ? ShakeTime : 0f)) / FlyTime;
 			Spot to = spots.Find(sp => sp.Slot.Index == f.Slot);
 			// its slot on another page: to that page's button, which pulses as it gets there
-			Tab tab = to == null ? PageTabOf(f.Slot) : null;
+			Tab tab = to == null && state != State.Away ? PageTabOf(f.Slot) : null;
 			Transform dest = to != null ? to.T : tab?.T;
+			if (dest == null && state == State.Away && t < 1f && f.T != null && !f.T.WasCollected)
+			{
+				// the bag on your back: over the shoulder into it
+				float e2 = t * t * (3f - 2f * t);
+				Quaternion yaw = Quaternion.Euler(0f, rig.Head.eulerAngles.y, 0f);
+				Vector3 over = head + yaw * new Vector3(0.25f, 0.25f, 0.05f) * s;
+				f.T.position = Vector3.Lerp(Vector3.Lerp(f.From, over, e2), Vector3.Lerp(over, BackSpot(), e2), e2);
+				f.T.localScale = Vector3.one * (s * Mathf.Lerp(1f, 0.2f, t * t));
+				continue;
+			}
 			if (t >= 1f && tab != null)
 			{
 				tab.FlashAt = Time.unscaledTime;
@@ -981,8 +994,69 @@ internal static partial class Backpack
 	}
 
 	// the bag is put away: anything held goes back
+	// The bag away (over the shoulder, flown back, a present's fly-back): items still gripped stay in your hands; eat,
+	// use (trigger), throw to drop, or let go and they fly over the shoulder into the bag (they never left the game's
+	// inventory: nothing to give back). A game menu takes them back. No splitting without the bag.
+	private static void AwayHeldTick()
+	{
+		if (held[0] == null && held[1] == null)
+		{
+			return;
+		}
+		VRRig rig = VRRig.I;
+		bool menu = Game.InMenu && !PresentActive && Time.unscaledTime - lastUseAt > 8f;
+		if (menu || !Active || rig == null || !rig.TrackingValid)
+		{
+			Plugin.L.LogInfo("Backpack: the items in your hands go back to their slots (" + (menu ? "a menu" : "off") + ")");
+			UseClose();
+			return;
+		}
+		try
+		{
+			PendingDrop();
+			float now = Time.unscaledTime;
+			foreach (Hand h in new[] { Hand.Main, Hand.Off })
+			{
+				Trail(h, now);
+				Held hd = held[(int)h];
+				if (hd == null)
+				{
+					continue;
+				}
+				hd.OnSlot = false;
+				if (!Controls.Held(h, Btn.Grip))
+				{
+					LetGo(h);
+					continue;
+				}
+				Mouth(h, hd);
+			}
+		}
+		catch (Exception ex)
+		{
+			Warn("held, bag away", ex);
+			UseClose();
+		}
+	}
+
+	/// <summary>FullBody's record: what the hands hold from the bag, the gift bag.</summary>
+	public static string RecordHands()
+	{
+		string s = "bag " + state;
+		for (int i = 0; i < 2; i++)
+		{
+			if (held[i] != null)
+			{
+				s += ", " + (Hand)i + " hand item " + held[i].Id + " x" + held[i].Amount;
+			}
+		}
+		return s + (giftBag != null && !giftBag.WasCollected ? ", gift bag " + (giftHeld ? "in the " + giftHand + " hand" : "floating") : "")
+			+ (PresentActive ? ", present open" : "");
+	}
+
 	private static void UseClose()
 	{
+		Watch.ItemCardUp = false;
 		if (infoCard != null && !infoCard.WasCollected)
 		{
 			infoCard.gameObject.SetActive(false);

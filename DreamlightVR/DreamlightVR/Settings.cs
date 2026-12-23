@@ -56,12 +56,30 @@ public partial class Plugin
 	internal static ConfigEntry<float> MenuRepeatDelay, MenuRepeatRate, StickDeadzone;
 
 	// [UI]: screens, panels, prompts, the tool ring and the backpack
-	internal static ConfigEntry<bool> Backpack;
+	internal static ConfigEntry<bool> Backpack, BackpackGainFlight, PickupNote, PresentsInHands;
 	internal static ConfigEntry<float> BackpackItemSize, BackpackFloatDistance, BackpackTakeAllHold, BackpackThrowSpeed, BackpackUseHold, BackpackEatHold;
 	internal static ConfigEntry<float> BackpackCompanionX, BackpackCompanionY, BackpackCompanionZ, BackpackCompanionTurn, BackpackCompanionTilt, BackpackCardOpacity, BackpackSplitPull, BackpackCloudRadius /* BackpackCloudRadius2 */, BackpackCloudBand /* BackpackCloudBand2 */, BackpackCloudPuff /* BackpackCloudPuff2 */, BackpackCloudCount /* BackpackCloudCount2 */, BackpackCloudSpeed /* BackpackCloudSpeed2 */, BackpackCloudLife, BackpackCloudEvery;
-	internal static ConfigEntry<string> BackpackHold, BackpackHoldTurn, BackpackItemsPlace /* BackpackItemsPlace2 */, BackpackItemCard, BackpackCardStyle, BackpackCompanionPlace, BackpackFlyBack, BackpackHoverMotion, BackpackMarkerPlace, BackpackSlotLook /* BackpackSlotLook2 */, BackpackLayout /* BackpackLayout2 */;
+	internal static ConfigEntry<string> BackpackHold, BackpackHoldTurn, BackpackItemsPlace /* BackpackItemsPlace2 */, BackpackItemCard, BackpackCardStyle, BackpackCompanionPlace, BackpackFlyBack, BackpackHoverMotion, BackpackMarkerPlace, NoticeLook, BackpackSlotLook /* BackpackSlotLook2 */, BackpackLayout /* BackpackLayout2 */;
 	internal static ConfigEntry<float> BackpackSlotsPerPage /* BackpackSlotsPerPage4 */, BackpackSlotsPerRow /* BackpackSlotsPerRow3 */, BackpackPanelGap;
-	internal static ConfigEntry<bool> ToolRing, WorldPrompts, VRButtonPictures, TouchMenus, MenuTheater;
+	internal static ConfigEntry<bool> ControllerHints, WatchTimer, Tablet;
+	internal static ConfigEntry<float> TabletWidth, TabletTilt3, TabletGripPalm2, TabletGripAlong2, TabletGripHeight, TabletGripTurn2, WatchSwipeStart, TabletButtonPictures, TabletGrabBelow, TabletGrabLeft, TabletGrabForward, TabletGrabSize;
+	internal static ConfigEntry<bool> ShowTabletZone, TabletBar, TabletAtHip;
+	internal static ConfigEntry<string> FlatHudInPlay;
+	internal static ConfigEntry<float> WatchTimerSize;
+	internal static ConfigEntry<float> ControllerHintSize, PromptPictureSize;
+	internal static ConfigEntry<bool> ToolRing, WorldPrompts, VRButtonPictures, TouchMenus, MenuTheater, Watch, WatchNotes, WatchPickupList;
+	internal static ConfigEntry<string> WatchModel, TestScript, TestOutput;
+	internal static ConfigEntry<bool> TestEnabled;
+	internal static ConfigEntry<float> ArmbandAlong, ArmbandRound, ArmbandLift, ArmbandSize, ArmbandTilt, ArmbandSpin, ArmbandTrackerText, ArmbandEffectFit;
+	internal static ConfigEntry<float> WatchAlong, WatchOut, WatchRound, WatchRoll, WatchTilt, WatchSpin, WatchTwistFollow;
+	internal static ConfigEntry<bool> ChestPhone;
+	internal static ConfigEntry<bool> PhoneCamera, PhoneHologram;
+	internal static ConfigEntry<float> PhoneCameraFps, PhoneCameraFov, PhoneHologramSize;
+	internal static ConfigEntry<float> PhoneHeight, PhoneForward, PhoneSideways, PhoneTilt, PhoneSize, PhoneGripTip, PhoneGripLong, PhoneGripFace, PhoneGripAlong, PhoneGripPalm, PhoneGripUp;
+	internal static ConfigEntry<float> WatchSlideTravel, WatchTapTravel3, WatchTapDwell;
+	internal static ConfigEntry<bool> PointNearTouch, ShowTouchPoint;
+	internal static ConfigEntry<float> TouchHover;
+	internal static ConfigEntry<bool> TapToTrack;
 	internal static ConfigEntry<bool> MenusInFirstPerson, HudOnScreen;
 	internal static ConfigEntry<float> ToolCloudScale /* ToolCloudScale2 */, ToolRingRadius, ToolRingModelSize;
 	internal static ConfigEntry<float> WorldPromptSize, WorldPromptHeight, PromptNear, PromptLookAngle;
@@ -196,6 +214,10 @@ public partial class Plugin
 		NoDepthOfField = camera.Flag("NoDepthOfField", true, "Turn off the game's depth-of-field and motion blur; a blurred background feels wrong in VR.");
 		NoFog = camera.Flag("NoFog", true, "Turn off scene fog and distance haze.");
 
+		Section test = new Section(Config, "Test");
+		TestEnabled = test.Flag("Enabled", false, "(Testing, tools\\test-rig) Run the test script: it stands in for the headset's poses and the controllers, saves pictures of both eyes and logs checks. Off for play.");
+		TestScript = test.Text("Script", "", "(Testing) The test script's file.");
+		TestOutput = test.Text("Output", "", "(Testing) The folder the test pictures go to (a folder per run).");
 		Section diagnostics = new Section(Config, "Diagnostics");
 		PerfLog = diagnostics.Flag("PerfLog", false,
 			"Every 10 s, log the frame rate and the time spent in each part of the mod and in the OpenXR frame calls, to find slowdowns.");
@@ -337,8 +359,71 @@ public partial class Plugin
 			"Reach over a shoulder and grip: your backpack comes into that hand, with your items floating above it (instead of the flat inventory).");
 		BackpackItemSize = ui.Number("BackpackItemSize", 0.06f, "Size of each item floating above the backpack (metres).");
 		BackpackFloatDistance = ui.Number("BackpackFloatDistance", 2f, "A backpack you let go of stays where it is; it goes away when you are this far from it (metres).");
-		// the watch will be a second place for the card
-		BackpackItemCard = ui.Choice("BackpackItemCard", "AboveItem", "The card with the name, values and description of the item your hand is at in the bag: AboveItem = over the item, Off = none.", "AboveItem", "Off");
+		BackpackItemCard = ui.Choice("BackpackItemCard", "AboveItem", "The card with the name, values and description of the item your hand is at in the bag: AboveItem = over the item, Watch = over your watch's face, Off = none.", "AboveItem", "Watch", "Off");
+		Watch = ui.Flag("Watch", true,
+			"A watch on your left wrist: your energy and a quest mark on its screen, bright while you look at it; tap it with your right index finger for the quest you track, slide across it for the active effects.");
+		WatchNotes = ui.Flag("WatchNotes", true, "Notes from the watch: the game's pop-ups (notifications, currency gained, new items) buzz your wrist and rise from the watch when you look at it (a badge counts the ones waiting) instead of showing on the flat screen. Off: the flat pop-ups are back.");
+		Tablet = ui.Flag("Tablet", true, "A tablet at your left hip: grip there with the off hand to take it out, let go and it goes back. Its home screen opens the game's menus (map, quests, duties, collection, events, shop, wardrobe, furniture, mounts, settings), shown on it while you hold it.");
+		TabletWidth = ui.Number("TabletWidth", 0.35f, "The tablet's width (metres; its screen has the game window's shape).");
+		TabletAtHip = ui.Flag("TabletAtHip", true, "The tablet shows at your left hip while you aren't holding it (grip there to take it).");
+		ArmbandTilt = ui.Number("ArmbandTilt", 0f, "The armband slate tipped toward the hand or the elbow, on top of following the forearm's taper (degrees; + its elbow end out).");
+		ArmbandSpin = ui.Number("ArmbandSpin", 0f, "The armband slate turned on its face (degrees; + clockwise).");
+		ArmbandAlong = ui.Number("ArmbandAlong", 0f, "The armband slate moved toward the elbow from 11 cm up the wrist (cm).");
+		ArmbandRound = ui.Number("ArmbandRound", 0f, "The armband slate turned round the forearm from the side the watch's face is on (degrees).");
+		ArmbandLift = ui.Number("ArmbandLift", 1f, "The armband slate's back this far above the outermost skin or cloth under it (cm).");
+		ArmbandSize = ui.Number("ArmbandSize", 1f, "The armband slate's size (1 = 12 x 6.5 cm).");
+		ArmbandTrackerText = ui.Number("ArmbandTrackerText", 1.5f, "The armband's tracker page: the game's quest or duty tracker is scaled whole onto the screen unless its smallest text would get smaller than this (mm, capitals, at slate size 1); then it keeps that size and slides up and down a screen at a time.");
+		ArmbandEffectFit = ui.Number("ArmbandEffectFit", 100f, "The armband's effects page: one of the game's effect entries, scaled whole to this share of the screen (%).");
+		WatchSwipeStart = ui.Number("WatchSwipeStart", 3f, "A slide across the watch may start this far beside its face (cm); a tap must be on the face.");
+		TabletTilt3 = ui.Number("TabletTilt4", 0f, "The held tablet tipped back, more than your own tuning built in (60 degrees, watch40) in your hand (degrees, round its grip point; + its top away from you).");
+		TabletGripPalm2 = ui.Number("TabletGripPalm2", 0f, "Where your hand holds the tablet: its edge moved out of the fist, the way the tablet runs (cm).");
+		TabletGripAlong2 = ui.Number("TabletGripAlong2", 0f, "Where your hand holds the tablet: moved the knuckles' way (cm; + toward its back, away from you).");
+		TabletGripHeight = ui.Number("TabletGripHeight2", 0f, "Where your hand holds the tablet's edge: moved up from your own tuning built in (0.2 of its height below the middle, watch40; share of its height).");
+		TabletGripTurn2 = ui.Number("TabletGripTurn2", 0f, "The held tablet turned round the edge in your hand (degrees).");
+		TabletButtonPictures = ui.Number("TabletButtonPictures", 1.5f, "Our controller button pictures in a menu on the tablet, this much bigger.");
+		TabletGrabBelow = ui.Number("TabletGrabBelow", 0.55f, "Where you grip to take the tablet: this far below your head (metres), so it works seated and standing.");
+		TabletGrabLeft = ui.Number("TabletGrabLeft", 0.20f, "Where you grip to take the tablet: this far left of your head (metres, across the way your body faces).");
+		TabletGrabForward = ui.Number("TabletGrabForward", 0.12f, "Where you grip to take the tablet: this far in front of your head (metres, the way your body faces).");
+		TabletGrabSize = ui.Number("TabletGrabSize", 0.20f, "How near that spot your hand must be to take the tablet (metres).");
+		TabletBar = ui.Flag("TabletBar", true, "Finger buttons on the tablet: under a menu on it, Back, Home and a button for each of the menu's button hints (and the map's zoom), so it needs no controller buttons.");
+		ShowTabletZone = ui.Flag("ShowTabletZone", false, "(Testing) A ring where you grip to take the tablet, gold when your hand is in it.");
+		PointNearTouch = ui.Flag("PointNearTouch", true, "A hand that holds nothing points (index straight, the others closed) within 12 cm of something to touch: the watch face, the tablet, a menu screen.");
+		TouchHover = ui.Number("TouchHover", 1f, "A menu under your fingertip reacts to it (its highlight, its tooltip) only this near the screen (cm); a press is at contact.");
+		TapToTrack = ui.Flag("TapToTrack", true, "A finger tap on a duty, event or collection entry tracks it, as a tap on a quest does (the menu's own Track hint, fired after the tap selects the entry).");
+		ShowTouchPoint = ui.Flag("ShowTouchPoint", false, "(Testing) A bright dot at the exact point each hand touches with (the drawn index fingertip).");
+		WatchTimer = ui.Flag("WatchTimer", true, "A timer the game shows over play (the obstacle course's) is projected above the watch while it runs, instead of on the flat screen. Off: the flat one.");
+		WatchTimerSize = ui.Number("WatchTimerSize", 1f, "Size of the timer projected from the watch (1 = 12 cm wide).");
+		WatchPickupList = ui.Flag("WatchPickupList", true, "Items you gain gather on the watch while your wrist is down; raise it and the list shows (icon, name, +amount, newest first), cleared when you lower it again or tap the watch.");
+		WatchModel = ui.Text("WatchModel2", "51100000", "(Testing) The watch drawn on your wrist: a wrist item's ID, any the game has, worn or not (51100000: the red fitness watch, whose screen the display lies on; any other gets the display floating over it), or Worn (the one you wear, else the Gray Watch).");
+		ChestPhone = ui.Flag("ChestPhone", true, "A phone hangs in front of your chest, its back outward: grip it with either hand to take it, let go and it goes back. Its screen shows the watch's pages, touched with the other index finger; a camera icon opens the game's camera.");
+		PhoneHeight = ui.Number("PhoneHeight", 0f, "The phone on your chest moved up (+) or down (cm).");
+		PhoneForward = ui.Number("PhoneForward", 4f, "The phone this far clear of the front of your chest (whatever you wear there) (cm).");
+		PhoneSideways = ui.Number("PhoneSideways", 0f, "The phone on your chest moved to your right (+) or left (cm).");
+		PhoneTilt = ui.Number("PhoneTilt", 0f, "The phone on your chest tipped with its top out (+) or in (degrees).");
+		PhoneSize = ui.Number("PhoneSize", 1f, "The phone's size (1 = the game's own phone model, as the character's hand holds it).");
+		// (watch51: new keys for the new hold; the watch50 PhoneGrip* keys are no longer read)
+		PhoneGripTip = ui.Number("PhoneHoldTip", 0f, "The held phone tipped back, its top away from you (degrees).");
+		PhoneGripLong = ui.Number("PhoneHoldLong", 0f, "The held phone turned round its long side (degrees).");
+		PhoneGripFace = ui.Number("PhoneHoldFace", 0f, "The held phone turned on its face (degrees).");
+		PhoneGripAlong = ui.Number("PhoneHoldAlong", 0f, "The held phone moved along your fingers, toward the fingertips (+) (cm).");
+		PhoneGripPalm = ui.Number("PhoneHoldPalm", 0f, "The held phone moved away from your palm (+) or into it (cm).");
+		PhoneGripUp = ui.Number("PhoneHoldUp", 0f, "The held phone moved up toward your thumb (+) or down in your hand (cm).");
+		PhoneCamera = ui.Flag("PhoneCamera", true, "The camera icon on the held phone opens the camera in the phone itself: its screen is the viewfinder, you stay in your own view, and the pictures still go the game's way (saved, photo tasks counted). Off: the game's own camera (its view, its menu).");
+		PhoneCameraFps = ui.Number("PhoneCameraFps", 30f, "The phone camera's viewfinder: pictures a second at most (it only draws while the camera is open).");
+		PhoneCameraFov = ui.Number("PhoneCameraFov", 60f, "The phone camera's lens: how much it sees, top to bottom of a wide picture (degrees).");
+		PhoneHologram = ui.Flag("PhoneHologram", false, "The phone camera's bigger view: the live picture as a hologram over the phone (also its button on the screen).");
+		PhoneHologramSize = ui.Number("PhoneHologramSize", 2.5f, "The phone camera's hologram: its size against the picture on the phone's screen.");
+		WatchTwistFollow = ui.Number("WatchTwistFollow", 100f, "How much of the forearm's twist the watch turns with (%: 0 = none, 100 = as the drawn forearm, up to 200 = more).");
+		WatchAlong = ui.Number("WatchAlong2", 1f, "The watch moved along the forearm (cm; + towards the hand).");
+		WatchOut = ui.Number("WatchOut", 0f, "The watch moved out from the forearm (cm; + away from the skin).");
+		WatchRound = ui.Number("WatchRound", 0f, "The watch moved round the forearm (cm; + towards its 12 o'clock).");
+		WatchRoll = ui.Number("WatchRoll", 0f, "The watch turned round the forearm (degrees), to bring its face towards you.");
+		WatchTilt = ui.Number("WatchTilt2", 4f, "The watch tipped towards the hand or the elbow (degrees; + the face towards the hand).");
+		WatchSpin = ui.Number("WatchSpin2", -4f, "The watch turned on its face (degrees; + clockwise).");
+		WatchSlideTravel = ui.Number("WatchSlideTravel", 1.2f, "A finger on the face sliding this far sideways turns the page (cm).");
+		WatchTapTravel3 = ui.Number("WatchTapTravel3", 1.0f, "A tap moves at most this far sideways on the face (cm).");
+		WatchTapDwell = ui.Number("WatchTapDwell", 0.12f, "A finger resting this long on the face is a tap, fired while it is still there; a quicker one fires as it lifts (seconds).");
+		NoticeLook = ui.Choice("NoticeLook", "Toast", "What notices (the backpack's \"no\") sit on: Toast = the game's own notice band (blue, gold lines), Cloud = the tool wheel's purple cloud.", "Toast", "Cloud");
 		BackpackCardStyle = ui.Choice("BackpackCardStyle", "Collectible", "The item card's look: Collectible = a band with the item's kind over a deep blue face, Art = a window with the item's inventory picture over it.", "Collectible", "Art");
 		BackpackCompanionPlace = ui.Choice("BackpackCompanionPlace", "Lower", "Where the companion's slots are: Lower = under the items with a gap around the bag's handle (to grab it), Handle = at the handle's height, Left / Right = a column beside the items.", "Lower", "Handle", "Left", "Right");
 		BackpackCompanionX = ui.Number("BackpackCompanionX", 0f, "The companion's slots moved to your right (cm; - to your left), from where BackpackCompanionPlace puts them.");
@@ -346,6 +431,9 @@ public partial class Plugin
 		BackpackCompanionZ = ui.Number("BackpackCompanionZ", 0f, "The companion's slots moved towards you (cm; - away).");
 		BackpackCompanionTurn = ui.Number("BackpackCompanionTurn", 0f, "The companion's slots face you, then turned this much more (degrees; + to your right).");
 		BackpackCompanionTilt = ui.Number("BackpackCompanionTilt", 0f, "The companion's slots tipped (degrees; + their top away from you).");
+		BackpackGainFlight = ui.Flag("BackpackGainFlight", true, "Items you gain (picked up, harvested, fished, given...) fly from your hand over your shoulder into the backpack, with a light buzz.");
+		PresentsInHands = ui.Flag("PresentsInHands", true, "Presents (clothing bags, chests, gifts) open in your hands instead of the game's present menu: the items come out in front of you; hold a piece against your chest to put it on, let go to put it away. Off: the game's menu.");
+		PickupNote = ui.Flag("PickupNote", true, "A note where an item you gain came from: its icon, name and +amount, facing you for 1.5 s.");
 		BackpackFlyBack = ui.Choice("BackpackFlyBack", "Ball", "A bag left behind when you walk away goes back to your back: Ball = it shrinks to a small ball and flies over your shoulder, Bag = the whole bag flies back in an arc.", "Ball", "Bag");
 		BackpackCardOpacity = ui.Number("BackpackCardOpacity", 0.7f, "How solid the item card is (0 = see-through, 1 = solid); its texts and pictures stay solid.");
 		BackpackSplitPull = ui.Number("BackpackSplitPull", 0.4f, "Splitting a stack (grip at a held stack with your other hand and pull apart): this far apart (metres, from where you gripped) takes all but one.");
@@ -384,8 +472,16 @@ public partial class Plugin
 		WorldPromptHeight = ui.Number("WorldPromptHeight", 0.3f, "How far above the top of their object prompts float (game units).");
 		PromptNear = ui.Number("PromptNear", 4f, "Prompts appear for things within this distance of your character (game units)...");
 		PromptLookAngle = ui.Number("PromptLookAngle", 10f, "...or when your gaze is within this angle of them (degrees).");
+		PromptPictureSize = ui.Number("PromptPictureSize", 1.8f,
+			"How much bigger the button pictures on prompts in the world are drawn than the game draws them (1 = the game's size).");
+		ControllerHints = ui.Flag("ControllerHints", true,
+			"The HUD's button hints (dismount, dive, rise, sprint, salvage, mount and boat controls) float beside the controller that has the button, not on the screen.");
+		ControllerHintSize = ui.Number("ControllerHintSize", 1f, "Size of the hints beside the controllers (1 = a 2.6 cm high row).");
 		VRButtonPictures = ui.Flag("VRButtonPictures", true,
 			"Button prompts show the VR controller's own buttons (Steam Frame, or Quest / Index) that do the action right now. Off = the game's Xbox pictures.");
+		FlatHudInPlay = ui.Choice("FlatHudInPlay2", "Hidden",
+			"The flat HUD screen in front of you during play (no menu open). Hidden: not drawn; the watch, hints, notes and timer still work, menus and pop-ups still come up within reach, and the screen comes back for a tutorial or message the game puts up.",
+			"Shown", "Hidden");
 		UIDistance = ui.Number("Distance", 1.6f, "Distance of the HUD screen shown when no menu is open (metres).");
 		UIWidth = ui.Number("Width", 1.6f, "Width of the HUD screen (metres).");
 		UIHeightOffset = ui.Number("HeightOffset", -0.1f, "Height of the HUD screen relative to your eyes (metres).");

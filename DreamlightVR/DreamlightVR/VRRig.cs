@@ -45,6 +45,10 @@ internal class VRRig
 	/// <summary>Raised every frame once the eyes and hands are placed (before the frame is drawn).</summary>
 	public static event System.Action PoseUpdated;
 
+	/// <summary>The view was recentred (and the floor maybe taken again): things placed in front of you are placed
+	/// again from the head (ScreenPlace).</summary>
+	public static event System.Action Recentred;
+
 	public Transform MainHand => RightHand;
 	public Transform OffHand => LeftHand;
 	public Transform MainAim => RightAim;
@@ -272,19 +276,27 @@ internal class VRRig
 			t = PerfDiag.Now;
 			Eyes.Check();
 			FlatCamera.Silence(Game.GameCam);
-			Eyes.SetCullingMask(UiPass.EyeMask(this, FlatCamera.SceneMask()));
+			// (never the phone camera's selfie head)
+			Eyes.SetCullingMask(UiPass.EyeMask(this, FlatCamera.SceneMask()) & ~PhoneCamera.HiddenFromEyes);
 			MenuTheater.ApplyEyes(this);
 			PerfDiag.Named("pose: eye cameras", t);
 			t = PerfDiag.Now;
 			ReadPoses();
+			TestRig.Pose(this);
 			Place();
 			Eyes.UpdateProjection(S);
 			PerfDiag.Named("pose: UpdatePoses (incl. xrWaitFrame)", t);
 			Game.ReadAim(this);
 			HeadAudio.Follow(this);
+			// the held phone in its hand before the fingers close on it
+			ChestPhone.BeforeFingers();
 			Fingers.Apply();
 			FullBody.CopyPose();
 			RaisePoseUpdated();
+			// after the drawn body's arms are posed (FullBody.Pose, on PoseUpdated): the phone at the chest, then the
+			// pages on its screen or over the watch
+			ChestPhone.AfterPose();
+			Watch.AfterPose();
 		}
 		catch (System.Exception ex)
 		{
@@ -392,6 +404,12 @@ internal class VRRig
 			wasSeated = Plugin.Seated.Value;
 			RequestRecenter(full: true);
 		}
+		if (OwnXR.TakeSpaceChange())
+		{
+			// SteamVR moved the room (a recentre, a new floor or play area): centre and floor taken again
+			Plugin.L.LogInfo("Recentre: the OpenXR room changed (reference space change), the view and the floor taken again");
+			RequestRecenter(full: true);
+		}
 		if (centreWanted && TrackingValid)
 		{
 			centreWanted = false;
@@ -403,6 +421,14 @@ internal class VRRig
 				TakeFloor();
 			}
 			Plugin.L.LogInfo("Recentred (facing " + centreYaw.ToString("F1") + " degrees in the room)");
+			try
+			{
+				Recentred?.Invoke();
+			}
+			catch (System.Exception ex)
+			{
+				Plugin.L.LogWarning("Recentred: " + ex.Message);
+			}
 		}
 		float s = ViewAnchor.Scale;
 		if (!Mathf.Approximately(Holder.localScale.x, s))

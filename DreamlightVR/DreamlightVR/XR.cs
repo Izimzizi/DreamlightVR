@@ -41,21 +41,28 @@ internal static class XR
 	/// <summary>Hands the drawn eye textures to the bridge, which submits them on the render thread.</summary>
 	public static void Submit(IntPtr left, IntPtr right) => OwnXR.Submit(left, right);
 
-	public static float Trigger(int hand) => OwnXR.Trigger(hand);
+	public static float Trigger(int hand) => TestRig.Trigger(hand) ?? OwnXR.Trigger(hand);
 
-	public static float Grip(int hand) => OwnXR.Grip(hand);
+	public static float Grip(int hand) => TestRig.Grip(hand) ?? OwnXR.Grip(hand);
 
 	public static bool TriggerTouch(int hand, out bool has) => OwnXR.TriggerTouch(hand, out has);
 
 	public static bool ThumbTouch(int hand, out bool has) => OwnXR.ThumbTouch(hand, out has);
 
-	public static bool Primary(int hand) => OwnXR.Primary(hand);
+	public static bool Primary(int hand) => TestRig.Primary(hand) ?? OwnXR.Primary(hand);
 
-	public static bool Secondary(int hand) => OwnXR.Secondary(hand);
+	public static bool Secondary(int hand) => TestRig.Secondary(hand) ?? OwnXR.Secondary(hand);
 
-	public static bool StickClick(int hand) => OwnXR.StickClick(hand);
+	public static bool StickClick(int hand) => TestRig.StickClick(hand) ?? OwnXR.StickClick(hand);
 
-	public static void Stick(int hand, out float x, out float y) => OwnXR.Stick(hand, out x, out y);
+	public static void Stick(int hand, out float x, out float y)
+	{
+		// (the test rig's stick while a test script runs)
+		if (!TestRig.Stick(hand, out x, out y))
+		{
+			OwnXR.Stick(hand, out x, out y);
+		}
+	}
 
 	public static void Haptic(int hand, float amplitude, float seconds) => OwnXR.Haptic(hand, amplitude, seconds);
 }

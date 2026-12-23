@@ -193,6 +193,7 @@ internal static class VrScreen
 		try
 		{
 			Resume();
+			PhoneCamera.CameraBegin(cam);
 			if (!IsPlain(cam))
 			{
 				return;
@@ -216,6 +217,7 @@ internal static class VrScreen
 		try
 		{
 			Resume();
+			PhoneCamera.CameraEnd(cam);
 		}
 		catch
 		{

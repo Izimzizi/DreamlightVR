@@ -202,6 +202,8 @@ internal static class Layouts
 		E("[UI] Crafting", "Track", El.View),
 		E("[UI] Crafting", "Reset Filters", El.View),
 		E("[UI] Menus In MenuNav", "Track", El.View),
+		// the game's own hint for Track in these menus (the duties list) shows A: A tracks too, as there
+		E("[UI] Menus In MenuNav", "Track", El.A),
 		E("[UI] Menus In MenuNav", "Reset Filters", El.View),
 		E("[UI] Wardrobe", "Mark Item/Recipe", El.Y),
 		E("[UI] Wardrobe", "ShowPetSettings", El.Y),

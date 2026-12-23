@@ -39,9 +39,17 @@ internal static partial class Backpack
 	/// <summary>The bag is out (in a hand or left in the world).</summary>
 	public static bool Out => state != State.Away;
 
+	/// <summary>That hand holds an item from the bag (also with the bag put away).</summary>
+	public static bool HandHolds(Hand h) => held[(int)h] != null;
+
 	/// <summary>That hand's grip and trigger belong to the bag: it holds it, or it is near the bag left in the world.</summary>
 	public static bool OwnsHand(Hand h)
 	{
+		// a present open in your hands (Backpack.Present.cs) has both
+		if (PresentActive)
+		{
+			return true;
+		}
 		if (state == State.InHand && h == holder)
 		{
 			return true;
@@ -110,7 +118,7 @@ internal static partial class Backpack
 	{
 		try
 		{
-			CloudClose();
+			CloudClose(true);
 		}
 		catch (Exception ex)
 		{
@@ -181,14 +189,15 @@ internal static partial class Backpack
 		hangAt = Vector3.Lerp(flyFrom, to, e) + Vector3.up * (Mathf.Sin(t * Mathf.PI) * 0.3f * VRRig.S);
 	}
 
-	private static void PutAway()
+	// keepHeld: items in your hands stay there (over the shoulder, flown back); a menu or a failure takes them back
+	private static void PutAway(bool keepHeld = false)
 	{
 		bool was = state != State.Away;
 		flyStart = -1f;
 		state = State.Away;
 		try
 		{
-			CloudClose();
+			CloudClose(keepHeld);
 		}
 		catch (Exception ex)
 		{
@@ -219,13 +228,19 @@ internal static partial class Backpack
 	public static void Tick()
 	{
 		WarmTick();
+		GainTick();
+		PresentTick();
 		if (state == State.Away)
 		{
 			ModelTick();
+			AwayHeldTick();
 			return;
 		}
 		VRRig rig = VRRig.I;
-		if (!Active || rig == null || !rig.TrackingValid || root == null || root.WasCollected || Game.InMenu)
+		// (the game's task for a use from the bag, eating or opening a clothing bag, switches your walking off, which
+		// counts as a menu: that doesn't put the bag away, nor does a present from it: Backpack.Present.cs)
+		bool menu = Game.InMenu && !PresentActive && Time.unscaledTime - lastUseAt > 8f;
+		if (!Active || rig == null || !rig.TrackingValid || root == null || root.WasCollected || menu)
 		{
 			PutAway();
 			return;
@@ -266,7 +281,7 @@ internal static partial class Backpack
 					if (Gestures.AtShoulder(holder))
 					{
 						Controls.Haptic(holder, 0.4f, 0.05f);
-						PutAway();
+						PutAway(true);
 						return;
 					}
 					state = State.Left;
@@ -279,8 +294,8 @@ internal static partial class Backpack
 			{
 				foreach (Hand h in new[] { Hand.Main, Hand.Off })
 				{
-					// a hand that holds an item or is at one takes that, not the bag
-					if (flyStart < 0f && Controls.Pressed(h, Btn.Grip) && NearBag(h) && !UsesHand(h))
+					// a hand that holds an item or is at one takes that, not the bag (nor while a present from it is out)
+					if (!PresentActive && flyStart < 0f && Controls.Pressed(h, Btn.Grip) && NearBag(h) && !UsesHand(h))
 					{
 						Hold(h);
 						Controls.Haptic(h, 0.4f, 0.05f);
@@ -298,13 +313,17 @@ internal static partial class Backpack
 					{
 						Controls.Haptic(Hand.Main, 0.15f, 0.03f);
 						Controls.Haptic(Hand.Off, 0.15f, 0.03f);
-						PutAway();
+						PutAway(true);
 					}
 					return;
 				}
 			}
-			CloudTick();
-			UseTick();
+			// a present from the bag has your hands and the bag's items step back (Backpack.Present.cs)
+			if (!PresentActive)
+			{
+				CloudTick();
+				UseTick();
+			}
 		}
 		catch (Exception ex)
 		{
@@ -319,6 +338,18 @@ internal static partial class Backpack
 		WarmTick();
 		if (state == State.Away || root == null || root.WasCollected)
 		{
+			// items still in your hands with the bag away (or flying over the shoulder into it)
+			if (state == State.Away && (held[0] != null || held[1] != null || flying.Count > 0))
+			{
+				try
+				{
+					UsePlace();
+				}
+				catch (Exception ex)
+				{
+					Warn("place held", ex);
+				}
+			}
 			return;
 		}
 		try

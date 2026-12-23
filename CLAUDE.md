@@ -47,6 +47,8 @@ Every install costs the user a headset session, so builds are few and each one a
 - Don't guess. When a fix depends on data you don't have (runtime meshes, poses, skin weights, what the user sees),
   record that data first (log or file dump) and fix from it, the way `Test builds` above says. Never ship
   a guessed fix alongside, and never chain guess-and-test rounds: they waste the user's time and tokens.
+- VR UI follows the game's own flat UI: `docs/DESIGN_LANGUAGE.md` is the single source (palette, fonts, frames,
+  components, motion). One design language in one place (`UiLook`), shared settings; no colour outside that palette.
 - Releases happen only when the user says so: build the zip, the user tests that exact zip, then a draft
   GitHub release with it (CONTRIBUTING.md > Releasing). Versions are our own semver, set only in
   `Plugin.Version`.

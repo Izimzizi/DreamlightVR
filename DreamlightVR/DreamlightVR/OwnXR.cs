@@ -668,11 +668,37 @@ internal static unsafe partial class OwnXR
 						running = false;
 						break;
 					case XrT.TypeEventReferenceSpaceChangePending:
-						Log("reference space change pending (re-centred in SteamVR?)");
+						SpaceChanged((byte*)e);
 						break;
 				}
 			}
 		}
+	}
+
+	// XrEventDataReferenceSpaceChangePending: session at 16, referenceSpaceType at 24 (1 view, 2 local, 3 stage),
+	// changeTime at 32, poseValid at 40, poseInPreviousSpace at 44 (orientation x y z w, then position x y z)
+	private static volatile bool spaceChanged;
+
+	private static void SpaceChanged(byte* e)
+	{
+		int type = *(int*)(e + 24);
+		int valid = *(int*)(e + 40);
+		float* q = (float*)(e + 44);
+		Log("reference space change pending: " + (type == 1 ? "view" : type == 2 ? "local" : type == 3 ? "stage" : type.ToString()) + " space"
+			+ (valid != 0 ? ", the new origin in the old space: position (" + q[4].ToString("F3") + ", " + q[5].ToString("F3") + ", " + q[6].ToString("F3")
+				+ ") m, turn (" + q[0].ToString("F3") + ", " + q[1].ToString("F3") + ", " + q[2].ToString("F3") + ", " + q[3].ToString("F3") + ")" : ", no pose given"));
+		spaceChanged = true;
+	}
+
+	/// <summary>The runtime moved a reference space since the last call (VRRig: recentre and take the floor again).</summary>
+	public static bool TakeSpaceChange()
+	{
+		if (!spaceChanged)
+		{
+			return false;
+		}
+		spaceChanged = false;
+		return true;
 	}
 
 	private static void OnSessionState(int state)

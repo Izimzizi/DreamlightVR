@@ -114,7 +114,6 @@ internal static partial class Backpack
 	private static readonly Spot[] dropAt = new Spot[2];
 	private static readonly bool[] tabArmed = { true, true };
 	private static Material discMat;
-	private static TMP_FontAsset font;
 	private static IntPtr dispatcherHooked;
 
 	// spacing of the spots, in item sizes
@@ -309,11 +308,20 @@ internal static partial class Backpack
 		hovered = null;
 	}
 
-	private static void CloudClose()
+	private static void CloudClose(bool keepHeld = false)
 	{
-		UseClose();
+		keepHeld &= held[0] != null || held[1] != null || flying.Count > 0;
+		if (!keepHeld)
+		{
+			UseClose();
+		}
 		ClearCloud();
 		TipDots(false);
+		if (keepHeld)
+		{
+			// the held items' models keep their prefabs and icons loaded; let go at the next close
+			return;
+		}
 		foreach (Loaded l in prefabs.Values)
 		{
 			try
@@ -511,7 +519,7 @@ internal static partial class Backpack
 			t.Back = Quad(t.T, "Back", new Vector2(TabD, TabD), new Color(1f, 1f, 1f, 0.55f));
 			// dark and bold on the light disc, drawn after it
 			TextMeshPro num = Text(t.T, (i + 1).ToString(), 0.15f, new Vector2(TabD, TabD), Vector3.back * 0.001f);
-			num.color = new Color(0.12f, 0.1f, 0.22f, 1f);
+			num.color = UiLook.BandInk;
 			num.fontStyle = FontStyles.Bold;
 			num.fontMaterial.renderQueue = t.Back.material.renderQueue + 1;
 			tabs.Add(t);
@@ -777,6 +785,34 @@ internal static partial class Backpack
 		}
 		if (!any)
 		{
+			// no plain meshes: skinned ones (clothing), baked in their bind pose from a hidden copy of the prefab (as
+			// the bag's own model: Backpack.Model.cs), with their own materials
+			GameObject hide = new GameObject("VR_ItemTemp");
+			hide.SetActive(false);
+			try
+			{
+				Transform src = UnityEngine.Object.Instantiate(prefab, hide.transform).transform;
+				Quaternion inv = Quaternion.Inverse(src.rotation);
+				foreach (SkinnedMeshRenderer sr in src.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+				{
+					if (sr == null || sr.sharedMesh == null || IsLowerLod(sr))
+					{
+						continue;
+					}
+					Mesh baked = new Mesh();
+					sr.BakeMesh(baked, true);
+					baked.name = sr.sharedMesh.name;
+					Matrix4x4 rel = Matrix4x4.TRS(inv * (sr.transform.position - src.position), inv * sr.transform.rotation, Vector3.one);
+					AddMesh(body.transform, baked, sr.sharedMaterials, rel, ref b, ref any);
+				}
+			}
+			finally
+			{
+				UnityEngine.Object.Destroy(hide);
+			}
+		}
+		if (!any)
+		{
 			UnityEngine.Object.Destroy(inner);
 			return null;
 		}
@@ -799,7 +835,7 @@ internal static partial class Backpack
 	}
 
 	// a "_LOD1" / "_LOD2" copy with an LOD0 next to it
-	private static bool IsLowerLod(MeshRenderer mr)
+	private static bool IsLowerLod(Renderer mr)
 	{
 		string n = mr.name;
 		int at = n.IndexOf("LOD", StringComparison.OrdinalIgnoreCase);
@@ -1379,43 +1415,5 @@ internal static partial class Backpack
 		}
 	}
 
-	private static TextMeshPro Text(Transform parent, string s, float fontSize, Vector2 box, Vector3 at)
-	{
-		GameObject g = new GameObject("Text");
-		g.layer = UiPass.Layer;
-		g.transform.SetParent(parent, false);
-		g.transform.localPosition = at;
-		TextMeshPro t = g.AddComponent<TextMeshPro>();
-		t.rectTransform.sizeDelta = box;
-		t.text = s;
-		t.fontSize = fontSize;
-		t.alignment = TextAlignmentOptions.Center;
-		t.color = Color.white;
-		t.enableWordWrapping = false;
-		t.overflowMode = TextOverflowModes.Overflow;
-		TMP_FontAsset f = Font();
-		if (f != null)
-		{
-			t.font = f;
-		}
-		return t;
-	}
-
-	// the game's own font (a new text has none)
-	private static TMP_FontAsset Font()
-	{
-		if (font != null && !font.WasCollected)
-		{
-			return font;
-		}
-		foreach (TMP_Text t in UnityEngine.Object.FindObjectsByType<TMP_Text>(FindObjectsSortMode.None))
-		{
-			if (t != null && t.font != null)
-			{
-				font = t.font;
-				break;
-			}
-		}
-		return font;
-	}
+	private static TextMeshPro Text(Transform parent, string s, float fontSize, Vector2 box, Vector3 at) => UiLook.Text(parent, s, fontSize, box, at);
 }

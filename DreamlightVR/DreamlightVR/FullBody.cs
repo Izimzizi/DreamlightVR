@@ -43,7 +43,7 @@ namespace DreamlightVR;
 // (local rotation (-x, -y, z, w), position (x, y, -z)).
 // The clone's body turns on its own, smoothly after your headset (the game's character snaps round in steps).
 // An outfit change (the game rebuilds its meshes) or a new character rebuilds the clone (checked once a second).
-internal static class FullBody
+internal static partial class FullBody
 {
 	private sealed class Arm
 	{
@@ -227,6 +227,33 @@ internal static class FullBody
 		return true;
 	}
 
+	/// <summary>The test rig: the drawn index tip of that side's hand (not the one nearest a point).</summary>
+	internal static bool IndexTipOf(bool left, out Vector3 tip)
+	{
+		tip = default;
+		Arm a = left ? armL : armR;
+		Vector3[] ends = HandsOn && a != null && a.Hand != null ? FingerEnds(a) : null;
+		if (ends == null)
+		{
+			return false;
+		}
+		tip = ends[1];
+		return true;
+	}
+
+	/// <summary>The drawn hand bone on that side and its forearm's twist bone (the forearm if it has none), with the
+	/// hand's long axis (wrist to knuckles) and its thumb side in the hand bone's own space (from where the finger
+	/// bases sit); false when the hands aren't drawn or not measured.</summary>
+	public static bool DrawnHand(bool left, out Transform hand, out Transform twist, out Vector3 knuckles, out Vector3 thumb)
+	{
+		Arm a = left ? armL : armR;
+		hand = HandsOn && a != null && a.Hand != null && !a.Hand.WasCollected ? a.Hand : null;
+		twist = a == null ? null : a.Twist.Count > 0 && a.Twist[0] != null ? a.Twist[0] : a.Lower;
+		knuckles = a != null ? a.Knuckles : Vector3.left;
+		thumb = a != null ? a.Thumb : Vector3.up;
+		return hand != null && a.HasThumb;
+	}
+
 	private static Arm Nearest(Vector3 controller) =>
 		(armL.Hand.position - controller).sqrMagnitude <= (armR.Hand.position - controller).sqrMagnitude ? armL : armR;
 
@@ -344,6 +371,7 @@ internal static class FullBody
 			}
 			return;
 		}
+		RecordTick();
 		if (Time.unscaledTime < checkAt)
 		{
 			return;
@@ -359,9 +387,14 @@ internal static class FullBody
 			if (!built || sig != signature)
 			{
 				LogRebuild();
+				RecordArms("before");
 				Destroy(null);
 				signature = sig;
 				Build();
+				if (built)
+				{
+					RecordBuilt();
+				}
 			}
 		}
 		catch (Exception ex)
@@ -715,6 +748,8 @@ internal static class FullBody
 			+ ", fingers " + armL.OtherFingers.Count + " / " + armR.OtherFingers.Count + ", thumb " + (armL.HasThumb ? "L" : "-") + (armR.HasThumb ? "R" : "-")
 			+ ", eyes " + (gameEyeL != null && gameEyeR != null ? "yes" : "no") + ", body turn " + (gameBody != null ? gameBody.name : "-")
 			+ "; built in a menu " + Game.InMenu + ", cutscene " + Game.CutsceneOn + ", equipped " + EquippedName());
+		SleeveRecord();
+		Builds++;
 	}
 
 	// The rig has one bone for the middle, ring and little fingers (Finger2) beside the index (Finger1); some skin
@@ -727,8 +762,10 @@ internal static class FullBody
 	public static bool FingersSplit => On && built && ownMeshes.Count > 0;
 
 	// The index fingertip of each drawn hand (0 left, 1 right), from its skin: the vertices that move mostly with the
-	// index's last skinned joint (Finger12 if the mesh is skinned to it, else Finger11), in that joint's space; the
-	// tip is the middle of the furthest of them along the finger (within 4 mm of the furthest one).
+	// index's two outer joints (Finger11 and Finger12, the tip's own when the skin has it), in the bind poses of the
+	// mesh as measured; the tip is the middle of the furthest of them along the finger (within 4 mm of the furthest
+	// one), kept in the outermost of those joints' space so it follows the finger as it curls. (watch31's records: the
+	// tip from Finger11's vertices alone sat 1.1 to 2.6 cm short of the skin's furthest point along the finger.)
 	private static readonly Transform[] tipBone = new Transform[2];
 	private static readonly Vector3[] tipLocal = new Vector3[2];
 	private static readonly int[] tipVerts = new int[2];
@@ -740,57 +777,59 @@ internal static class FullBody
 		{
 			for (int side = 0; side < 2; side++)
 			{
-				for (int c = 2; c >= 1; c--)
+				int k1 = slot[side, 0, 1], k2 = slot[side, 0, 2];
+				if (k1 < 0 || cb[k1] == null || bpose == null)
 				{
-					int k = slot[side, 0, c];
-					if (k < 0 || cb[k] == null)
-					{
-						continue;
-					}
-					List<Vector3> pts = new List<Vector3>();
-					for (int v = 0; v < bw.Length && v < vpos.Length; v++)
-					{
-						if (Strongest(bw[v]) == k)
-						{
-							pts.Add(bpose != null ? bpose[k].MultiplyPoint3x4(vpos[v]) : cb[k].InverseTransformPoint(rt.TransformPoint(vpos[v])));
-						}
-					}
-					if (pts.Count < 10)
-					{
-						continue;
-					}
-					if (pts.Count > tipVerts[side])
-					{
-						Vector3 sum = Vector3.zero;
-						foreach (Vector3 q in pts)
-						{
-							sum += q;
-						}
-						// along the finger: from the joint to the middle of its skin
-						Vector3 along = (sum / pts.Count).normalized;
-						float far = float.MinValue;
-						foreach (Vector3 q in pts)
-						{
-							far = Mathf.Max(far, Vector3.Dot(q, along));
-						}
-						Vector3 end = Vector3.zero;
-						int n = 0;
-						foreach (Vector3 q in pts)
-						{
-							if (Vector3.Dot(q, along) > far - 0.004f)
-							{
-								end += q;
-								n++;
-							}
-						}
-						tipBone[side] = cb[k];
-						tipLocal[side] = end / n;
-						tipVerts[side] = pts.Count;
-						Plugin.L.LogInfo("Fingertip from the mesh (" + piece + "): " + (side == 0 ? "left" : "right") + " index tip " + tipLocal[side].ToString("F3")
-							+ " in " + cb[k].name + "'s space (" + pts.Count + " vertices on it, " + n + " at the far end, " + (bpose != null ? "bind pose" : "measured") + ")");
-					}
-					break;
+					continue;
 				}
+				// the mesh-space points of the skin on the index's outer joints
+				List<Vector3> pts = new List<Vector3>();
+				int on2 = 0;
+				for (int v = 0; v < bw.Length && v < vpos.Length; v++)
+				{
+					int b = Strongest(bw[v]);
+					if (b == k1 || (k2 >= 0 && b == k2))
+					{
+						pts.Add(vpos[v]);
+						on2 += b == k2 ? 1 : 0;
+					}
+				}
+				if (pts.Count < 10 || pts.Count <= tipVerts[side])
+				{
+					continue;
+				}
+				int kb = k2 >= 0 && cb[k2] != null && on2 > 0 ? k2 : k1;
+				Vector3 joint = bpose[k1].inverse.MultiplyPoint3x4(Vector3.zero);
+				Vector3 sum = Vector3.zero;
+				foreach (Vector3 q in pts)
+				{
+					sum += q;
+				}
+				// along the finger: from its middle joint to the middle of its skin
+				Vector3 along = (sum / pts.Count - joint).normalized;
+				float far = float.MinValue;
+				foreach (Vector3 q in pts)
+				{
+					far = Mathf.Max(far, Vector3.Dot(q - joint, along));
+				}
+				Vector3 end = Vector3.zero;
+				int n = 0;
+				foreach (Vector3 q in pts)
+				{
+					if (Vector3.Dot(q - joint, along) > far - 0.004f)
+					{
+						end += q;
+						n++;
+					}
+				}
+				end /= n;
+				tipBone[side] = cb[kb];
+				tipLocal[side] = bpose[kb].MultiplyPoint3x4(end);
+				tipVerts[side] = pts.Count;
+				tipSkin[side] = rt.GetComponent<SkinnedMeshRenderer>();
+				Plugin.L.LogInfo("Fingertip from the mesh (" + piece + "): " + (side == 0 ? "left" : "right") + " index tip " + tipLocal[side].ToString("F3")
+					+ " in " + cb[kb].name + "'s space (" + pts.Count + " vertices on " + cb[k1].name + (k2 >= 0 && cb[k2] != null ? " and " + cb[k2].name + " (" + on2 + ")" : "") + ", " + n
+					+ " at the far end, " + (far * 100f).ToString("F1") + " cm from " + cb[k1].name + "'s joint)");
 			}
 		}
 		catch (Exception ex)
@@ -899,10 +938,14 @@ internal static class FullBody
 					continue;
 				}
 				// each finger's line (its 3 joints and the tip past them) in the vertices' space: the mesh as modelled
-				// (bind poses) or as baked now (the clone's bones)
+				// (bind poses), or as baked (the bind poses of the pose it was baked in, Measure). Not the clone's bones
+				// as they are now: the bake puts the hands at rest and gives them back after it (watch25), so the bones
+				// no longer match the baked vertices, and the index tip measured that way sat 3 to 4 cm past the drawn
+				// fingertip (watch25-29 logs: (-0.061, 0.030, -0.029) in Finger11's space against (-0.042, -0.006,
+				// -0.017) before, up to (0.069, 0.560, 0.485) built in play)
 				Vector3[,,] line = new Vector3[2, 2, 4];
 				bool[] hasLine = new bool[2];
-				Il2CppStructArray<Matrix4x4> bpose = measured != null ? null : m.bindposes;
+				Il2CppStructArray<Matrix4x4> bpose = measured != null ? measured.bindposes : m.bindposes;
 				Transform rt = p.Dst.transform;
 				Il2CppReferenceArray<Transform> cb = p.Dst.bones;
 				for (int side = 0; side < 2; side++)
@@ -1759,12 +1802,29 @@ internal static class FullBody
 			bones[i] = arr[i];
 		}
 		Transform rt = d.transform;
+		// the hands and feet in their rest place while the shape is baked: in play the game's hand bones are where
+		// HeldItem last put them (at your controllers: 0.6-0.8 m from the forearm, the rest is 0.283), and a bake then
+		// froze a stretched wrist into the copy's mesh; built in a menu (the wardrobe) they were at rest, so that build
+		// was right (watch24's record: "measured ... fore 0.611" after a present's equip, 0.283 after the wardrobe)
+		List<(Transform t, Vector3 p, Quaternion r)> ends = RestEnds(d, bones);
 		Mesh baseM = new Mesh();
-		d.BakeMesh(baseM, true);
+		try
+		{
+			d.BakeMesh(baseM, true);
+		}
+		finally
+		{
+			// (given back after the weights are measured below too)
+		}
 		Vector3[] v0 = baseM.vertices;
 		int n = v0.Length;
 		if (n == 0)
 		{
+			foreach ((Transform t, Vector3 p, Quaternion r) in ends)
+			{
+				t.localPosition = p;
+				t.localRotation = r;
+			}
 			UnityEngine.Object.Destroy(baseM);
 			how = "nothing baked";
 			return false;
@@ -1832,6 +1892,17 @@ internal static class FullBody
 			}
 		}
 		UnityEngine.Object.Destroy(tmp);
+		Matrix4x4 rlAt = rt.localToWorldMatrix;
+		Il2CppStructArray<Matrix4x4> bindAt = new Il2CppStructArray<Matrix4x4>(nb);
+		for (int i = 0; i < nb; i++)
+		{
+			bindAt[i] = bones[i] != null ? bones[i].worldToLocalMatrix * rlAt : Matrix4x4.identity;
+		}
+		foreach ((Transform t, Vector3 p, Quaternion r) in ends)
+		{
+			t.localPosition = p;
+			t.localRotation = r;
+		}
 		bw = new Il2CppStructArray<BoneWeight>(n);
 		int none = 0;
 		float sumOff = 0f;
@@ -1865,18 +1936,66 @@ internal static class FullBody
 				weight0 = bwt[o] / sum, weight1 = bwt[o + 1] / sum, weight2 = bwt[o + 2] / sum, weight3 = bwt[o + 3] / sum
 			};
 		}
-		Matrix4x4 rl = rt.localToWorldMatrix;
-		Il2CppStructArray<Matrix4x4> bind = new Il2CppStructArray<Matrix4x4>(nb);
-		for (int i = 0; i < nb; i++)
-		{
-			bind[i] = bones[i] != null ? bones[i].worldToLocalMatrix * rl : Matrix4x4.identity;
-		}
-		baseM.bindposes = bind;
+		// the bind poses of the pose it was baked in (the hands and feet at rest)
+		baseM.bindposes = bindAt;
 		mesh = baseM;
 		pos = v0;
 		how = " (measured: " + n + " vertices, " + nb + " bones, weights summed 1 within " + sumOff.ToString("0.00") + (none > 0 ? ", " + none + " on no bone" : "") + ")";
 		return true;
 	}
+
+	// The hand and foot bones put at their rest place under their parents (from the mesh's own bind poses: the parent's
+	// bind times the inverse of the bone's is the bone's rest in its parent); what they were, to give back.
+	private static readonly string[] endBones = { "Bip001 L Hand", "Bip001 R Hand", "Bip001 L Foot", "Bip001 R Foot" };
+
+	private static List<(Transform t, Vector3 p, Quaternion r)> RestEnds(SkinnedMeshRenderer d, Transform[] bones)
+	{
+		var saved = new List<(Transform, Vector3, Quaternion)>();
+		try
+		{
+			var bind = d.sharedMesh.bindposes;
+			if (bind == null || bind.Length != bones.Length)
+			{
+				return saved;
+			}
+			var at = new Dictionary<IntPtr, int>();
+			for (int i = 0; i < bones.Length; i++)
+			{
+				if (bones[i] != null)
+				{
+					at[bones[i].Pointer] = i;
+				}
+			}
+			var moved = new List<string>();
+			for (int i = 0; i < bones.Length; i++)
+			{
+				Transform b = bones[i];
+				if (b == null || Array.IndexOf(endBones, b.name) < 0 || b.parent == null || !at.TryGetValue(b.parent.Pointer, out int pi))
+				{
+					continue;
+				}
+				Matrix4x4 local = bind[pi] * bind[i].inverse;
+				Vector3 restP = local.GetColumn(3);
+				Quaternion restR = local.rotation;
+				float off = (b.localPosition - restP).magnitude;
+				saved.Add((b, b.localPosition, b.localRotation));
+				b.localPosition = restP;
+				b.localRotation = restR;
+				moved.Add(b.name + " " + off.ToString("F3") + " m");
+			}
+			if (restLogs++ < 10)
+			{
+				Plugin.L.LogInfo("Full body: baked with the hands and feet at rest (they were off it by: " + string.Join(", ", moved) + ")");
+			}
+		}
+		catch (Exception ex)
+		{
+			Plugin.L.LogInfo("Full body: hands and feet not put at rest for the bake: " + ex.Message);
+		}
+		return saved;
+	}
+
+	private static int restLogs;
 
 	// The clone of a game bone (made with its parents the first time).
 	private static Transform CloneOf(Transform g)
@@ -2433,6 +2552,11 @@ internal static class FullBody
 		HeldItem.HandTargetAt(arm.GameHand, ctl.position, ctl.rotation * HeldItem.HandFrame(arm.Left), false, out p, out r);
 		// a hand holding a grabbed tool (or the reel's crank) goes onto its handle (HeldItem.Handles.cs)
 		arm.OnTool = HeldItem.ClonePose(arm.Left, ref p, ref r);
+		if (!arm.OnTool)
+		{
+			// a fingertip on a touch surface: the drawn hand held back so it rests on it (TouchStop)
+			p += TouchStop.Push(arm.Left);
+		}
 		// the fingers copy the grip of the game hand on this controller (the tool hand when tools are swapped)
 		if (HeldItem.OnLeftController(arm.GameHand) == arm.Left)
 		{

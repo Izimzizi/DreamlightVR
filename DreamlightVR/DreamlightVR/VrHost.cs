@@ -38,7 +38,7 @@ public class VrHost(IntPtr ptr) : MonoBehaviour(ptr)
 	// settings, the menus and UI, held items and tools, the game's input, and last the view's own controls.
 	private static readonly Step[] Steps =
 	{
-		new Step("tick: config / DLSS", -1, () => { Plugin.ConfigTick(); Dlss.Tick(); }),
+		new Step("tick: config / DLSS", -1, () => { Plugin.ConfigTick(); Dlss.Tick(); TestRig.Tick(); }),
 		new Step("tick: Game.Tick", PerfDiag.GameTick, Game.Tick),
 		new Step("tick: RoomScale", PerfDiag.OtherTicks, RoomScale.Tick),
 		new Step("tick: FirstPersonBody", PerfDiag.OtherTicks, () => FirstPersonBody.Apply(Game.FirstPerson)),
@@ -50,6 +50,12 @@ public class VrHost(IntPtr ptr) : MonoBehaviour(ptr)
 		new Step("tick: Backpack", PerfDiag.HandHud, Backpack.Tick),
 		new Step("tick: HeldItem", PerfDiag.HeldItem, HeldItem.Tick),
 		new Step("tick: FullBody", PerfDiag.Body, () => { BodyCalibration.Tick(); FullBody.Tick(); }),
+		new Step("tick: ChestPhone", PerfDiag.HandHud, ChestPhone.Tick),
+		new Step("tick: Watch", PerfDiag.HandHud, Watch.Tick),
+		new Step("tick: ControllerHints", PerfDiag.HandHud, ControllerHints.Tick),
+		new Step("tick: TabletRecord", PerfDiag.HandHud, TabletRecord.Tick),
+		new Step("tick: Tablet", PerfDiag.HandHud, Tablet.Tick),
+		new Step("tick: TouchStop", PerfDiag.HandHud, TouchStop.Tick),
 		new Step("tick: tools", PerfDiag.ToolSwing, () => { ToolSwing.Tick(); ToolPour.Tick(); }),
 		new Step("tick: BodyFacing", PerfDiag.OtherTicks, BodyFacing.Tick),
 		new Step("tick: ToolDiag", PerfDiag.ToolDiag, ToolDiag.Tick),

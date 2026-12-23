@@ -84,6 +84,8 @@ internal static partial class SettingsMenu
 			"FullBody = your whole body (not the head): its arms reach your controllers, it leans and crouches with you. HandsOnly = just the hands. HandAndForearm = hands and forearms. Tools stay in your tools hand.");
 		Button("  Calibrate body (T-pose) ...", LeaveFor(BodyCalibration.Start),
 			"Arms straight out to the sides, hold both triggers for 2 s, let go to save: your arm length and shoulders for the full body.");
+		Button("  Rebuild body", () => FullBody.RebuildByHand(),
+			"Builds your body again from the character as it is now (if an arm looks wrong after changing clothes).");
 		Toggle("Room scale", Plugin.RoomScale, "Walk around your room and the character comes with you (where it can walk).");
 
 		NewPage("Controls");
@@ -123,6 +125,11 @@ internal static partial class SettingsMenu
 			+ "(up / down along the finger, left / right toward the palm), A / B = next / previous joint, trigger + A = reset joint, "
 			+ "stick click = save, trigger + B = cancel.");
 
+		Toggle("Point when near things to touch", Plugin.PointNearTouch, "A free hand points within 12 cm of the watch face, the tablet or a menu screen.");
+		Toggle("  tap a duty, event or collection to track it", Plugin.TapToTrack, "As a tap on a quest tracks it.");
+		Slider("  menus react to the finger from (cm)", Plugin.TouchHover, 0.5f, 0f, 12f, "0.0");
+		Toggle("  show the finger touch point", Plugin.ShowTouchPoint, "(Testing) A bright dot at the exact point each hand touches with.");
+
 		NewPage("Tools");
 		Toggle("Item plays the game's animation", Plugin.ItemAnimDetach,
 			"While used (watering, digging...) the item leaves your hand, plays the game's animation, then comes back.");
@@ -142,27 +149,17 @@ internal static partial class SettingsMenu
 		NewPage("Backpack");
 		Toggle("Backpack over your shoulder", Plugin.Backpack, "Reach over a shoulder + grip: the backpack comes into your hand, your items float above it.");
 		Slider("  item size (m)", Plugin.BackpackItemSize, 0.01f, 0.02f, 0.2f, "0.00");
-		Options("  item card", Plugin.BackpackItemCard, "AboveItem: name, values and description over the item your hand is at in the bag.");
-		Slider("  card opacity", Plugin.BackpackCardOpacity, 0.05f, 0.2f, 1f, "0.00");
-		Options("  card look", Plugin.BackpackCardStyle, "Collectible: the item's kind on a band. Art: the item's picture in a window.");
 		Options("  companion", Plugin.BackpackCompanionPlace, "Lower: under the items, a gap to grab the handle. Handle: at the handle. Left / Right: beside the items.");
 		Slider("    companion right (cm)", Plugin.BackpackCompanionX, 1f, -40f, 40f, "0");
 		Slider("    companion up (cm)", Plugin.BackpackCompanionY, 1f, -40f, 40f, "0");
 		Slider("    companion towards you (cm)", Plugin.BackpackCompanionZ, 1f, -30f, 30f, "0");
 		Slider("    companion turn (degrees)", Plugin.BackpackCompanionTurn, 5f, -90f, 90f, "0");
 		Slider("    companion tilt (degrees)", Plugin.BackpackCompanionTilt, 5f, -60f, 60f, "0");
+		Toggle("  items fly into the backpack", Plugin.BackpackGainFlight, "Items you gain fly from your hand over your shoulder into the bag, with a light buzz.");
+		Toggle("  presents open in your hands", Plugin.PresentsInHands, "Items come out in front of you; hold a piece to your chest to wear it, let go to put it away. Off: the game's present menu.");
+		Toggle("  note at the pick-up spot", Plugin.PickupNote, "Where an item you gain came from, a note with its icon, name and +amount, for 1.5 s.");
 		Options("  fly back", Plugin.BackpackFlyBack, "Ball: shrinks to a ball and flies over your shoulder. Bag: the whole bag flies back.");
 		Slider("  split: pull for all but one (m)", Plugin.BackpackSplitPull, 0.05f, 0.15f, 0.8f, "0.00");
-		Options("  hovered item", Plugin.BackpackHoverMotion, "Sway: rocks and bobs gently. Spin: turns slowly. Off: still.");
-		Options("  markers", Plugin.BackpackMarkerPlace, "Front: a little in front of each item's middle. Clear: further, clear of the item. Beside: at its middle.");
-		Options("  slots", Plugin.BackpackSlotLook, "Ring: a faint disc. Cloud: a ring of the tool wheel's cloud circling it.");
-		Slider("    cloud ring size", Plugin.BackpackCloudRadius, 0.02f, 0.2f, 0.8f, "0.00");
-		Slider("    cloud band width", Plugin.BackpackCloudBand, 0.01f, 0f, 0.4f, "0.00");
-		Slider("    cloud puff size", Plugin.BackpackCloudPuff, 0.01f, 0.05f, 1.2f, "0.00");
-		Slider("    cloud puffs", Plugin.BackpackCloudCount, 1f, 4f, 60f, "0");
-		Slider("    cloud speed", Plugin.BackpackCloudSpeed, 0.1f, 0f, 5f, "0.0");
-		Slider("    cloud puff life pace", Plugin.BackpackCloudLife, 0.05f, 0.05f, 1.5f, "0.00");
-		Slider("    cloud update every (frames)", Plugin.BackpackCloudEvery, 1f, 1f, 4f, "0");
 		Options("  items", Plugin.BackpackItemsPlace, "Front: in front of the bag. Above: over its opening.");
 		Slider("  items in front of the bag (m)", Plugin.BackpackPanelGap, 0.01f, 0.02f, 0.5f, "0.00");
 		Options("  layout", Plugin.BackpackLayout, "Blocks: the game's sets of 7 as blocks of 4 over 3. Rows: rows of slots.");
@@ -173,6 +170,87 @@ internal static partial class SettingsMenu
 		Slider("  at the mouth to eat (s)", Plugin.BackpackEatHold, 0.1f, 0.2f, 1f, "0.0");
 		Slider("  hold trigger to use (s)", Plugin.BackpackUseHold, 0.1f, 0.5f, 1.5f, "0.0");
 		Slider("  throw to drop: speed (m/s)", Plugin.BackpackThrowSpeed, 0.1f, 0.5f, 5f, "0.0");
+
+		NewPage("UI look");
+		// one look for every VR UI (backpack, tool wheel, watch...): UiLook
+		Options("Item card", Plugin.BackpackItemCard, "Where an item's card shows. AboveItem: over the item your hand is at. Watch: over your watch's face. Off: none.");
+		Slider("Card opacity", Plugin.BackpackCardOpacity, 0.05f, 0.2f, 1f, "0.00");
+		Options("Notices", Plugin.NoticeLook, "Toast: the game's notice band (blue, gold lines). Cloud: the tool wheel's purple cloud.");
+		Options("Card look", Plugin.BackpackCardStyle, "Collectible: the item's kind on a band. Art: the item's picture in a window.");
+		Options("Hovered item", Plugin.BackpackHoverMotion, "Sway: rocks and bobs gently. Spin: turns slowly. Off: still.");
+		Options("Markers", Plugin.BackpackMarkerPlace, "Front: a little in front of each item's middle. Clear: further, clear of the item. Beside: at its middle.");
+		Options("Slots", Plugin.BackpackSlotLook, "Ring: a faint disc. Cloud: a ring of the tool wheel's cloud circling it.");
+		Slider("  cloud ring size", Plugin.BackpackCloudRadius, 0.02f, 0.2f, 0.8f, "0.00");
+		Slider("  cloud band width", Plugin.BackpackCloudBand, 0.01f, 0f, 0.4f, "0.00");
+		Slider("  cloud puff size", Plugin.BackpackCloudPuff, 0.01f, 0.05f, 1.2f, "0.00");
+		Slider("  cloud puffs", Plugin.BackpackCloudCount, 1f, 4f, 60f, "0");
+		Slider("  cloud speed", Plugin.BackpackCloudSpeed, 0.1f, 0f, 5f, "0.0");
+		Slider("  cloud puff life pace", Plugin.BackpackCloudLife, 0.05f, 0.05f, 1.5f, "0.00");
+		Slider("  cloud update every (frames)", Plugin.BackpackCloudEvery, 1f, 1f, 4f, "0");
+
+		NewPage("Watch");
+		Toggle("Watch on your left wrist", Plugin.Watch, "Your energy and a quest mark on its screen; bright while you look at it. Tap it with your right index finger for the quest you track; slide across it for the active effects.");
+		Toggle("  pick-up list on the watch", Plugin.WatchPickupList, "Items you gain gather while your wrist is down; raise it to see the list. Lower it again or tap the watch to clear it.");
+		Toggle("  timer projected from the watch", Plugin.WatchTimer, "A running timer (the obstacle course's) floats above the watch until it ends. Off: the flat one.");
+		Slider("    timer size", Plugin.WatchTimerSize, 0.1f, 0.5f, 2.5f, "0.0");
+		Button("    show a test timer", () => Watch.TestTimer(), "Runs a 30 s timer on the game's own obstacle course display, nothing else in the game changes.");
+		Toggle("  notes from the watch", Plugin.WatchNotes, "The game's pop-ups buzz your wrist and rise from the watch when you look at it; a badge counts those waiting. Off: they show on the flat screen.");
+		Add(new Row
+		{
+			Label = "  watch model (test)",
+			Help = "Any of the game's wrist items, worn or not, to check the watch on each; Worn: the one you wear.",
+			Shows = () => Watch.ModelName,
+			Step = dir => Apply(() => Watch.NextModel(dir)),
+			Press = () => Apply(() => Watch.NextModel(1)),
+		});
+		Heading("The watch on your forearm");
+		Slider("  follows the forearm's twist (%)", Plugin.WatchTwistFollow, 5f, 0f, 200f, "0");
+		Slider("  turn round the forearm (degrees)", Plugin.WatchRoll, 2f, -90f, 90f, "0");
+		Slider("  tip to hand / elbow (degrees)", Plugin.WatchTilt, 2f, -45f, 45f, "0");
+		Slider("  turn on its face (degrees)", Plugin.WatchSpin, 2f, -90f, 90f, "0");
+		Slider("  along the forearm (cm)", Plugin.WatchAlong, 0.2f, -6f, 6f, "0.0");
+		Slider("  out from the skin (cm)", Plugin.WatchOut, 0.1f, -2f, 3f, "0.0");
+		Slider("  round the forearm (cm)", Plugin.WatchRound, 0.2f, -4f, 4f, "0.0");
+		Heading("Phone");
+		Toggle("  the phone at your chest", Plugin.ChestPhone, "A phone in front of your chest: grip it with either hand, let go and it goes back. Its screen shows the pages; its camera icon opens the camera.");
+		Slider("    on the chest: up / down (cm)", Plugin.PhoneHeight, 0.5f, -25f, 25f, "0.0");
+		Slider("    on the chest: clear of the chest (cm)", Plugin.PhoneForward, 0.5f, 0f, 20f, "0.0");
+		Slider("    on the chest: sideways (cm)", Plugin.PhoneSideways, 0.5f, -20f, 20f, "0.0");
+		Slider("    on the chest: tilt (degrees)", Plugin.PhoneTilt, 2f, -60f, 60f, "0");
+		Slider("    size", Plugin.PhoneSize, 0.05f, 0.5f, 2f, "0.00");
+		Slider("    held: tipped back (degrees)", Plugin.PhoneGripTip, 2f, -90f, 90f, "0");
+		Slider("    held: turned round its long side (degrees)", Plugin.PhoneGripLong, 2f, -90f, 90f, "0");
+		Slider("    held: turned on its face (degrees)", Plugin.PhoneGripFace, 2f, -90f, 90f, "0");
+		Slider("    held: along the fingers (cm)", Plugin.PhoneGripAlong, 0.1f, -6f, 6f, "0.0");
+		Slider("    held: away from the palm (cm)", Plugin.PhoneGripPalm, 0.1f, -4f, 4f, "0.0");
+		Slider("    held: up / down (cm)", Plugin.PhoneGripUp, 0.1f, -8f, 8f, "0.0");
+		Toggle("  the camera in the phone", Plugin.PhoneCamera, "The camera icon opens the camera in the phone: its screen is the viewfinder and you stay in your own view. Off: the game's own camera.");
+		Slider("    viewfinder pictures a second", Plugin.PhoneCameraFps, 5f, 5f, 30f, "0");
+		Slider("    lens: field of view (degrees)", Plugin.PhoneCameraFov, 2f, 30f, 90f, "0");
+		Toggle("    bigger view: a hologram over the phone", Plugin.PhoneHologram, "The live picture as a hologram over the phone (the button on its screen switches it too).");
+		Slider("    hologram size", Plugin.PhoneHologramSize, 0.1f, 1.5f, 4f, "0.0");
+		Heading("Touch");
+		Slider("  slide to turn the page (cm)", Plugin.WatchSlideTravel, 0.1f, 0.5f, 4f, "0.0");
+		Slider("  a slide may start this far outside (cm)", Plugin.WatchSwipeStart, 0.5f, 0f, 6f, "0.0");
+		Slider("  a tap moves at most (cm)", Plugin.WatchTapTravel3, 0.1f, 0.2f, 2f, "0.0");
+		Slider("  a tap rests on the glass (s)", Plugin.WatchTapDwell, 0.02f, 0.04f, 0.5f, "0.00");
+
+		NewPage("Tablet");
+		Toggle("Tablet at the left hip", Plugin.Tablet, "Grip at your left hip with the off hand to take it; let go and it flies back. Its buttons open the game's menus on it.");
+		Slider("  tablet size (m wide)", Plugin.TabletWidth, 0.01f, 0.25f, 0.45f, "0.00");
+		Toggle("  show it at the hip", Plugin.TabletAtHip, "The tablet at your left hip while you aren't holding it.");
+		Slider("  held: tipped back (degrees)", Plugin.TabletTilt3, 2f, -90f, 90f, "0");
+		Slider("  held: turned round the edge (degrees)", Plugin.TabletGripTurn2, 2f, -90f, 90f, "0");
+		Slider("  grip: edge out of the fist (cm)", Plugin.TabletGripPalm2, 0.1f, -4f, 4f, "0.0");
+		Slider("  grip: toward its back (cm)", Plugin.TabletGripAlong2, 0.1f, -4f, 4f, "0.0");
+		Slider("  grip: height on the edge", Plugin.TabletGripHeight, 0.02f, -0.25f, 0.65f, "0.00");
+		Slider("  button pictures in menus on it", Plugin.TabletButtonPictures, 0.1f, 1f, 3f, "0.0");
+		Slider("  grab spot: below your head (m)", Plugin.TabletGrabBelow, 0.01f, 0.25f, 0.9f, "0.00");
+		Slider("  grab spot: left of your head (m)", Plugin.TabletGrabLeft, 0.01f, -0.1f, 0.5f, "0.00");
+		Slider("  grab spot: in front of your head (m)", Plugin.TabletGrabForward, 0.01f, -0.2f, 0.4f, "0.00");
+		Slider("  grab spot: size (m)", Plugin.TabletGrabSize, 0.01f, 0.08f, 0.4f, "0.00");
+		Toggle("  finger buttons on the tablet", Plugin.TabletBar, "Under a menu on it: Back, Home and a button for each of the menu's button hints.");
+		Toggle("  show the grab spot", Plugin.ShowTabletZone, "(Testing) A ring where you grip to take the tablet, gold when your hand is in it.");
 
 		NewPage("Tool wheel");
 		Toggle("Real tools in a ring", Plugin.ToolRing, "Hold the tool button: your tools float around your hand; reach into one to pick it.");
@@ -187,6 +265,8 @@ internal static partial class SettingsMenu
 		Slider("  panel width (m)", Plugin.PanelWidth, 0.05f, 0.3f, 2f);
 		Slider("  panel height", Plugin.PanelHeight, 0.05f, -1f, 0.5f);
 		Heading("HUD screen (no menu open)");
+		Options("Flat HUD during play", Plugin.FlatHudInPlay,
+			"Hidden: no flat screen in front of you during play; the watch, hints, notes and timer carry its information. Menus and pop-ups still come up within reach.");
 		Slider("  distance (m)", Plugin.UIDistance, 0.1f, 0.5f, 4f);
 		Slider("  width (m)", Plugin.UIWidth, 0.1f, 0.4f, 4f);
 		Slider("  height", Plugin.UIHeightOffset, 0.05f, -1f, 1f);
@@ -200,7 +280,11 @@ internal static partial class SettingsMenu
 			"Interact buttons, progress circles, speech hang over what they belong to, when it is near you or you look at it.");
 		Slider("  prompt size", Plugin.WorldPromptSize, 0.0001f, 0.0001f, 0.005f, "0.####");
 		Slider("  show within (game units)", Plugin.PromptNear, 0.5f, 0f, 30f, "0.0");
+		Slider("  button picture size", Plugin.PromptPictureSize, 0.1f, 1f, 3f, "0.0");
 		Toggle("VR button pictures", Plugin.VRButtonPictures, "Button prompts show your VR controller's buttons. Off: Xbox pictures.");
+		Toggle("Button hints by the controllers", Plugin.ControllerHints,
+			"Dismount, dive, rise, sprint, salvage, mount and boat hints float beside the controller with the button, not on the screen.");
+		Slider("  hint size", Plugin.ControllerHintSize, 0.1f, 0.5f, 2.5f, "0.0");
 
 		NewPage("Picture");
 		Options("Anti-aliasing", Plugin.AntiAliasing,

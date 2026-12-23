@@ -138,6 +138,15 @@ internal static class VrGlyphs
 		}
 	}
 
+	/// <summary>The VR control a game hint stands for now (None: no VR button, a swing or a finger press).</summary>
+	internal static Layouts.El ControlOf(ShortcutIndicator s) => Control(s);
+
+	/// <summary>The VR button's picture, filling parent (ControllerHints).</summary>
+	internal static void Picture(Transform parent, Layouts.El el, TMP_FontAsset f) => Draw(parent, el, f);
+
+	/// <summary>The font of a game hint (its own text), or the game's default.</summary>
+	internal static TMP_FontAsset FontOf(ShortcutIndicator s) => Font(s);
+
 	private static Layouts.El Control(ShortcutIndicator s)
 	{
 		Layouts.El el = s.RewiredActionIdGP > 0 ? GameControls.ControlFor(s.RewiredActionIdGP) : Layouts.El.None;

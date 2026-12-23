@@ -8,11 +8,13 @@ namespace DreamlightVR;
 
 // Pressing the VR screen with a fingertip, either hand.
 //
-// The fingertip is the drawn index finger's tip, or a point a little in front of each controller (FingerPoint). Near
-// the screen a dot shows where it is over; touching the screen's surface presses and clicks there at once (like a
-// real button), pulling it back lets go. The game's menus get the same pointer events a mouse or a touch screen gives
-// them (the game also runs on phones, so its menus take touches): enter / exit for the highlight, down / click / up,
-// and drag (sliding a held finger 3 cm scrolls lists). The point on the screen is the texture pixel, which is a pixel
+// The fingertip is the drawn index finger's tip, or a point a little in front of each controller (FingerPoint). The
+// screen is solid for the drawn finger (TouchStop: it rests on the screen while your hand goes deeper). Within 2 cm a
+// ring shows where it will land; meeting the surface (coming from in front of it only) presses there (a tick, a
+// flash), pulling back lets go, and the press and its release are a click (a second tick), as with a mouse, unless
+// the finger slid in between: a drag (sliding a held finger 3 cm scrolls lists) or nothing. Deeper than 6 cm cancels.
+// The game's menus get the same pointer events a mouse or a touch screen gives them (the game also runs on phones,
+// so its menus take touches): enter / exit for the highlight, down / up / click, and drag. The point on the screen is the texture pixel, which is a pixel
 // of the game's own layout (VrScreen draws it at the window's size), so the game's raycasters find what is under it.
 internal static class FingerTouch
 {
@@ -31,10 +33,11 @@ internal static class FingerTouch
 		public Material DotMat;
 	}
 
-	// how near the screen the dot shows, where a press starts and ends (real metres in front of the surface)
+	// how near the screen the hand points (TouchStop), where a press starts (contact) and ends (real metres in front of
+	// the surface); the ring shows within 2 cm
 	private const float Near = 0.12f;
-	private const float PressDepth = 0.008f;
-	private const float LetGoAt = 0.013f;
+	private const float PressDepth = 0f;
+	private const float LetGoAt = 0.004f;
 	// a finger pushing in at an angle slides along the surface: only this much sliding (real metres) is a drag
 	private const float DragAfter = 0.03f;
 
@@ -56,7 +59,8 @@ internal static class FingerTouch
 		}
 	}
 
-	private static bool On => VRRig.Ready && Plugin.TouchMenus.Value && ScreenPlace.Current != ScreenPlace.Spot.Off;
+	// not while the VR settings are open: their own panel is over the screen, and they take the controllers only
+	private static bool On => VRRig.Ready && Plugin.TouchMenus.Value && ScreenPlace.Current != ScreenPlace.Spot.Off && !SettingsMenu.Open;
 
 	private static void Update()
 	{
@@ -85,17 +89,23 @@ internal static class FingerTouch
 
 	private static void Step(Finger f, VRRig rig, EventSystem es)
 	{
-		if (!On || rig == null || !rig.TrackingValid || es == null || ScreenPlace.Current == ScreenPlace.Spot.Hud)
+		// the hand holding the tablet doesn't press its screen
+		if (!On || rig == null || !rig.TrackingValid || es == null || ScreenPlace.Current == ScreenPlace.Spot.Hud || (f.Hand == Hand.Off && Tablet.Held) || ChestPhone.HeldBy(f.Hand))
 		{
 			Lift(f, es);
 			ShowDot(f, false, Vector3.zero, false);
 			return;
 		}
-		Vector3 tip = FingerPoint.Of(f.Hand);
+		// the fingertip without the hold-back it is drawn with (TouchStop: the screen is solid for the drawn finger)
+		bool ready = TouchStop.Tip(f.Hand, out Vector3 tip);
 		bool over = VrScreen.Main.Over(tip, out float front, out Vector2 uv);
 		front /= Mathf.Max(1e-4f, VRRig.S);
-		if (!over || front > Near || front < -0.08f)
+		if (!ready || !over || front > Near || front < -TouchStop.MaxDepth)
 		{
+			if (f.Down)
+			{
+				Plugin.L.LogInfo("Finger touch: cancelled (" + (!ready ? "the hand lost" : !over ? "off the screen" : "too deep") + "), no click");
+			}
 			// off the screen, too far, or well through it: no touch
 			if (!over || front > Near)
 			{
@@ -105,6 +115,7 @@ internal static class FingerTouch
 			ShowDot(f, false, Vector3.zero, false);
 			return;
 		}
+		TouchStop.Near(f.Hand);
 		if (front < 0f && !f.Down && !f.Behind && f.Data == null)
 		{
 			// came in from behind or the side: not a press until it has been in front again
@@ -140,13 +151,21 @@ internal static class FingerTouch
 		RaycastResult hit = Hit(es, d);
 		d.pointerCurrentRaycast = hit;
 		GameObject target = hit.gameObject;
-		Hover(f, target);
+		// [Hands] TouchHover: the game's hover (its highlight, its tooltips) only this near the screen, as on a touch
+		// screen (it came at the pointing distance, 12 cm)
+		Hover(f, front <= Plugin.TouchHover.Value * 0.01f || f.Down ? target : null);
 
+		Vector3 normal = -VrScreen.Quad.forward;
 		if (!f.Down && front <= PressDepth)
 		{
 			f.PressAt = onSurface;
 			f.PressPx = px;
+			TouchStop.Contact(f.Hand, onSurface, normal);
 			Press(f, target, hit);
+			if (pressLogs < 60)
+			{
+				Plugin.L.LogInfo("Finger touch: contact " + (-front * 100f).ToString("F1") + " cm under the screen at " + px.ToString("F0") + "; " + TouchStop.Where(f.Hand, FingerPoint.Of(f.Hand)));
+			}
 		}
 		else if (f.Down && front >= LetGoAt)
 		{
@@ -156,7 +175,16 @@ internal static class FingerTouch
 		{
 			Drag(f);
 		}
-		ShowDot(f, true, f.Down && !d.dragging ? f.PressAt : onSurface, f.Down);
+		if (f.Down && front < 0f)
+		{
+			// the drawn finger rests on the screen
+			TouchStop.Want(f.Hand, normal * (-front) * VRRig.S);
+		}
+		if (!f.Down && front > 0f && front < 0.02f)
+		{
+			TouchStop.Ring(f.Hand, onSurface, normal, front);
+		}
+		ShowDot(f, false, Vector3.zero, false);
 	}
 
 	private static RaycastResult Hit(EventSystem es, PointerEventData d)
@@ -211,6 +239,15 @@ internal static class FingerTouch
 		GameObject pressed = null;
 		GameObject drag = null;
 		GameObject hitGo = target;
+		if ((target == null || ExecuteEvents.GetEventHandler<IPointerClickHandler>(target) == null) && TapShortcut(target, d.position))
+		{
+			d.eligibleForClick = false;
+			if (Plugin.Haptics.Value)
+			{
+				Controls.Haptic(f.Hand, 0.35f, 0.02f);
+			}
+			return;
+		}
 		if (target == null || ExecuteEvents.GetEventHandler<IPointerClickHandler>(target) == null)
 		{
 			// some of the game's bars (menu tabs) take no raycasts while it is in gamepad mode: find the button
@@ -232,12 +269,8 @@ internal static class FingerTouch
 		d.pointerPress = pressed;
 		d.rawPointerPress = target;
 		d.pointerDrag = drag;
-		// the press acts at once, not on letting go
-		if (pressed != null)
-		{
-			Click(pressed, d);
-		}
-		d.eligibleForClick = false;
+		// a click is the press and its release (Release), as with a mouse; a drag in between is no click
+		d.eligibleForClick = pressed != null;
 		if (pressLogs++ < 60)
 		{
 			Plugin.L.LogInfo("Finger press at " + d.position.ToString("F0") + ": hit " + (hitGo != null ? Util.Path(hitGo.transform) : "nothing") + (Same(hitGo, target) ? "" : ", button found under it: " + Util.Path(target.transform)) + " -> " + (pressed != null ? pressed.name : "no button"));
@@ -273,6 +306,61 @@ internal static class FingerTouch
 		catch (Exception ex)
 		{
 			Plugin.Verbose("Finger click: " + ex.Message);
+		}
+	}
+
+	// A footer hint (the game's Shortcut: "Track Duty", "Reset Filters"...) under the finger: it takes no clicks, only its
+	// buttons (Rewired actions), so a tap does what its button does: as Shortcut.OnAction does once its action fires,
+	// unless the game blocks shortcuts now (UiRoot.ShouldBlockShortcuts) or it is off: its TriggeredEvent, its
+	// Triggered and its commands (SendCommands: e.g. DreamlightMenu's "Track Duty"). Written to the log with the action,
+	// the VR button for it and whether that button's game contexts are on.
+	private static bool TapShortcut(GameObject hit, Vector2 px)
+	{
+		Shortcut sc = null;
+		try
+		{
+			sc = hit != null ? hit.GetComponentInParent<Shortcut>() : null;
+			if (sc == null)
+			{
+				GameObject best = null;
+				int bestOrder = int.MinValue, bestDepth = -1;
+				foreach (Shortcut x in UnityEngine.Object.FindObjectsByType<Shortcut>(FindObjectsSortMode.None))
+				{
+					if (x != null && x.isActiveAndEnabled)
+					{
+						Consider(x, px, ref best, ref bestOrder, ref bestDepth);
+					}
+				}
+				sc = best != null ? best.GetComponent<Shortcut>() : null;
+			}
+			if (sc == null || !sc.isActiveAndEnabled)
+			{
+				return false;
+			}
+			string acts = "";
+			var ia = sc._inputActions;
+			for (int i = 0; ia != null && i < ia.Length; i++)
+			{
+				int id = ia[i].Action;
+				Layouts.El el = GameControls.ControlFor(id);
+				acts += (acts.Length > 0 ? ", " : "") + GameControls.ActionName(id) + " (" + id + ") on " + el + GameControls.ContextsOf(id);
+			}
+			UiRoot root = BaseUiRoot.Instance?.TryCast<UiRoot>();
+			bool blocked = root != null && root.ShouldBlockShortcuts;
+			Plugin.L.LogInfo("Finger tap on the hint " + Util.Path(sc.transform) + ": " + (acts.Length > 0 ? acts : "no actions") + (blocked ? " - shortcuts blocked now" : " - done"));
+			if (blocked)
+			{
+				return true;
+			}
+			sc.TriggeredEvent?.Invoke();
+			sc.Triggered?.Invoke();
+			sc.SendCommands();
+			return true;
+		}
+		catch (Exception ex)
+		{
+			Plugin.L.LogWarning("Finger tap on a hint: " + ex.Message);
+			return sc != null;
 		}
 	}
 
@@ -352,6 +440,8 @@ internal static class FingerTouch
 		GameObject drag = d.pointerDrag;
 		if (drag == null || drag.WasCollected)
 		{
+			// slid off the press with nothing to drag: no click on letting go
+			d.eligibleForClick = false;
 			return;
 		}
 		if (!d.dragging)
@@ -374,9 +464,20 @@ internal static class FingerTouch
 		PointerEventData d = f.Data;
 		f.Down = false;
 		GameObject pressed = d.pointerPress;
+		bool click = d.eligibleForClick && !d.dragging && pressed != null && !pressed.WasCollected;
 		if (pressed != null && !pressed.WasCollected)
 		{
 			ExecuteEvents.Execute(pressed, d, ExecuteEvents.pointerUpHandler);
+		}
+		if (click)
+		{
+			Click(pressed, d);
+			TouchStop.Fired(f.Hand);
+			FingerSurvey.Clicked(pressed);
+		}
+		if (pressLogs < 60)
+		{
+			Plugin.L.LogInfo("Finger touch: let go: " + (click ? "a click on " + pressed.name : d.dragging ? "a drag" : "no click"));
 		}
 		if (d.dragging && d.pointerDrag != null && !d.pointerDrag.WasCollected)
 		{

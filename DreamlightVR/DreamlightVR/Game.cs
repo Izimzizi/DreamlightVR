@@ -207,7 +207,8 @@ internal static class Game
 		bool fishing = GameControls.ContextOn("FishingMinigame") == true;
 		InMenu = Paused || !playerOn || !cameraOn || (walking == false && !ToolRing.WheelOpen && !fishing) || menuCam;
 		// the game's inventory opened out of sight for the backpack (Backpack.Menu.cs) isn't a menu you see
-		if (Backpack.Warming && !Paused && playerOn)
+		// nor the game's camera opened out of sight to take the phone camera's picture (PhoneCamera)
+		if ((Backpack.Warming || Backpack.PresentActive || PhoneCamera.Busy) && !Paused && playerOn)
 		{
 			InMenu = false;
 		}

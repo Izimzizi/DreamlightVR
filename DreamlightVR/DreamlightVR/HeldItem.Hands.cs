@@ -252,6 +252,25 @@ internal static partial class HeldItem
 		return HandTargetAt(bone, c.position, c.rotation * HandFrame(c == VRRig.I.LeftHand), Mirrored(bone), out pos, out rot);
 	}
 
+	/// <summary>The hand's grip point (inside the fist) and grip frame (knuckles forward, thumb side up, the left hand's
+	/// palm right) on that controller, where the hand is put on it (HandTargetAt). Tablet: held by this.</summary>
+	internal static void GripPoseOn(bool leftController, out Vector3 g, out Quaternion w)
+	{
+		VRRig rig = VRRig.I;
+		Transform c = leftController ? rig.LeftHand : rig.RightHand;
+		Quaternion cRot = c.rotation * HandFrame(leftController);
+		Transform bone = BoneOn(leftController);
+		float[] o = bone != null ? HandOffset(bone) : null;
+		if (o == null || o.Length < 6)
+		{
+			g = c.position;
+			w = cRot;
+			return;
+		}
+		w = cRot * Quaternion.Euler(o[3], o[4], o[5]);
+		g = c.position + cRot * new Vector3(o[0], o[1], o[2]);
+	}
+
 	/// <summary>The same for a controller at cPos / cRot.</summary>
 	internal static bool HandTargetAt(Transform bone, Vector3 cPos, Quaternion cRot, bool drawnMirrored, out Vector3 pos, out Quaternion rot)
 	{
