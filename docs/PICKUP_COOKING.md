@@ -85,9 +85,9 @@ Read in `.decomp/`. Everything here is proven from the code unless it is in the 
   `StallShelfInteractionEvent` / `StallShelfHoverEvent` (`StallShelfInteractionEventArgs`), `GetShop()`, `ShopName`,
   `GetShopData`, `RefreshCost`, `AreShelvesShown`.
 - The shop definition has `IsDispenser` and `RestrictItemsToCurrentScene`, and the shelf panel has "free" and
-  "collect" texts for dispensers: the likely form of a kitchen's free shelves (build A records both flags).
+  "collect" texts for dispensers: the form of Remy's free shelves (section 3).
 - A second shop system exists: `StoreShelf : StoreDisplay : Display` (`SlotPositions`), bought through
-  `DisplaySlotData`. Which shop uses which is recorded by build A.
+  `DisplaySlotData`. Scrooge's store uses it.
 - Buying: `BuyItem(GameObject shelf, int amount, CancellationToken, bool)` -> `TransactionServiceClient.
   ShopBuyItemAsync` (`Profile.CanAddItem`, price from `ItemPriceDatabases.TryGetPrice`).
 - The flat side: `Mdl.Ui.RemiShopMenu` listens to the two shelf events and shows `GardeningStallShelfItemInfoContent`
@@ -149,7 +149,8 @@ Everything here was read from that recording unless it says "inference".
   quad, material `Unlit/GrassMask`) that must be off in the hand. Sizes: soil 0.41 x 0.22 x 0.47 m, soft wood
   0.80 x 0.15 x 0.88 m, bream 0.47 x 0.41 x 0.74 m.
 - `PlayerTaskCollider`'s action tells the kinds apart: `PickUpAction` (task `PickUp`) for materials and dropped items,
-  `CollectLootPresentAction` for loot chests, none on the flowers.
+  `CollectLootPresentAction` for loot chests. Flowers showed no action there, yet `PickUpAction.CanQueueTask` was
+  asked about them and said yes.
 - `PickUpAction.CanQueueTask` said yes 13 times, 0.08 to 1.46 m from the character. The bag changed 0.3 to 0.7 s after
   the task ran. All four pickups went to the backpack.
 
