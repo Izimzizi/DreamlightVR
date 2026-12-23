@@ -250,6 +250,11 @@ internal static class Fingers
 		bool onTablet = onPhone || (!onHandle && global::DreamlightVR.Tablet.FingerGrip(bone, out fAt, out fOut, out bAt, out bOut));
 		PoseKind tk = onPhone ? PoseKind.Phone : PoseKind.TabletSlate;
 		h.Tablet = onTablet ? (int)tk : -1;
+		// holding an item (Backpack.Hold.cs): closed round it, or laid on it
+		bool itemFace = false;
+		Vector3 iAt = Vector3.zero, iDir = Vector3.zero;
+		float iRad = 0f;
+		bool onItem = !onHandle && !onTablet && Backpack.FingerGrip(bone, out iAt, out iDir, out iRad, out itemFace);
 		FingerPoses.Poll();
 		int c = HeldItem.OnLeftController(bone) ? 0 : 1;
 		float trig = XR.Trigger(c);
@@ -278,7 +283,7 @@ internal static class Fingers
 		// thumbs-up: the thumb off the stick and buttons while the grip closes the hand stands it up (to the hand's
 		// modelled thumb, the skin's rest), as far as the grip is closed. Without a touch sensor it can't be told.
 		float up = hasThumb && !onThumb ? middle : 0f;
-		if (!onHandle && !onTablet && TouchStop.Pointing(c))
+		if (!onHandle && !onTablet && !onItem && TouchStop.Pointing(c))
 		{
 			// near a touch surface (TouchStop): the point gesture, the index straight and the others closed
 			index = 0f;
@@ -287,7 +292,7 @@ internal static class Fingers
 			thumb = 0.6f;
 			up = sign = 0f;
 		}
-		if (onHandle || onTablet)
+		if (onHandle || onTablet || onItem)
 		{
 			// round the handle or on the tablet (set below, once the poses are known): no pointing, thumbs-up or OK sign
 			point = up = sign = 0f;
@@ -386,6 +391,13 @@ internal static class Fingers
 			h.Thumb += (Wrap(h, 0, froms, closeds, hAt, hDir, hRad) * hClose - h.Thumb) * k;
 			h.Index += (Wrap(h, 2, froms, closeds, hAt, hDir, hRad) * hClose - h.Index) * k;
 			h.Middle += (Wrap(h, 4, froms, closeds, hAt, hDir, hRad) * hClose - h.Middle) * k;
+		}
+		else if (onItem)
+		{
+			float k = 1f - Mathf.Exp(-Speed * Time.unscaledDeltaTime);
+			h.Thumb += (Wrap(h, 0, froms, closeds, iAt, iDir, iRad, itemFace) - h.Thumb) * k;
+			h.Index += (Wrap(h, 2, froms, closeds, iAt, iDir, iRad, itemFace) - h.Index) * k;
+			h.Middle += (Wrap(h, 4, froms, closeds, iAt, iDir, iRad, itemFace) - h.Middle) * k;
 		}
 		else if (onTablet && !onPhone)
 		{

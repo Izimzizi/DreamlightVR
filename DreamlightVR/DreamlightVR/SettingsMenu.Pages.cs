@@ -178,6 +178,8 @@ internal static partial class SettingsMenu
 		Slider("  far: range (m)", Plugin.PickupFarRange, 0.25f, 0f, 5f, "0.00");
 		Slider("  far: pointing cone (degrees)", Plugin.PickupCone, 1f, 1f, 30f, "0");
 		Slider("  far: time to the hand (s)", Plugin.PickupPullTime, 0.05f, 0f, 1f, "0.00");
+		Slider("  ring on what you point at", Plugin.PickupRing, 0.05f, 0f, 1f, "0.00");
+		Slider("  shop amount: how fast it grows", Plugin.PickupAmountGrowth, 0.1f, 0f, 3f, "0.0");
 		Slider("  stow zones: larger by (m)", Plugin.PickupStowZone, 0.02f, -0.04f, 0.3f, "0.00");
 		Slider("  fly back time (s)", Plugin.PickupFlyBack, 0.05f, 0.05f, 1.5f, "0.00");
 		Slider("  in the hand: right (m)", Plugin.PickupHoldSide, 0.01f, -0.3f, 0.3f, "0.00");

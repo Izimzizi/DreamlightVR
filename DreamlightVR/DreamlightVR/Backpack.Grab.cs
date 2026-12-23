@@ -23,8 +23,8 @@ namespace DreamlightVR;
 //    interaction nor an open panel.
 // Let go anywhere else, or refused by the game: it flies back and the ground item is drawn again.
 //
-// A shelf's item: one per grab; the other hand gripping the copy and pulling apart sets how many (the pull of the bag's
-// split, [UI] BackpackSplitPull), up to what the slot, the coins and the bag allow.
+// A shelf's item: one per grab; the other hand gripping the copy and pulling apart sets how many (small numbers slowly,
+// large ones faster: MoreFor), up to what the slot, the coins and the bag allow.
 //
 // Everything else that uses a grip goes first (this runs after it: VrHost). An error puts everything back; after five
 // the hands leave the world alone until the next start (the game's own ways always work).
@@ -44,6 +44,8 @@ internal static partial class Backpack
 		// where it was (its middle), and how large it is (world)
 		public Vector3 Home;
 		public Quaternion HomeTurn, Turn;
+		// where the hand holds it (Backpack.Hold.cs)
+		public HoldPoint Hold;
 		public float Half;
 		// taken / let go / refused at; from there it flies
 		public float At, PhaseAt, PullTime;
@@ -58,7 +60,7 @@ internal static partial class Backpack
 		// the other hand sets the amount
 		public bool Splitting;
 		public float SplitFrom;
-		public int SplitBase;
+		public float SplitBase;
 		// the game's answer to the stow
 		public Func<Answer> Ask;
 	}
@@ -76,20 +78,13 @@ internal static partial class Backpack
 		public Vector3 At;
 	}
 
-	// the ring round an item a hand is at or points at (one per hand, kept)
-	private sealed class Halo
-	{
-		public Transform T;
-		public CloudBack Cloud;
-		public string Look;
-	}
-
-	private const float AnswerWait = 10f, HaloSize = 0.1f;
+	private const float AnswerWait = 10f;
 
 	private static readonly Grab[] grabs = new Grab[2];
 	private static readonly List<Grab> allGrabs = new List<Grab>();
 	private static readonly Goods[] pointed = new Goods[2];
-	private static readonly Halo[] halos = { new Halo(), new Halo() };
+	// the ring round an item a hand is at or points at (one per hand, kept)
+	private static readonly SpriteRenderer[] halos = new SpriteRenderer[2];
 	private static readonly Dictionary<int, float> stowedByHand = new Dictionary<int, float>();
 	// ground objects picked up and still there a moment later (a flower's plant): drawn again then
 	private static readonly List<(List<Renderer> R, float At)> showLater = new List<(List<Renderer>, float)>();
@@ -358,6 +353,7 @@ internal static partial class Backpack
 		g.T.localScale = new Vector3(s, s, s);
 		g.T.position = g.Home;
 		g.T.rotation = g.HomeTurn;
+		g.Hold = FindHold(g.T, m, Quaternion.Inverse(g.HomeTurn) * PalmOut(h, out _));
 		if (goods.OnShelf)
 		{
 			g.Most = goods.Facts.Limit;
@@ -370,15 +366,22 @@ internal static partial class Backpack
 		Controls.Haptic(h, 0.3f, 0.03f);
 		float away = (g.Home - HandT(h).position).magnitude / s;
 		Plugin.L.LogInfo("Pickup: took " + g.Amount + " x " + NameOf(goods.Id) + (goods.OnShelf ? " from shelf " + goods.Shelf + " of " + goods.Stall.ShopName + " (" + (goods.Facts.Free ? "free" : goods.Facts.Price + " each") + ")" : " from the ground")
-			+ (near ? ", the hand at it" : ", pointing at it") + ", " + away.ToString("F2") + " m from the " + (h == Hand.Main ? "main" : "off") + " hand, " + goods.Largest.ToString("F2") + " m large" + (m == null ? ", no model" : ""));
+			+ (near ? ", the hand at it" : ", pointing at it") + ", " + away.ToString("F2") + " m from the " + (h == Hand.Main ? "main" : "off") + " hand, " + goods.Largest.ToString("F2") + " m large" + (m == null ? ", no model" : "") + "; held " + g.Hold.How);
 	}
 
 	private static int GroundAmount(Goods g)
 	{
 		GridObjectScript o = g.G.GetComponentInParent<GridObjectScript>();
 		var a = Gone(o) ? null : o.GridObject?.State?.ItemAmountState;
-		var n = a?.Amount;
-		return n != null && n.HasValue ? Math.Max(1, n.Value) : 1;
+		if (a == null)
+		{
+			return 1;
+		}
+		if (!Util.NullableInt(a, "amount_", out int? n))
+		{
+			Plugin.L.LogWarning("Pickup: the game's amount field wasn't found: a stack shows 1");
+		}
+		return Math.Max(1, n ?? 1);
 	}
 
 	private static List<Renderer> Hide(GameObject o)
@@ -479,7 +482,8 @@ internal static partial class Backpack
 			{
 				g.Splitting = true;
 				g.SplitFrom = (HandT(o).position - HandT(g.H).position).magnitude;
-				g.SplitBase = g.Amount;
+				// (the pull that gives the amount it has now)
+				g.SplitBase = PullFor(g.Amount - 1);
 				g.Most = MostToBuy(g.G.Facts);
 				Controls.Haptic(o, 0.3f, 0.03f);
 				Controls.Haptic(g.H, 0.3f, 0.03f);
@@ -494,12 +498,40 @@ internal static partial class Backpack
 			return;
 		}
 		float pulled = ((HandT(o).position - HandT(g.H).position).magnitude - g.SplitFrom) / VRRig.S;
-		int n = Mathf.Clamp(g.SplitBase + Mathf.RoundToInt(pulled / Mathf.Max(0.05f, Plugin.BackpackSplitPull.Value) * (g.Most - 1)), 1, g.Most);
-		if (n != g.Amount)
+		float want = Mathf.Clamp(1f + MoreFor(g.SplitBase + pulled), 1f, g.Most);
+		int n = Mathf.RoundToInt(want);
+		// (between two numbers it stays on the one it has)
+		if (n != g.Amount && Mathf.Abs(want - g.Amount) > 0.65f || n != g.Amount && (n == 1 || n == g.Most))
 		{
 			g.Amount = n;
 			Controls.Haptic(o, 0.15f, 0.015f);
 		}
+	}
+
+	// how many more than one for hands pulled that far apart (real metres): 3 cm each for the first few, then ever faster
+	// ([UI] PickupAmountGrowth; at 1: 5 more at 9 cm, 10 at 15 cm, 98 at 39 cm)
+	private static float MoreFor(float pull)
+	{
+		float p = Mathf.Max(0f, pull), k = p / 0.15f;
+		return p / 0.03f * (1f + k * k * Mathf.Max(0f, Plugin.PickupAmountGrowth.Value));
+	}
+
+	private static float PullFor(float more)
+	{
+		float lo = 0f, hi = 4f;
+		for (int i = 0; i < 24; i++)
+		{
+			float mid = (lo + hi) * 0.5f;
+			if (MoreFor(mid) < more)
+			{
+				lo = mid;
+			}
+			else
+			{
+				hi = mid;
+			}
+		}
+		return more <= 0f ? 0f : hi;
 	}
 
 	// ---- into the bag: now the game acts
@@ -795,11 +827,9 @@ internal static partial class Backpack
 		{
 			case Phase.Held:
 			{
-				Transform hand = HandT(g.H);
-				Vector3 to = hand.position + hand.rotation * new Vector3(Plugin.PickupHoldSide.Value, Plugin.PickupHoldUp.Value, Plugin.PickupHoldForward.Value) * s;
 				float t = g.PullTime > 0f ? Mathf.Clamp01((now - g.At) / g.PullTime) : 1f;
-				at = Vector3.Lerp(g.Home, to, t * t * (3f - 2f * t));
-				turn = hand.rotation * g.Turn;
+				turn = HandT(g.H).rotation * g.Turn;
+				at = Vector3.Lerp(g.Home, FistSpot(g.H) - turn * g.Hold.At * s, t * t * (3f - 2f * t));
 				break;
 			}
 			case Phase.Stowing:
@@ -850,49 +880,58 @@ internal static partial class Backpack
 		return true;
 	}
 
-	// the bag's slot look round what a hand is at or points at. The item itself is the game's: never moved or grown
+	// a thin ring round what a hand is at or points at ([UI] PickupRing: how strong, 0 none). The item itself is the
+	// game's: never moved or grown
 	private static void HaloPlace()
 	{
+		float strength = Mathf.Clamp01(Plugin.PickupRing.Value);
 		for (int i = 0; i < 2; i++)
 		{
 			Goods p = pointed[i];
-			Halo o = halos[i];
-			bool show = p != null && !Gone(p.G) && !(i == 1 && pointed[0] == p);
+			bool show = strength > 0f && p != null && !Gone(p.G) && !(i == 1 && pointed[0] == p);
+			SpriteRenderer r = halos[i];
 			if (!show)
 			{
-				if (!Gone(o.T) && o.T.gameObject.activeSelf)
+				if (!Gone(r) && r.gameObject.activeSelf)
 				{
-					o.T.gameObject.SetActive(false);
+					r.gameObject.SetActive(false);
 				}
 				continue;
 			}
-			if (Gone(o.T) || o.Look != Plugin.BackpackSlotLook.Value)
+			if (Gone(r))
 			{
-				MakeHalo(o);
+				halos[i] = r = ThinRing("VR_GrabRing");
 			}
-			o.T.gameObject.SetActive(true);
+			r.color = UiLook.Faded(UiLook.Frame, strength);
+			r.gameObject.SetActive(true);
+			Transform t = r.transform;
 			Vector3 c = p.Centre, look = c - VRRig.I.Head.position;
-			o.T.position = c;
-			o.T.rotation = Quaternion.LookRotation(look.sqrMagnitude > 1e-6f ? look : Vector3.forward, Vector3.up);
-			o.T.localScale = Vector3.one * (p.Largest / HaloSize);
-			RingTick(o.Cloud);
+			t.position = c;
+			t.rotation = Quaternion.LookRotation(look.sqrMagnitude > 1e-6f ? look : Vector3.forward, Vector3.up);
+			t.localScale = Vector3.one * (p.Largest * 1.15f / RingUnits);
 		}
 	}
 
-	private static void MakeHalo(Halo o)
+	// the ring's sprite: RingUnits across, its line 1/80 of that
+	private const float RingUnits = 2.56f;
+	private static Sprite thinRing;
+
+	// over the world: half of a ring round something on the ground would be in it
+	private static SpriteRenderer ThinRing(string name)
 	{
-		if (!Gone(o.T))
+		if (Gone(thinRing))
 		{
-			Object.Destroy(o.T.gameObject);
+			thinRing = Shapes.Make(256, (u, v) => 2.2f - Mathf.Abs(new Vector2(u - 0.5f, v - 0.5f).magnitude * 256f - 124f));
 		}
-		GameObject g = new GameObject("VR_GrabHalo");
-		o.T = g.transform;
-		o.Look = Plugin.BackpackSlotLook.Value;
-		// (over the world: half of a ring round something on the ground would be in it)
-		o.Cloud = o.Look == "Cloud" ? MakeCloud(o.T, Vector3.zero, Vector2.zero, 3000, true, UiPass.Layer, HaloSize) : null;
-		if (o.Cloud == null)
+		GameObject g = new GameObject(name);
+		g.layer = UiPass.Layer;
+		SpriteRenderer r = g.AddComponent<SpriteRenderer>();
+		r.sprite = thinRing;
+		Material m = UiLook.OnTopMaterial(3000, Color.white);
+		if (m != null)
 		{
-			Quad(o.T, "Ring", new Vector2(HaloSize * 1.2f, HaloSize * 1.2f), new Color(1f, 1f, 1f, 0.18f), Vector3.forward * HaloSize * 0.4f);
+			r.sharedMaterial = m;
 		}
+		return r;
 	}
 }

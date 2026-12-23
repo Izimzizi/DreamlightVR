@@ -62,7 +62,7 @@ public partial class Plugin
 	internal static ConfigEntry<string> BackpackHold, BackpackHoldTurn, BackpackItemsPlace /* BackpackItemsPlace2 */, BackpackItemCard, BackpackCardStyle, BackpackCompanionPlace, BackpackFlyBack, BackpackHoverMotion, BackpackMarkerPlace, NoticeLook, BackpackSlotLook /* BackpackSlotLook2 */, BackpackLayout /* BackpackLayout2 */;
 	internal static ConfigEntry<float> BackpackSlotsPerPage /* BackpackSlotsPerPage4 */, BackpackSlotsPerRow /* BackpackSlotsPerRow3 */, BackpackPanelGap;
 	internal static ConfigEntry<bool> ControllerHints, WatchTimer, Tablet, HandPickup;
-	internal static ConfigEntry<float> PickupNearReach, PickupFarRange, PickupCone, PickupPullTime, PickupStowZone, PickupFlyBack, PickupHoldSide, PickupHoldUp, PickupHoldForward;
+	internal static ConfigEntry<float> PickupNearReach, PickupFarRange, PickupCone, PickupPullTime, PickupStowZone, PickupFlyBack, PickupHoldSide, PickupHoldUp, PickupHoldForward, PickupRing, PickupAmountGrowth;
 	internal static ConfigEntry<float> TabletWidth, TabletTilt3, TabletGripPalm2, TabletGripAlong2, TabletGripHeight, TabletGripTurn2, WatchSwipeStart, TabletButtonPictures, TabletGrabBelow, TabletGrabLeft, TabletGrabForward, TabletGrabSize;
 	internal static ConfigEntry<bool> ShowTabletZone, TabletBar, TabletAtHip;
 	internal static ConfigEntry<string> FlatHudInPlay;
@@ -437,9 +437,12 @@ public partial class Plugin
 		PickupPullTime = ui.Number("PickupPullTime", 0.2f, "Test: how long an item pointed at takes to fly into the hand (seconds).");
 		PickupStowZone = ui.Number("PickupStowZone", 0f, "Test: how much larger the places to stow an item are than the backpack's own grab spots, on every side (metres).");
 		PickupFlyBack = ui.Number("PickupFlyBack", 0.3f, "Test: how long an item let go of takes to fly back to its place (seconds).");
-		PickupHoldSide = ui.Number("PickupHoldSide", 0f, "Test: the middle of an item from the ground or a shelf in the hand: to the right (metres).");
+		PickupHoldSide = ui.Number("PickupHoldSide", 0f, "Test: an item from the ground or a shelf in the hand, moved from where the hand closes round it: to the right (metres).");
 		PickupHoldUp = ui.Number("PickupHoldUp", 0f, "Test: the same, up (metres).");
-		PickupHoldForward = ui.Number("PickupHoldForward", 0.03f, "Test: the same, forward (metres).");
+		// (2: the hold starts from the item's surface now, not from its middle; the old one's 0.03 would push it out again)
+		PickupHoldForward = ui.Number("PickupHoldForward2", 0f, "Test: the same, forward (metres).");
+		PickupRing = ui.Number("PickupRing", 0.5f, "Test: how strong the thin ring round an item on the ground or a shelf that your hand means is (0: none).");
+		PickupAmountGrowth = ui.Number("PickupAmountGrowth", 1f, "Test: how fast the amount grows as your hands pull a shelf's item apart, after the first few (0: 3 cm for each).");
 		PickupNote = ui.Flag("PickupNote", true, "A note where an item you gain came from: its icon, name and +amount, facing you for 1.5 s.");
 		BackpackFlyBack = ui.Choice("BackpackFlyBack", "Ball", "A bag left behind when you walk away goes back to your back: Ball = it shrinks to a small ball and flies over your shoulder, Bag = the whole bag flies back in an arc.", "Ball", "Bag");
 		BackpackCardOpacity = ui.Number("BackpackCardOpacity", 0.7f, "How solid the item card is (0 = see-through, 1 = solid); its texts and pictures stay solid.");

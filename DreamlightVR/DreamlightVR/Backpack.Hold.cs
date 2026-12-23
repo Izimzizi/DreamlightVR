@@ -1,0 +1,334 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.Rendering;
+using Object = UnityEngine.Object;
+
+namespace DreamlightVR;
+
+// How something from the world sits in the hand (Backpack.Grab.cs), and what the fingers close round (Fingers.cs), for
+// the bag's items too.
+//
+// The hand used to be put at the middle of the item's box. The items' own meshes (soil: six clumps; soft wood: seven
+// sticks; a daisy: a stem beside its box's middle) have nothing there: 3 to 5 cm of air at their real size, so the item
+// hung in the air beside the fist. (The bag's items are drawn 6 cm large, where that is a few millimetres.) Now the
+// hand holds the item's surface: the line out of the palm that meets the item nearest to its middle. Something thin
+// there lies in the middle of the fist; something thick rests on the palm.
+internal static partial class Backpack
+{
+	// the fist's half: from the grip point (inside it) to the palm's skin (real metres)
+	private const float FistHalf = 0.025f;
+	// the fingertips' own thickness
+	private const float FingerPad = 0.008f;
+
+	/// <summary>Where the hand holds an item, in the item's own space (real metres).</summary>
+	private sealed class HoldPoint
+	{
+		public Vector3 At;
+		// the way out of the palm, and half of what the fist closes round along it
+		public Vector3 Out;
+		public float Half;
+		public bool Thick;
+		public string How;
+	}
+
+	private sealed class MeshShape
+	{
+		public Vector3[] V;
+		public int[] T;
+		public string How;
+	}
+
+	private static readonly Dictionary<int, MeshShape> shapes = new Dictionary<int, MeshShape>();
+
+	// out of that hand's palm (world), and the middle of its fist where the hand is drawn
+	private static Vector3 PalmOut(Hand h, out Vector3 fist)
+	{
+		bool left = h == Hand.Off;
+		HeldItem.GripPoseOn(left, out fist, out Quaternion w);
+		return w * (left ? Vector3.right : Vector3.left);
+	}
+
+	// where the held item's hold point goes
+	private static Vector3 FistSpot(Hand h)
+	{
+		PalmOut(h, out Vector3 fist);
+		return fist + HandT(h).rotation * new Vector3(Plugin.PickupHoldSide.Value, Plugin.PickupHoldUp.Value, Plugin.PickupHoldForward.Value) * VRRig.S;
+	}
+
+	// the model (ItemModel) in t; n: out of the palm, in t's space
+	private static HoldPoint FindHold(Transform t, Transform model, Vector3 n)
+	{
+		var none = new HoldPoint { Out = n, Half = FistHalf, How = "no mesh: its middle" };
+		Transform body = model != null ? model.Find("Meshes") : null;
+		if (body == null)
+		{
+			return none;
+		}
+		var tris = new List<Vector3>();
+		string how = "";
+		Vector3 part = Vector3.zero;
+		float partAt = float.MaxValue;
+		Matrix4x4 into = t.worldToLocalMatrix;
+		foreach (MeshFilter mf in body.GetComponentsInChildren<MeshFilter>(true))
+		{
+			Mesh mesh = mf.sharedMesh;
+			if (mesh == null)
+			{
+				continue;
+			}
+			Matrix4x4 m = into * mf.transform.localToWorldMatrix;
+			Vector3 mid = m.MultiplyPoint3x4(mesh.bounds.center);
+			if (mid.magnitude < partAt)
+			{
+				partAt = mid.magnitude;
+				part = mid;
+			}
+			MeshShape s = ShapeOf(mesh);
+			how = s.How;
+			if (s.V == null)
+			{
+				continue;
+			}
+			var v = new Vector3[s.V.Length];
+			for (int i = 0; i < v.Length; i++)
+			{
+				v[i] = m.MultiplyPoint3x4(s.V[i]);
+			}
+			foreach (int i in s.T)
+			{
+				tris.Add(v[i]);
+			}
+		}
+		if (tris.Count < 3)
+		{
+			none.At = partAt < float.MaxValue ? part : Vector3.zero;
+			none.How = "its nearest part's middle (" + how + ")";
+			return none;
+		}
+		// the line through the item's middle; if it meets nothing, the one through the surface nearest to it
+		Vector3 on = Vector3.zero;
+		float beside = 0f;
+		if (!Through(tris, on, n, out float from, out float to))
+		{
+			float best = float.MaxValue;
+			for (int i = 0; i + 2 < tris.Count; i += 3)
+			{
+				for (int a = 0; a <= 4; a++)
+				{
+					for (int b = 0; b <= 4 - a; b++)
+					{
+						Vector3 p = (tris[i] * a + tris[i + 1] * b + tris[i + 2] * (4 - a - b)) * 0.25f;
+						float d = Vector3.ProjectOnPlane(p, n).sqrMagnitude;
+						if (d < best)
+						{
+							best = d;
+							on = p;
+						}
+					}
+				}
+			}
+			beside = Mathf.Sqrt(best);
+			if (!Through(tris, on, n, out from, out to))
+			{
+				from = to = 0f;
+			}
+		}
+		bool thick = to - from > FistHalf * 2f;
+		float half = thick ? FistHalf : (to - from) * 0.5f;
+		return new HoldPoint
+		{
+			At = on + n * (from + half),
+			Out = n,
+			Half = half,
+			Thick = thick,
+			How = (thick ? "resting on the palm" : "in the fist, " + ((to - from) * 100f).ToString("F1") + " cm thick there") + ", " + (beside * 100f).ToString("F1") + " cm beside its middle (" + how + ")",
+		};
+	}
+
+	// where the line through p along n goes into the shape first and out of it again
+	private static bool Through(List<Vector3> tris, Vector3 p, Vector3 n, out float from, out float to)
+	{
+		from = to = 0f;
+		var hits = new List<float>();
+		for (int i = 0; i + 2 < tris.Count; i += 3)
+		{
+			Vector3 a = tris[i], e1 = tris[i + 1] - a, e2 = tris[i + 2] - a, q = Vector3.Cross(n, e2);
+			float det = Vector3.Dot(e1, q);
+			if (Mathf.Abs(det) < 1e-12f)
+			{
+				continue;
+			}
+			Vector3 s = p - a, r = Vector3.Cross(s, e1);
+			float u = Vector3.Dot(s, q) / det, v = Vector3.Dot(n, r) / det;
+			if (u >= -1e-4f && v >= -1e-4f && u + v <= 1.0002f)
+			{
+				hits.Add(Vector3.Dot(e2, r) / det);
+			}
+		}
+		if (hits.Count == 0)
+		{
+			return false;
+		}
+		hits.Sort();
+		from = to = hits[0];
+		foreach (float x in hits)
+		{
+			if (x > from + 0.002f)
+			{
+				to = x;
+				break;
+			}
+		}
+		return true;
+	}
+
+	// a mesh's triangles; one the game doesn't keep in memory is read back from the graphics card (once)
+	private static MeshShape ShapeOf(Mesh m)
+	{
+		int id = m.GetInstanceID();
+		if (shapes.TryGetValue(id, out MeshShape s))
+		{
+			return s;
+		}
+		if (shapes.Count > 60)
+		{
+			shapes.Clear();
+		}
+		s = new MeshShape();
+		try
+		{
+			if (m.isReadable)
+			{
+				s.V = m.vertices;
+				s.T = m.triangles;
+				s.How = "mesh " + m.name + " read, " + s.V.Length + " vertices";
+			}
+			else
+			{
+				ReadBack(m, s);
+				s.How = "mesh " + m.name + " read back, " + s.V.Length + " vertices";
+			}
+			if (!Fits(s, m.bounds))
+			{
+				s.V = null;
+				s.How = "mesh " + m.name + " came back wrong: outside its own box";
+			}
+		}
+		catch (Exception ex)
+		{
+			s.V = null;
+			s.How = "mesh " + m.name + " can't be read: " + ex.Message;
+			Plugin.L.LogWarning("Pickup: " + s.How);
+		}
+		shapes[id] = s;
+		return s;
+	}
+
+	private static bool Fits(MeshShape s, Bounds b)
+	{
+		b.Expand(b.size.magnitude * 0.02f + 0.001f);
+		foreach (Vector3 v in s.V)
+		{
+			if (!b.Contains(v))
+			{
+				return false;
+			}
+		}
+		foreach (int i in s.T)
+		{
+			if (i < 0 || i >= s.V.Length)
+			{
+				return false;
+			}
+		}
+		return s.V.Length > 0;
+	}
+
+	private static void ReadBack(Mesh m, MeshShape s)
+	{
+		VertexAttributeFormat f = m.GetVertexAttributeFormat(VertexAttribute.Position);
+		if (f != VertexAttributeFormat.Float32 && f != VertexAttributeFormat.Float16)
+		{
+			throw new NotSupportedException("positions as " + f);
+		}
+		int stream = m.GetVertexAttributeStream(VertexAttribute.Position), at = m.GetVertexAttributeOffset(VertexAttribute.Position), stride = m.GetVertexBufferStride(stream);
+		byte[] v = BytesOf(m.GetVertexBuffer(stream)), x = BytesOf(m.GetIndexBuffer());
+		s.V = new Vector3[Mathf.Min(m.vertexCount, v.Length / stride)];
+		for (int i = 0; i < s.V.Length; i++)
+		{
+			int o = i * stride + at;
+			s.V[i] = f == VertexAttributeFormat.Float32
+				? new Vector3(BitConverter.ToSingle(v, o), BitConverter.ToSingle(v, o + 4), BitConverter.ToSingle(v, o + 8))
+				: new Vector3((float)BitConverter.ToHalf(v, o), (float)BitConverter.ToHalf(v, o + 2), (float)BitConverter.ToHalf(v, o + 4));
+		}
+		bool wide = m.indexFormat == IndexFormat.UInt32;
+		var tris = new List<int>();
+		for (int k = 0; k < m.subMeshCount; k++)
+		{
+			if (m.GetTopology(k) != MeshTopology.Triangles)
+			{
+				continue;
+			}
+			int start = (int)m.GetIndexStart(k), n = (int)m.GetIndexCount(k), add = (int)m.GetBaseVertex(k);
+			for (int i = start; i < start + n; i++)
+			{
+				tris.Add(add + (wide ? BitConverter.ToInt32(x, i * 4) : BitConverter.ToUInt16(x, i * 2)));
+			}
+		}
+		s.T = tris.ToArray();
+	}
+
+	private static byte[] BytesOf(GraphicsBuffer b)
+	{
+		try
+		{
+			var data = new Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<byte>(b.count * b.stride);
+			b.GetData(data.Cast<Il2CppSystem.Array>());
+			return data;
+		}
+		finally
+		{
+			b.Dispose();
+		}
+	}
+
+	/// <summary>Fingers: what the hand on that bone holds (from the world, or from the bag), where the game's bone is: a
+	/// round thing (line through at along dir, radius) or, plane, a face the hand lies on.</summary>
+	internal static bool FingerGrip(Transform bone, out Vector3 at, out Vector3 dir, out float radius, out bool plane)
+	{
+		at = dir = Vector3.zero;
+		radius = 0f;
+		plane = false;
+		VRRig rig = VRRig.I;
+		if (bone == null || rig == null)
+		{
+			return false;
+		}
+		bool left = HeldItem.OnLeftController(bone);
+		Hand h = left ? Hand.Off : Hand.Main;
+		Grab g = grabs[(int)h];
+		bool world = g != null && g.P == Phase.Held && g.Hold != null, bag = !world && held[(int)h] != null && !Gone(held[(int)h].T);
+		if (!world && !bag || !Tablet.ToBone(bone, out Matrix4x4 m))
+		{
+			return false;
+		}
+		float s = VRRig.S;
+		if (bag)
+		{
+			at = held[(int)h].T.position;
+			radius = Plugin.BackpackItemSize.Value * 0.35f;
+		}
+		else
+		{
+			at = FistSpot(h);
+			radius = g.Hold.Half;
+			plane = g.Hold.Thick;
+		}
+		HeldItem.GripPoseOn(left, out _, out Quaternion w);
+		dir = m.MultiplyVector(plane ? HandT(h).rotation * g.Turn * g.Hold.Out : w * Vector3.up).normalized;
+		at = m.MultiplyPoint3x4(at);
+		radius = (radius + FingerPad) * s;
+		return true;
+	}
+}

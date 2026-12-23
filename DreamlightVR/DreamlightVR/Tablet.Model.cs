@@ -412,7 +412,10 @@ internal static partial class Tablet
 		{
 			return modelMat;
 		}
-		mainSwatches ??= Swatches(SwatchColour, false);
+		if (mainSwatches == null)
+		{
+			mainSwatches = Util.Keep(Swatches(SwatchColour, false));
+		}
 		Texture2D main = mainSwatches;
 		Shader sh = LitShader();
 		modelLit = sh != null;

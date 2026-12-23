@@ -23,6 +23,7 @@ internal static partial class Backpack
 
 	private static Transform model;
 	private static bool modelDirty = true;
+	private static string modelNow = "none yet";
 	private static bool loading;
 	private static AsyncOperationHandle<GameObject> modelHandle;
 	private static bool modelHandleSet;
@@ -219,6 +220,7 @@ internal static partial class Backpack
 		// the handle's front: its top band's reach towards the bag's front (-z here), from the handle's middle
 		Vector3 he = turn * handleBand.extents;
 		handleFront = bagPts.Count >= 20 ? Mathf.Max(Mathf.Abs(he.z), 0.01f) : 0.03f;
+		modelNow = prefab.name + " from the " + from + ", box " + bagBounds.size.ToString("F2") + ", handle axis " + handleAxis.ToString("F2");
 	}
 
 	// the handle's top band (model space) and its reach towards the bag's front (bag space, metres)
@@ -537,6 +539,7 @@ internal static partial class Backpack
 			avatarChanged ??= DelegateSupport.ConvertDelegate<AvatarAppearance.AvatarChanged>((Action<AvatarAppearance>)(a =>
 			{
 				modelDirty = true;
+				Plugin.L.LogInfo("Backpack: outfit changed, bag " + state + ": its model is made again " + (state != State.Away ? "now" : "the next time it is taken out"));
 				if (state != State.Away)
 				{
 					ModelEnsure();

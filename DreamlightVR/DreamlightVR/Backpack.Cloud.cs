@@ -113,7 +113,6 @@ internal static partial class Backpack
 	// per hand: the slot its held item would go to on letting go
 	private static readonly Spot[] dropAt = new Spot[2];
 	private static readonly bool[] tabArmed = { true, true };
-	private static Material discMat;
 	private static IntPtr dispatcherHooked;
 
 	// spacing of the spots, in item sizes
@@ -534,6 +533,10 @@ internal static partial class Backpack
 		// are in front of it, not over all of it: its see-through parts (rings, buttons, texts, markers) 500 queues on
 		AfterWorld(cloud);
 		markersBuilt = MarkerKey();
+		if (riseOpening)
+		{
+			Plugin.L.LogInfo("Backpack: opened: " + spots.Count + " slots made, bag model " + (loading ? "still loading, was " : "") + modelNow + ", kept disc material made " + UiLook.DiscsMade + " time(s)");
+		}
 		// the items come up out of the bag when it comes out and when the page changes (not when an item changes)
 		riseStart = riseArmed ? (riseOpening ? openedAt + RiseDelayOut : Time.unscaledTime) : -100f;
 		riseSlow = riseArmed && riseOpening;
@@ -1208,14 +1211,11 @@ internal static partial class Backpack
 	{
 		if (alphaFillMat == null)
 		{
-			Shader ui = Shader.Find("UI/Default");
-			if (ui == null)
+			alphaFillMat = NewFill();
+			if (alphaFillMat == null)
 			{
 				return;
 			}
-			alphaFillMat = new Material(ui) { color = Color.white, renderQueue = 2460 };
-			alphaFillMat.SetFloat("_ColorMask", (float)ColorWriteMask.Alpha);
-			alphaFillMat.SetFloat("unity_GUIZTestMode", (float)CompareFunction.LessEqual);
 		}
 		GameObject fill = new GameObject("AlphaFill");
 		fill.transform.SetParent(model, false);
@@ -1238,10 +1238,12 @@ internal static partial class Backpack
 			g.AddComponent<MeshFilter>().sharedMesh = mf.sharedMesh;
 			MeshRenderer r = g.AddComponent<MeshRenderer>();
 			int n = Mathf.Max(1, mf.sharedMesh.subMeshCount);
+			// (cut-out petals and leaves only where they are: Backpack.Cutout.cs)
+			var own = c.GetComponent<MeshRenderer>()?.sharedMaterials;
 			var mats = new Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppReferenceArray<Material>(n);
 			for (int k = 0; k < n; k++)
 			{
-				mats[k] = alphaFillMat;
+				mats[k] = FillFor(own != null && k < own.Length ? own[k] : null);
 			}
 			r.sharedMaterials = mats;
 			r.shadowCastingMode = ShadowCastingMode.Off;
@@ -1351,9 +1353,8 @@ internal static partial class Backpack
 		q.transform.SetParent(parent, false);
 		q.transform.localPosition = at;
 		q.transform.localScale = new Vector3(size.x, size.y, 1f);
-		discMat ??= new Material(Canvas.GetDefaultCanvasMaterial()) { mainTexture = Shapes.Circle.texture };
 		MeshRenderer r = q.GetComponent<MeshRenderer>();
-		r.material = new Material(discMat);
+		r.material = new Material(UiLook.Disc);
 		r.material.color = color;
 		r.shadowCastingMode = ShadowCastingMode.Off;
 		r.receiveShadows = false;

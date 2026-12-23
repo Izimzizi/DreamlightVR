@@ -35,7 +35,6 @@ internal static class ToolRing
 	private static Transform ring;
 	private static readonly List<Model> models = new List<Model>();
 	private static readonly List<CanvasGroup> flat = new List<CanvasGroup>();
-	private static Material discMat;
 	private static bool open;
 	private static bool hooked;
 	private static int hovered = -1;
@@ -314,9 +313,8 @@ internal static class ToolRing
 		q.transform.SetParent(parent, false);
 		q.transform.localPosition = new Vector3(0f, 0f, size * 0.3f);
 		q.transform.localScale = new Vector3(size, size, 1f);
-		discMat ??= new Material(Canvas.GetDefaultCanvasMaterial()) { mainTexture = Shapes.Circle.texture };
 		MeshRenderer r = q.GetComponent<MeshRenderer>();
-		r.material = new Material(discMat);
+		r.material = new Material(UiLook.Disc);
 		r.material.color = new Color(1f, 1f, 1f, 0.15f);
 		UiPass.DepthTested(r.material);
 		r.shadowCastingMode = ShadowCastingMode.Off;
