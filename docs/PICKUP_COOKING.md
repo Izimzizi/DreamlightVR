@@ -124,8 +124,9 @@ Read in `.decomp/`. Everything here is proven from the code unless it is in the 
   flat cost is on `Mdl.Ui.CookingStation` (the UI class): `_coalCost`, `_cookButtonIcon`, `_cookButtonAmount`.
   `CookingMenu._flameBuffCounter` is a cooking buff ("x N"), not fuel.
 - Flat flow: `CookingMenu` (`OnPush`, `OnFocusIn`, `StartCooking`, `OnCookingStarted` which closes the menu only
-  when `StartCookingClosesMenu` is set, `OnCookingCancelled`, `OnSkipCookingResultChanged`) owns a `Mdl.Ui.CookingStation` (`StartCookingTask` -> `CookingStall.
-  CookWithIngredients`, `OnAutofillClickTask`, `SetIngredients`, `RefreshCookingButton`) and `CookingHistoryContent`.
+  when `StartCookingClosesMenu` is set, `OnCookingCancelled`, `OnSkipCookingResultChanged`) owns a
+  `Mdl.Ui.CookingStation` (`StartCookingTask` -> `CookingStall.CookWithIngredients`, `OnAutofillClickTask`,
+  `SetIngredients`, `RefreshCookingButton`) and `CookingHistoryContent`.
 
 ## 3. Unproven, and how build A records it
 
