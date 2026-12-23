@@ -23,8 +23,8 @@ Game actions come from the game's Rewired map (logged as "Game actions (Rewired)
 | RT (right trigger) | RT | Tool wheel | Request item | Camera mode 2 | Swim up, crane |
 | Menu | Start | Game menu | Show filters | Group / diagonal mode | - |
 | View | Back | Inventory | Track / reset filters | - | Show/hide UI (photo) |
-| Right grip | - (VR) | First person: grab (tools, the reel), close the fingers. Diorama: drag / zoom the table | - (press menus with a finger) | Drag / zoom the table | - |
-| Left grip | - (VR) | First person: grab (tools, the reel), close the fingers. Diorama: drag / zoom the table | - (press menus with a finger) | Drag / zoom the table | - |
+| Right grip | - (VR) | First person: grab (tools, the reel, items on the ground and on shop shelves), close the fingers. Diorama: drag / zoom the table | - (press menus with a finger) | Drag / zoom the table | - |
+| Left grip | - (VR) | First person: grab (tools, the reel, items on the ground and on shop shelves), close the fingers. Diorama: drag / zoom the table | - (press menus with a finger) | Drag / zoom the table | - |
 | Both stick clicks | - (VR) | VR settings menu (click), re-centre (hold 0.8 s) | | | |
 
 VR settings menu: either stick or the d-pad moves (up/down chooses, left/right changes a value),
@@ -49,6 +49,10 @@ character back in the middle at the starting size.
 (`[UI] Backpack`; off: the inventory); with the bag out, grip at an item with your other hand to hold it (keep the
 hand on it for half a second: the whole stack), let go over another slot to move it, throw it to drop it, bring it
 to your mouth to eat / drink it, or hold that hand's trigger to use / open it; wave a raised hand at a villager = start talking to them (like A).
+
+**Picking up and shopping by hand** (`[UI] HandPickup`, first person, both layouts): grip an item on the ground or on a
+shop's shelf with the hand at it, or point an empty hand at it and grip. Let go over a shoulder or over the open bag =
+pick it up / buy it; anywhere else = it goes back. The other hand gripping a shelf's item and pulling apart = how many.
 
 **Grabbing the VR UI** (first person): grip at your left hip with the left hand = the tablet (the game's menus); grip
 at the phone in front of your chest with either hand = the phone (the watch's pages, the camera). The other index

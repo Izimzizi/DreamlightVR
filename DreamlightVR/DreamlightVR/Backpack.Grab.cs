@@ -121,7 +121,6 @@ internal static partial class Backpack
 		bool on = Plugin.HandPickup.Value && grabErrors < 5;
 		if (!on && !grabWasOn)
 		{
-			// (nothing kept while it is off but the objects' events)
 			return;
 		}
 		try

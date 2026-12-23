@@ -25,6 +25,11 @@ becomes that version's section, and the release notes on GitHub are taken from i
   unlocks, currency, new items) buzz your left wrist and rise from the watch when you look at it, oldest first; a
   badge counts those waiting. They no longer show on the flat screen (the game still plays their sounds). Off: the
   flat pop-ups are back. The obstacle course timer is projected above the watch while it runs (`[UI] WatchTimer`).
+- **Pick up and shop by hand** (`[UI] HandPickup`, on; first person): grip an item on the ground, or point an empty
+  hand at it from up to 2 m and grip to pull it in. Let go over your shoulder or over the open backpack to pick it up;
+  let go anywhere else and it goes back to its place. The shelves of Goofy's stalls and Remy's realm kitchen work the
+  same way: the card shows the price, pulling apart with the other hand sets how many, and stowing buys. The game's own
+  buttons keep working.
 - **Items fly into the backpack** (`[UI] BackpackGainFlight`, on): an item you gain (picked up, harvested, fished,
   given, a reward) flies as its 3D model from where it came from over your shoulder into the bag, with a light buzz.
   Each pick-up gets a **note at the spot** (`[UI] PickupNote`: icon, name and amount) and goes on the **pick-up list

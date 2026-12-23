@@ -49,9 +49,9 @@ it came from.
 - Fuel is automatic, as in the flat game **(decided)**. The station shows the coal cost and how much coal you have,
   with the icon and number of the flat Start Cooking button. With no coal the start control refuses with the "no"
   feedback and the game's own message as a notice.
-- Start is a physical action on the station **(decided)**: where the model has a knob, turn it like a gas stove
-  (clicks while turning, then the flame catches); where it has none, stir the pot with the spoon. The click is one
-  short sound file of our own **(decided)**; the flame uses the game's start-cooking sound.
+- Start **(decided)**: stir the pot with a spoon. Every pot gets a spoon of our own, on all station models (none has a
+  knob or a spoon of its own), and stirring starts the cook. The flame uses the game's start-cooking sound. How much
+  stirring it takes is tuned in the headset.
 - Result: the game puts the meal in the bag the moment cooking ends. The meal appears on the station as a 3D
   object; taken, it is a normal held bag item; left alone, it flies into the bag after a few seconds. Stars and
   "new recipe" come as a notice. The game's camera scene is skipped.
@@ -150,7 +150,8 @@ Everything here was read from that recording unless it says "inference".
   0.80 x 0.15 x 0.88 m, bream 0.47 x 0.41 x 0.74 m.
 - `PlayerTaskCollider`'s action tells the kinds apart: `PickUpAction` (task `PickUp`) for materials and dropped items,
   `CollectLootPresentAction` for loot chests. Flowers showed no action there, yet `PickUpAction.CanQueueTask` was
-  asked about them and said yes.
+  asked about them and said yes: a `Flower` hands its pickup task out through `Flower.GetTask()` while it has
+  something to give (from the code).
 - `PickUpAction.CanQueueTask` said yes 13 times, 0.08 to 1.46 m from the character. The bag changed 0.3 to 0.7 s after
   the task ran. All four pickups went to the backpack.
 
@@ -219,27 +220,70 @@ The file reached 0.6 MB of its 4 MB. The recorder's slowest single calls took up
 
 ### Still unproven
 
-For build B:
+For build B (its headset test shows them; its log has a `Pickup:` line for each):
 
-- how far away `CanQueueTask` says no, and what a refused pickup looks like (bag full)
-- the kinds that were not picked up: flowers, loot chests
-- `BuyItem`'s arguments in a real buy, and a refused buy (coins, bag full)
-- a purchase at Scrooge's store
+- what a refused pickup or a refused buy looks like (bag full, coins), and whether the server takes a request from
+  further away than the game itself would send one
+- a purchase at Scrooge's store (build B's recorder)
 
-For build C:
+For build C (build B's recorder):
 
 - which call adds and which removes an ingredient, the Autofill call, and the cooking transaction's answer
 - `previouslyMadeMeal` before and after a cook
 - whether the character is hidden at a stove, and its animation
 - cooking without coal, a stove outdoors in the valley, a station without the standard pot
+- which of the game's own models could be the spoon
 
 ## 4. Builds
 
 | Build | Holds | Test |
 | --- | --- | --- |
 | A | Recording only, done (section 3) | Walked on 2026-12-23 |
-| B | Floor grab and shelf grab, stow to pick up or buy | Floor items and one shop |
+| B | Floor grab and shelf grab, stow to pick up or buy (section 5); recorder for C | Floor items, two shops, a cook |
 | C | Pot: add, remove, allowed items, recipe card, fuel, start, result | One meal at home, one in Remy's realm kitchen |
 | D | Cook book, cook again, fixes from the list | A few meals in a row |
 
 Every VR form here gets a setting that brings the flat menu back, and falls back to it by itself when it fails.
+
+## 5. Build B as built
+
+`Backpack.Goods.cs` (what can be taken, and the game's answers), `Backpack.Grab.cs` (hands, stow, requests).
+`[UI] HandPickup`, on by default; off, the mod behaves as before. First person only, and not while mounted or in a menu.
+
+**From the code**
+
+- Ground items come from the game's own event `GridScript.OnGridGameObjectAdded`. If a grip ever finds an item the list
+  missed, a search by colliders twice a second takes over and the log says so. Stalls come from `ShoppingStall.Start`.
+- May it be taken: the item's task is `PickUpAction`, `PlayerTaskDefinition.CanQueueTask` says yes (no distance in it)
+  and `ItemExtensions.IsBackpackItem`. `AutomaticPickup` drops are skipped.
+- Stowing a ground item sends `Client.PickUpItem` with the grid, object and item ids, as `PickUpAction` does.
+- Stowing a shelf item calls `ShoppingStall.BuyItem(Shelves[shelf], amount, ct, false)`. By the code it needs neither
+  the stall's interaction nor its panel, so there is no step that opens the flat panel.
+- The most a pull can set: the slot's limit, the coins held (`GetCurrencyAmount`) and `Profile.CanAddItem`.
+
+**Ways it differs from section 1**
+
+- The hovered item is not grown or moved, since it is the game's object: a ring in the bag's slot look goes round it,
+  with its card. Pointing has no line-of-sight test.
+- Not enough coins or no room is the game's refusal at the stow, not a check before the grab.
+- No answer in 10 s counts as a refusal.
+
+**Temporary sliders** (VR settings, "Pick up by hand"): near reach, far range, pointing cone, pull-in time, stow zone,
+fly-back time, place in the hand.
+
+**Recorder** (record only, `BepInEx/dreamlightvr_pickup_record.txt`): Scrooge purchases, stations and pots of new kinds,
+cooks, and one search of the item database for spoons half a minute after the bag has loaded.
+
+**Test route** (unproven parts in bold)
+
+1. Meadow, first person: grip an item at your feet, turn it, let go: it flies back.
+2. Grip it again, let go **over your shoulder**: it is in the bag.
+3. Point at one 2 m away, grip, stow it: **does the game accept a far pickup?** Then the same with **a flower**.
+4. Bag out: stow one **over the open bag**. If you can, one with a full bag: **the "no" and the way back**.
+5. Goofy's stall: hover (card, price), grab one, let go beside it, grab again and stow: **the first buy by hand**.
+6. Grab one, pull apart with the other hand, stow: **amount and total price**. Buy one **from 2 m away**.
+7. Tune the "Pick up by hand" sliders while holding an item.
+8. Scrooge's store: buy one cheap thing the normal way (recorded).
+9. An outdoor stove, and a wok or alchemy pot if you have one: cook once with Autofill, once by hand (take one
+   ingredient back out), and press start once without coal (recorded).
+10. Remy's realm kitchen: take one from a free shelf by hand: **"free" on the card, kept apart in the bag**.

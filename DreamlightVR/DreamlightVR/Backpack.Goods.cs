@@ -95,6 +95,12 @@ internal static partial class Backpack
 
 	private static void ObjectAdded(Il2CppSystem.Object sender, NewGridObjectEventArgs e)
 	{
+		if (!Plugin.HandPickup.Value)
+		{
+			// (nothing is kept while it is off; switched on later, the search finds what is there)
+			searching = true;
+			return;
+		}
 		try
 		{
 			GameObject o = e?.gameObject;
