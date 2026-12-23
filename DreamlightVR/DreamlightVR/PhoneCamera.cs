@@ -111,6 +111,9 @@ internal static class PhoneCamera
 	private static readonly List<PhotoModeType> offered = new List<PhotoModeType>();
 	private static PhotoView view;
 	private static int viewFrame = -1;
+	private static bool selfieRecorded;
+	private static PhotoModeType modePressedIn;
+	private static float modePressedAt;
 
 	// ---------- open / close ----------
 
@@ -167,6 +170,7 @@ internal static class PhoneCamera
 			lens.enabled = false;
 		}
 		FullBody.SelfieHead(false, Layer);
+		selfieRecorded = false;
 		if (!Busy)
 		{
 			ReleaseTextures();
@@ -345,6 +349,12 @@ internal static class PhoneCamera
 		lens.farClipPlane = eye != null ? eye.farClipPlane : 1000f;
 		lens.cullingMask = (FlatCamera.SceneMask() & ~(1 << 5) & ~(UiPass.Layer != 0 ? 1 << UiPass.Layer : 0)) | HiddenFromEyes;
 		FullBody.SelfieHead(true, Layer);
+		// a recorder (watch56): the head's look, the game's and the copy's, once each time the selfie lens opens
+		if (!selfieRecorded)
+		{
+			selfieRecorded = true;
+			FullBody.SelfieRecord();
+		}
 		// the picture now (at the shutter: the whole window's size, for the game), else the viewfinder's
 		if (shotWanted)
 		{
@@ -805,7 +815,10 @@ internal static class PhoneCamera
 			return;
 		}
 		PhotoMenu menu = InPhotoMenu ? Menu() : null;
-		PhotoView v = view != null && !view.WasCollected && viewFrame >= Time.frameCount - 2 ? view : null;
+		// the game's photo screen: seen updating, or (once open) kept while the game says its photo menu is open; while
+		// it takes the picture it stops updating it for a moment (watch55: the route gave up there, "the game's
+		// camera closed", with the menu still open)
+		PhotoView v = view != null && !view.WasCollected && (viewFrame >= Time.frameCount - 2 || (route > Route.Opening && menu != null)) ? view : null;
 		switch (route)
 		{
 		case Route.Equip:
@@ -849,18 +862,27 @@ internal static class PhoneCamera
 				return;
 			}
 			PhotoModeType want = shotFront ? PhotoModeType.Selfie : PhotoModeType.Free;
-			if (v._mode != want && offered.Contains(want) && tries < 3)
+			// one press at a time: the next only once the game has moved on from the mode it was pressed in (watch55:
+			// presses on a clock left it in Avatar)
+			if (v._mode != want && offered.Contains(want) && tries < offered.Count + 1)
 			{
-				if (t >= tries * 0.6f)
+				if (tries == 0 || v._mode != modePressedIn || t - modePressedAt > 1.5f)
 				{
+					if (tries > 0 && v._mode == modePressedIn)
+					{
+						Plugin.L.LogInfo("Phone camera: the camera mode press didn't take after 1.5 s (still " + v._mode + "), pressed again");
+					}
 					tries++;
+					modePressedIn = v._mode;
+					modePressedAt = t;
 					menu.ActionCameraMode();
 				}
-				if (t < 2.5f)
+				if (t < 6f)
 				{
 					return;
 				}
 			}
+			Plugin.L.LogInfo("Phone camera: the game's camera mode " + v._mode + " after " + tries + " press(es), " + t.ToString("F2") + " s");
 			if (v._mode != want)
 			{
 				routeNote += " mode " + v._mode + " (wanted " + want + (offered.Contains(want) ? "" : ", not offered here") + ")";
@@ -1159,8 +1181,94 @@ internal static class PhoneCamera
 		Plugin.L.LogInfo("Phone camera: patched" + done);
 	}
 
+	// A recorder (watch56) for putting the game's poses on the phone: while the game's photo screen is up, each change
+	// of its mode, pose, expression or selfie state is logged with the character's animator (its parameters and the
+	// state each layer plays) and how far the game's head and right hand moved from where they were before the change
+	// (does the pose move the bones the drawn body copies?). Only logs.
+	private static string poseSeen = "";
+	private static float poseSeenAt;
+	private static Vector3 poseHeadWas, poseHandWas;
+	private static bool posePending;
+
+	private static void PoseRecord(PhotoView v)
+	{
+		string now = "mode " + v._mode + ", selfie pose " + v.currentPoseSelfie + ", standing pose " + v.currentPoseStanding + ", expression " + v._currentFacialExpression
+			+ ", in selfie " + v._isInSelfieMode + ", changing " + v.changingPose;
+		PlayerAvatar av = v._avatar;
+		Animator an = av != null ? av.SyncAnimator?.Animator : null;
+		Transform headB = an != null ? an.GetBoneTransform(HumanBodyBones.Head) : null;
+		Transform handB = an != null ? an.GetBoneTransform(HumanBodyBones.RightHand) : null;
+		Transform rootT = av != null ? av.transform : null;
+		if (now != poseSeen)
+		{
+			poseSeen = now;
+			poseSeenAt = Time.unscaledTime;
+			posePending = true;
+			if (headB != null && rootT != null)
+			{
+				poseHeadWas = rootT.InverseTransformPoint(headB.position);
+			}
+			if (handB != null && rootT != null)
+			{
+				poseHandWas = rootT.InverseTransformPoint(handB.position);
+			}
+			Plugin.L.LogInfo("Phone camera: pose record: " + now);
+		}
+		// a second after a change: the animator as it plays it
+		if (posePending && Time.unscaledTime - poseSeenAt > 1f)
+		{
+			posePending = false;
+			string s = "Phone camera: pose record, 1 s after: ";
+			if (an == null)
+			{
+				Plugin.L.LogInfo(s + "no animator");
+				return;
+			}
+			s += "animator " + an.name + " (enabled " + an.enabled + ", culling " + an.cullingMode + ")";
+			foreach (AnimatorControllerParameter p in an.parameters)
+			{
+				string n = p.name;
+				if (n.IndexOf("selfie", StringComparison.OrdinalIgnoreCase) < 0 && n.IndexOf("Photo", StringComparison.OrdinalIgnoreCase) < 0 && n != "Y")
+				{
+					continue;
+				}
+				s += "; " + n + " = " + (p.type == AnimatorControllerParameterType.Int ? an.GetInteger(n).ToString()
+					: p.type == AnimatorControllerParameterType.Float ? an.GetFloat(n).ToString("F2")
+					: p.type == AnimatorControllerParameterType.Bool ? an.GetBool(n).ToString() : "trigger");
+			}
+			for (int i = 0; i < an.layerCount; i++)
+			{
+				float w = an.GetLayerWeight(i);
+				Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<AnimatorClipInfo> clips = an.GetCurrentAnimatorClipInfo(i);
+				string c = clips != null && clips.Length > 0 && clips[0].clip != null ? clips[0].clip.name : "-";
+				if (w > 0f || c != "-")
+				{
+					s += "; layer " + an.GetLayerName(i) + " weight " + w.ToString("F2") + " playing " + c;
+				}
+			}
+			if (headB != null && handB != null && rootT != null)
+			{
+				s += "; the game's head moved " + ((rootT.InverseTransformPoint(headB.position) - poseHeadWas).magnitude * 100f).ToString("F1")
+					+ " cm, its right hand " + ((rootT.InverseTransformPoint(handB.position) - poseHandWas).magnitude * 100f).ToString("F1") + " cm (in the character's own space)";
+			}
+			Plugin.L.LogInfo(s);
+		}
+	}
+
 	private static void UpdateStatePost(PhotoView __instance)
 	{
+		try
+		{
+			PoseRecord(__instance);
+		}
+		catch (Exception ex)
+		{
+			if (poseSeen != "failed")
+			{
+				poseSeen = "failed";
+				Plugin.L.LogInfo("Phone camera: pose record failed: " + ex.Message);
+			}
+		}
 		try
 		{
 			view = __instance;

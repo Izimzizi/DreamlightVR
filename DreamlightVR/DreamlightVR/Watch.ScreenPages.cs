@@ -42,6 +42,7 @@ internal static partial class Watch
 	private static void DrawScreen(ref Texture2D tex, int texW, int texH, string name)
 	{
 		int w = texW + 2 * TexPad, h = texH + 2 * TexPad;
+		bool fresh = false;
 		if (tex == null || tex.WasCollected || tex.width != w || tex.height != h)
 		{
 			if (tex != null && !tex.WasCollected)
@@ -54,6 +55,7 @@ internal static partial class Watch
 			tex.filterMode = FilterMode.Trilinear;
 			tex.anisoLevel = 4;
 			tex.hideFlags = HideFlags.HideAndDontSave;
+			fresh = true;
 		}
 		float px = texW;
 		float t = (float)texH / texW;
@@ -82,51 +84,71 @@ internal static partial class Watch
 			p.C0 = (p.Y0 - iconAt.y) * k;
 			p.C1 = (p.Y1 - iconAt.y) * k;
 		}
-		var pix = new Color[w * h];
-		Color clear = new Color(UiLook.Frame.r, UiLook.Frame.g, UiLook.Frame.b, 0f);
+		Rgba frameC = Rgba.Of(UiLook.Frame), faceC = Rgba.Of(UiLook.Face);
+		Rgba clear = new Rgba(frameC.R, frameC.G, frameC.B, 0f);
+		float corner = screenCorner, inner = Math.Max(0.004f, screenCorner - 0.01f);
 		int n = barParts.Count;
-		for (int yy = 0; yy < h; yy++)
+		Rgba BasePx(int xx, int yy)
 		{
-			for (int xx = 0; xx < w; xx++)
+			float x = (xx + 0.5f - TexPad) / px - 0.5f;
+			float y = (h - TexPad - (yy + 0.5f)) / px;
+			float outer = Cover(RoundRect(x, y - t * 0.5f, 0.5f, t * 0.5f, corner), px);
+			if (outer <= 0f)
 			{
-				float x = (xx + 0.5f - TexPad) / px - 0.5f;
-				float y = (h - TexPad - (yy + 0.5f)) / px;
-				float outer = Cover(RoundRect(x, y - t * 0.5f, 0.5f, t * 0.5f, screenCorner), px);
-				if (outer <= 0f)
+				return clear;
+			}
+			Rgba c = Over(frameC, faceC, Cover(RoundRect(x, y - t * 0.5f, 0.5f - 0.012f, t * 0.5f - 0.012f, inner), px));
+			c.A = outer;
+			return c;
+		}
+		Rgba PartsPx(int xx, int yy, Rgba c)
+		{
+			float x = (xx + 0.5f - TexPad) / px - 0.5f;
+			float y = (h - TexPad - (yy + 0.5f)) / px;
+			float al = x - iconX, ac = iconY - y;
+			for (int i = 0; i < n; i++)
+			{
+				BarPart p = barParts[i];
+				if (al < p.A0 || al >= p.A1 || ac < p.C0 || ac >= p.C1)
 				{
-					pix[yy * w + xx] = clear;
 					continue;
 				}
-				Color c = UiLook.Frame;
-				c = Over(c, UiLook.Face, Cover(RoundRect(x, y - t * 0.5f, 0.5f - 0.012f, t * 0.5f - 0.012f, Mathf.Max(0.004f, screenCorner - 0.01f)), px));
-				if (n > 0)
-				{
-					float al = x - iconX, ac = iconY - y;
-					for (int i = 0; i < n; i++)
-					{
-						BarPart p = barParts[i];
-						if (al < p.A0 || al >= p.A1 || ac < p.C0 || ac >= p.C1)
-						{
-							continue;
-						}
-						float pw = p.A1 - p.A0, ph = p.C1 - p.C0;
-						Color sc = Sample(p, (al - p.A0) / pw, (ac - p.C0) / ph, pw, ph, k);
-						c = Over(c, sc, sc.a);
-					}
-				}
-				c.a = outer;
-				pix[yy * w + xx] = c;
+				float pw = p.A1 - p.A0, ph = p.C1 - p.C0;
+				Rgba sc = Sample(p, (al - p.A0) / pw, (ac - p.C0) / ph, pw, ph, k);
+				c = Over(c, sc, sc.A);
 			}
+			return c;
 		}
-		tex.SetPixels(pix);
-		tex.Apply(true, false);
+		// the bar's rectangle on the texture: x = iconX + al, y = iconY - ac
+		int bx0 = 0, by0 = 0, bx1 = 0, by1 = 0;
+		if (n > 0)
+		{
+			float a0 = float.MaxValue, a1 = float.MinValue, c0 = float.MaxValue, c1 = float.MinValue;
+			foreach (BarPart p in barParts)
+			{
+				a0 = Math.Min(a0, p.A0);
+				a1 = Math.Max(a1, p.A1);
+				c0 = Math.Min(c0, p.C0);
+				c1 = Math.Max(c1, p.C1);
+			}
+			PixelBox(iconX + a0, iconX + a1, iconY - c1, iconY - c0, px, h, out bx0, out by0, out bx1, out by1);
+		}
+		if (!screenPaint.TryGetValue(name, out Painter pt))
+		{
+			screenPaint[name] = pt = new Painter();
+		}
+		string key = w + "x" + h + "/" + corner + "/" + ColourKey(UiLook.Frame) + "/" + ColourKey(UiLook.Face);
+		Paint(pt, tex, fresh, w, h, key, BasePx, PartsPx, bx0, by0, bx1, by1);
 	}
+
+	private static readonly Dictionary<string, Painter> screenPaint = new Dictionary<string, Painter>();
 
 	// the distance from a rounded rectangle round the middle (half sizes hx, hy, corners r); - inside
 	private static float RoundRect(float x, float y, float hx, float hy, float r)
 	{
-		float qx = Mathf.Abs(x) - hx + r, qy = Mathf.Abs(y) - hy + r;
-		return new Vector2(Mathf.Max(qx, 0f), Mathf.Max(qy, 0f)).magnitude + Mathf.Min(Mathf.Max(qx, qy), 0f) - r;
+		float qx = Math.Abs(x) - hx + r, qy = Math.Abs(y) - hy + r;
+		float ox = Math.Max(qx, 0f), oy = Math.Max(qy, 0f);
+		return MathF.Sqrt(ox * ox + oy * oy) + Math.Min(Math.Max(qx, qy), 0f) - r;
 	}
 
 	// The pages on the screen, under the bar: as wide as the screen, as tall as is left.

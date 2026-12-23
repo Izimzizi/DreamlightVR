@@ -1041,6 +1041,8 @@ internal static partial class Watch
 		public float X0, X1, Y0, Y1;
 		public Pixels Pic;
 		public Color Tint;
+		// the tint's parts, read once (Color's own calls go into the game's code)
+		public float TintR, TintG, TintB, TintA;
 		public bool Sliced, Stretch;
 		public float Fill = 1f;
 		// on the display (its width's units): along the bar from the icon's middle, and across
@@ -1216,6 +1218,10 @@ internal static partial class Watch
 					X0 = Mathf.Min(p0.x, p1.x), X1 = Mathf.Max(p0.x, p1.x), Y0 = Mathf.Min(p0.y, p1.y), Y1 = Mathf.Max(p0.y, p1.y),
 					Pic = pic, Tint = new Color(g.color.r, g.color.g, g.color.b, alpha),
 				};
+				part.TintR = part.Tint.r;
+				part.TintG = part.Tint.g;
+				part.TintB = part.Tint.b;
+				part.TintA = part.Tint.a;
 				if (im != null)
 				{
 					part.Sliced = im.type == Image.Type.Sliced;
@@ -1312,11 +1318,11 @@ internal static partial class Watch
 
 	// a part's colour at (u, v) of its rectangle (0..1 each; its size w x h in the bar's units): 9-sliced as Unity slices
 	// (the borders keep their size, shrunk together when the rectangle is smaller), filled from its left or right
-	private static Color Sample(BarPart p, float u, float v, float w, float h, float scale)
+	private static Rgba Sample(BarPart p, float u, float v, float w, float h, float scale)
 	{
 		if ((p.Fill >= 0f && u > p.Fill) || (p.Fill < 0f && u < 1f + p.Fill))
 		{
-			return Color.clear;
+			return default;
 		}
 		Pixels pic = p.Pic;
 		float sx, sy;
@@ -1330,9 +1336,9 @@ internal static partial class Watch
 			sx = u * pic.W;
 			sy = v * pic.H;
 		}
-		int x = Mathf.Clamp((int)sx, 0, pic.W - 1), y = Mathf.Clamp((int)sy, 0, pic.H - 1);
+		int x = Math.Clamp((int)sx, 0, pic.W - 1), y = Math.Clamp((int)sy, 0, pic.H - 1);
 		Color c = pic.Px[y * pic.W + x];
-		return new Color(c.r * p.Tint.r, c.g * p.Tint.g, c.b * p.Tint.b, c.a * p.Tint.a);
+		return new Rgba(c.r * p.TintR, c.g * p.TintG, c.b * p.TintB, c.a * p.TintA);
 	}
 
 	private static float Slice(float d, float size, float b0, float b1, int px, float upp)
@@ -1376,6 +1382,7 @@ internal static partial class Watch
 			faceTex.filterMode = FilterMode.Trilinear;
 			faceTex.anisoLevel = 4;
 			faceTex.hideFlags = HideFlags.HideAndDontSave;
+			faceFresh = true;
 		}
 		float px = texW;
 		float t = (float)texH / texW;
@@ -1404,67 +1411,99 @@ internal static partial class Watch
 			p.C0 = (p.Y0 - iconAt.y) * k;
 			p.C1 = (p.Y1 - iconAt.y) * k;
 		}
-		var pix = new Color[w * h];
-		Color clear = new Color(UiLook.Frame.r, UiLook.Frame.g, UiLook.Frame.b, 0f);
+		Rgba frameC = Rgba.Of(UiLook.Frame), faceC = Rgba.Of(UiLook.Face), markC = Rgba.Of(UiLook.QuestMark);
+		Rgba clear = new Rgba(frameC.R, frameC.G, frameC.B, 0f);
+		bool flipped = flip;
 		int n = barParts.Count;
-		for (int yy = 0; yy < h; yy++)
+		// a pixel's place in the display's width units (x from the middle, y down from the top), turned round if flipped
+		void At(int xx, int yy, out float x, out float y)
 		{
-			for (int xx = 0; xx < w; xx++)
+			x = (xx + 0.5f - TexPad) / px - 0.5f;
+			y = (h - TexPad - (yy + 0.5f)) / px;
+			if (flipped)
 			{
-				float x = (xx + 0.5f - TexPad) / px - 0.5f;
-				float y = (h - TexPad - (yy + 0.5f)) / px;
-				if (flip)
-				{
-					x = -x;
-					y = t - y;
-				}
-				float outer = Cover(Capsule(x, y, 0f, t, 0.5f), px);
-				if (outer <= 0f)
-				{
-					pix[yy * w + xx] = clear;
-					continue;
-				}
-				Color c = UiLook.Frame;
-				c = Over(c, UiLook.Face, Cover(Capsule(x, y, 0.07f, t - 0.07f, 0.43f), px));
-				if (quest)
-				{
-					c = Over(c, UiLook.QuestMark, Cover(Mathf.Min(Capsule(x, y, 0.22f, 0.56f, 0.075f), new Vector2(x, y - 0.7f).magnitude - 0.085f), px));
-				}
-				if (n > 0)
-				{
-					// a quarter turn: up the display is along the bar, the display's right is the bar's down
-					float al = iconY - y, ac = -x;
-					for (int i = 0; i < n; i++)
-					{
-						BarPart p = barParts[i];
-						if (al < p.A0 || al >= p.A1 || ac < p.C0 || ac >= p.C1)
-						{
-							continue;
-						}
-						float pw = p.A1 - p.A0, ph = p.C1 - p.C0;
-						Color s = Sample(p, (al - p.A0) / pw, (ac - p.C0) / ph, pw, ph, k);
-						c = Over(c, s, s.a);
-					}
-				}
-				c.a = outer;
-				pix[yy * w + xx] = c;
+				x = -x;
+				y = t - y;
 			}
 		}
-		faceTex.SetPixels(pix);
-		faceTex.Apply(true, false);
+		Rgba BasePx(int xx, int yy)
+		{
+			At(xx, yy, out float x, out float y);
+			float outer = Cover(Capsule(x, y, 0f, t, 0.5f), px);
+			if (outer <= 0f)
+			{
+				return clear;
+			}
+			Rgba c = frameC;
+			c = Over(c, faceC, Cover(Capsule(x, y, 0.07f, t - 0.07f, 0.43f), px));
+			if (quest)
+			{
+				float dy = y - 0.7f;
+				c = Over(c, markC, Cover(Math.Min(Capsule(x, y, 0.22f, 0.56f, 0.075f), MathF.Sqrt(x * x + dy * dy) - 0.085f), px));
+			}
+			c.A = outer;
+			return c;
+		}
+		Rgba PartsPx(int xx, int yy, Rgba c)
+		{
+			At(xx, yy, out float x, out float y);
+			// a quarter turn: up the display is along the bar, the display's right is the bar's down
+			float al = iconY - y, ac = -x;
+			for (int i = 0; i < n; i++)
+			{
+				BarPart p = barParts[i];
+				if (al < p.A0 || al >= p.A1 || ac < p.C0 || ac >= p.C1)
+				{
+					continue;
+				}
+				float pw = p.A1 - p.A0, ph = p.C1 - p.C0;
+				Rgba sc = Sample(p, (al - p.A0) / pw, (ac - p.C0) / ph, pw, ph, k);
+				c = Over(c, sc, sc.A);
+			}
+			return c;
+		}
+		// the bar's rectangle on the texture: al = iconY - y, ac = -x (flipped: x and y turned round)
+		int bx0 = 0, by0 = 0, bx1 = 0, by1 = 0;
+		if (n > 0)
+		{
+			float a0 = float.MaxValue, a1 = float.MinValue, c0 = float.MaxValue, c1 = float.MinValue;
+			foreach (BarPart p in barParts)
+			{
+				a0 = Math.Min(a0, p.A0);
+				a1 = Math.Max(a1, p.A1);
+				c0 = Math.Min(c0, p.C0);
+				c1 = Math.Max(c1, p.C1);
+			}
+			float ya = iconY - a1, yb = iconY - a0, xa = -c1, xb = -c0;
+			if (flipped)
+			{
+				xa = -xa;
+				xb = -xb;
+				ya = t - ya;
+				yb = t - yb;
+			}
+			PixelBox(xa, xb, ya, yb, px, h, out bx0, out by0, out bx1, out by1);
+		}
+		string key = w + "x" + h + "/" + flipped + "/" + quest + "/" + ColourKey(UiLook.Frame) + "/" + ColourKey(UiLook.Face) + "/" + ColourKey(UiLook.QuestMark);
+		Paint(facePaint, faceTex, faceFresh, w, h, key, BasePx, PartsPx, bx0, by0, bx1, by1);
+		faceFresh = false;
 	}
+
+	private static readonly Painter facePaint = new Painter();
+	private static bool faceFresh;
 
 	// the distance from a standing capsule (x from -r to r, y from top to bottom, round ends of radius r); - inside
 	private static float Capsule(float x, float y, float top, float bottom, float r)
 	{
-		float cy = Mathf.Clamp(y, top + r, Mathf.Max(top + r, bottom - r));
-		return new Vector2(x, y - cy).magnitude - r;
+		float lo = top + r, hi = Math.Max(top + r, bottom - r);
+		float cy = y < lo ? lo : y > hi ? hi : y;
+		float dy = y - cy;
+		return MathF.Sqrt(x * x + dy * dy) - r;
 	}
 
 	// a distance (in the width's units) to how much of the pixel is inside
-	private static float Cover(float d, float px) => Mathf.Clamp01(0.5f - d * px);
+	private static float Cover(float d, float px) => Clamp01F(0.5f - d * px);
 
-	private static Color Over(Color under, Color c, float a) => a <= 0f ? under : new Color(Mathf.Lerp(under.r, c.r, a), Mathf.Lerp(under.g, c.g, a), Mathf.Lerp(under.b, c.b, a), 1f);
 
 	// a part of a texture (UVs), read back through the GPU at w x h
 	private static Color[] Read(Texture tex, Rect part, int w, int h)
