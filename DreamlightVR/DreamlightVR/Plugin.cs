@@ -76,6 +76,7 @@ public partial class Plugin : BasePlugin
 		global::DreamlightVR.Backpack.PatchGains(h);
 		global::DreamlightVR.Backpack.PatchPresent(h);
 		global::DreamlightVR.PhoneCamera.ApplyPatches(h);
+		global::DreamlightVR.PickupRecord.ApplyPatches(h);
 		EyeCameras.ApplyPatches(h);
 		FrameSubmit.ApplyPatches(h);
 		HeadAudio.ApplyPatches(h);

@@ -275,6 +275,9 @@ becomes that version's section, and the release notes on GitHub are taken from i
 - **Title screen room:** before the game world (intros, title / start menu, loading) you stand in a quiet room
   with a starry sky, in front of a big fixed screen with the game's menus. `[UI] MenuTheater` (on by default),
   `TheaterScreenDistance`, `TheaterScreenWidth`; also in the VR settings menu under Screen. (#15)
+- **A temporary recorder for picking things up and cooking by hand** (`[Diagnostics] PickupRecord`, on): writes what
+  floor items, shop shelves and cooking stations are made of to `BepInEx\dreamlightvr_pickup_record.txt` (4 MB at
+  most). It only reads and changes nothing in the game; it is removed once its data is in.
 
 ### Changed
 
