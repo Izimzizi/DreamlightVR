@@ -19,7 +19,7 @@ namespace DreamlightVR;
 // is the menu. The game walks you to the stove, opens its menu and lets you go as ever; while it is open:
 //  - an item taken from the bag and let go over the pot, or thrown into it, goes in (one of it: CookingStall's own
 //    AddIngredientImmediately, with the splash of its own drop path); the rest of a stack goes back to its slot.
-//    What can't go in is refused as everything else is. Items in the bag that this stove doesn't take are dimmed.
+//    What can't go in is refused as everything else is.
 //  - what is in the pot shows above it in the backpack's slots; gripped there, it comes out again (the flat menu's own
 //    remove button) into your hand.
 //  - a card by the pot: the meal and its stars as the flat menu shows them (only for a recipe you know), and the coal.
@@ -82,7 +82,7 @@ internal static partial class Backpack
 	private static readonly Dictionary<int, int> potOut = new Dictionary<int, int>();
 	private static HashSet<int> potAllowed;
 	private static string potCardKey;
-	private static float potSlowAt, potCardAt;
+	private static float potCardAt;
 	private static readonly bool[] potButtonArmed = new bool[2];
 	private static float potBackAt = -1f;
 
@@ -92,7 +92,12 @@ internal static partial class Backpack
 	private static float spoonLength;
 	private static int spoonHand = -1;
 	private static float spoonAngle, spoonSweep, spoonLast, spoonTick;
+	private static bool spoonIn;
 	private static Vector3 spoonAxis = Vector3.up;
+	// how it lies in the hand (the hand's space, real metres), and where it was let go or taken: from there it glides
+	private static Vector3 spoonAt, spoonFrom;
+	private static Quaternion spoonTurn, spoonFromTurn;
+	private static float spoonMoveAt = -1f;
 
 	// a cook
 	private static float cookAt = -1f, skipBackAt = -1f;
@@ -295,7 +300,6 @@ internal static partial class Backpack
 		potCardKey = null;
 		potBackAt = -1f;
 		cookAt = -1f;
-		Veils(false);
 		MealHome();
 	}
 
@@ -455,7 +459,7 @@ internal static partial class Backpack
 		potIn.Clear();
 		potIn.Add(-1);
 		potCardKey = null;
-		potSlowAt = potCardAt = 0f;
+		potCardAt = 0f;
 		potButtonArmed[0] = potButtonArmed[1] = false;
 	}
 
@@ -490,7 +494,7 @@ internal static partial class Backpack
 			CountOut();
 			BuildSlots();
 			Plugin.L.LogInfo("Cooking: in the pot: " + (n == 0 ? "nothing" : string.Join(", ", potIn.Select(NameOf))));
-			potSlowAt = potCardAt = 0f;
+			potCardAt = 0f;
 		}
 		foreach (PotSpot s in potSpots)
 		{
@@ -511,11 +515,6 @@ internal static partial class Backpack
 			}
 		}
 		float now = Time.unscaledTime;
-		if (now >= potSlowAt)
-		{
-			potSlowAt = now + 0.3f;
-			Veils(true);
-		}
 		if (now >= potCardAt)
 		{
 			potCardAt = now + 0.25f;
@@ -663,27 +662,6 @@ internal static partial class Backpack
 			Plugin.L.LogInfo("Cooking: this stove takes " + potAllowed.Count + " kinds of item");
 		}
 		return potAllowed.Contains(id);
-	}
-
-	// the bag's items this stove doesn't take: a dark disc in front of each
-	private static void Veils(bool on)
-	{
-		float size = Plugin.BackpackItemSize.Value;
-		foreach (Spot sp in spots)
-		{
-			bool want = on && sp.Slot.Id != 0 && (!Allowed(sp.Slot.Id) || !RightKitchen(SlotAt(sp.Slot.Index)));
-			if (want && Gone(sp.Veil))
-			{
-				sp.Veil = Quad(sp.T, "Veil", new Vector2(size * 1.2f, size * 1.2f), UiLook.Faded(UiLook.Face, 0.75f), Vector3.back * size * 0.55f).transform;
-				ToPanelLayer(sp.Veil);
-				sp.Veil.GetComponent<MeshRenderer>().material.renderQueue = 3500;
-			}
-			else if (!want && !Gone(sp.Veil))
-			{
-				Destroy(sp.Veil);
-				sp.Veil = null;
-			}
-		}
 	}
 
 	// ---- into the pot
@@ -911,9 +889,7 @@ internal static partial class Backpack
 			}
 			else if (what == 2 && spoonHand < 0)
 			{
-				spoonHand = (int)h;
-				spoonSweep = spoonTick = 0f;
-				spoonLast = AngleOf(HandT(h).position);
+				TakeSpoon(h);
 				Controls.Haptic(h, 0.3f, 0.03f);
 				Plugin.L.LogInfo("Cooking: the spoon taken by the " + (h == Hand.Main ? "main" : "off") + " hand");
 			}

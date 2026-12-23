@@ -206,13 +206,28 @@ internal static partial class Backpack
 			}
 			else
 			{
-				ReadBack(m, s);
-				s.How = "mesh " + m.name + " read back, " + s.V.Length + " vertices";
+				string not = null;
+				try
+				{
+					ReadBack(m, s);
+					s.How = "mesh " + m.name + " read back, " + s.V.Length + " vertices";
+					not = Fits(s, m.bounds) ? null : "came back outside its own box";
+				}
+				catch (Exception ex)
+				{
+					not = ex.Message;
+				}
+				if (not != null)
+				{
+					Plugin.L.LogWarning("Pickup: mesh " + m.name + " can't be read back (" + not + "): drawn in slices");
+					Slices(m, s);
+					s.How = "mesh " + m.name + " drawn in slices, " + s.V.Length / 12 + " cells";
+				}
 			}
 			if (!Fits(s, m.bounds))
 			{
 				s.V = null;
-				s.How = "mesh " + m.name + " came back wrong: outside its own box";
+				s.How = "mesh " + m.name + " came back wrong: nothing, or outside its own box";
 			}
 		}
 		catch (Exception ex)
@@ -279,12 +294,154 @@ internal static partial class Backpack
 		s.T = tris.ToArray();
 	}
 
+	// The other way to a mesh's shape: drawn flat in thin slices of its box, along each of its axes, into a small
+	// texture that is read back. Every cell something was drawn in becomes three small crossed faces.
+	private const int Cells = 40, SliceCols = 8, SliceRows = Cells / SliceCols;
+	// where the graphics card's picture has its rows: found out once with a mark drawn in a known corner
+	private static bool sliceKnown, rowsTurned, cellsTurned;
+
+	private static void Slices(Mesh m, MeshShape s)
+	{
+		Shader ui = Shader.Find("UI/Default");
+		if (ui == null)
+		{
+			throw new NotSupportedException("no plain shader");
+		}
+		Material flat = new Material(ui) { color = Color.white };
+		flat.SetFloat("unity_GUIZTestMode", (float)CompareFunction.Always);
+		RenderTexture rt = RenderTexture.GetTemporary(Cells * SliceCols, Cells * SliceRows, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear);
+		Texture2D t = new Texture2D(rt.width, rt.height, TextureFormat.RGBA32, false, true);
+		Mesh mark = null;
+		var v = new List<Vector3>();
+		var tris = new List<int>();
+		try
+		{
+			if (!sliceKnown)
+			{
+				// a square in the upper half of the first slice
+				mark = new Mesh();
+				mark.vertices = new[] { new Vector3(-0.5f, 0f, -0.01f), new Vector3(0.5f, 0f, -0.01f), new Vector3(0.5f, 0.5f, -0.01f), new Vector3(-0.5f, 0.5f, -0.01f) };
+				mark.triangles = new[] { 0, 1, 2, 0, 2, 3 };
+				Color32[] p = DrawSlices(mark, Matrix4x4.identity, flat, rt, t);
+				rowsTurned = !Lit(p, Cells / 2, Cells / 4) && !Lit(p, Cells / 2, Cells * 3 / 4);
+				int at = rowsTurned ? (SliceRows - 1) * Cells : 0;
+				bool low = Lit(p, Cells / 2, at + Cells / 4), high = Lit(p, Cells / 2, at + Cells * 3 / 4);
+				if (low == high)
+				{
+					throw new NotSupportedException("the slices can't be read");
+				}
+				cellsTurned = low;
+				sliceKnown = true;
+			}
+			Bounds b = m.bounds;
+			Vector3 size = Vector3.Max(b.size, Vector3.one * 1e-4f), cell = size / Cells;
+			var seen = new HashSet<int>();
+			for (int axis = 0; axis < 3; axis++)
+			{
+				// (its box to: across x and y from -0.5 to 0.5, away along z from 0 to -1)
+				int ax = (axis + 1) % 3, ay = (axis + 2) % 3;
+				Matrix4x4 to = Matrix4x4.zero;
+				to[0, ax] = 1f / size[ax];
+				to[0, 3] = -b.center[ax] / size[ax];
+				to[1, ay] = 1f / size[ay];
+				to[1, 3] = -b.center[ay] / size[ay];
+				to[2, axis] = 1f / size[axis];
+				to[2, 3] = -b.center[axis] / size[axis] - 0.5f;
+				to[3, 3] = 1f;
+				Color32[] p = DrawSlices(m, to, flat, rt, t);
+				for (int i = 0; i < Cells; i++)
+				{
+					int row = i / SliceCols;
+					int x0 = i % SliceCols * Cells, y0 = (rowsTurned ? SliceRows - 1 - row : row) * Cells;
+					for (int y = 0; y < Cells; y++)
+					{
+						for (int x = 0; x < Cells; x++)
+						{
+							if (!Lit(p, x0 + x, y0 + (cellsTurned ? Cells - 1 - y : y)))
+							{
+								continue;
+							}
+							var c = new int[3];
+							c[ax] = x;
+							c[ay] = y;
+							c[axis] = Cells - 1 - i;
+							if (seen.Add((c[0] * Cells + c[1]) * Cells + c[2]))
+							{
+								Cell(b.min + Vector3.Scale(cell, new Vector3(c[0] + 0.5f, c[1] + 0.5f, c[2] + 0.5f)), cell * 0.5f, v, tris);
+							}
+						}
+					}
+				}
+			}
+			s.V = v.ToArray();
+			s.T = tris.ToArray();
+		}
+		finally
+		{
+			RenderTexture.ReleaseTemporary(rt);
+			Object.Destroy(t);
+			Object.Destroy(flat);
+			if (mark != null)
+			{
+				Object.Destroy(mark);
+			}
+		}
+	}
+
+	private static bool Lit(Color32[] p, int x, int y) => p[y * Cells * SliceCols + x].a > 0;
+
+	private static Color32[] DrawSlices(Mesh m, Matrix4x4 to, Material flat, RenderTexture rt, Texture2D t)
+	{
+		CommandBuffer cmd = new CommandBuffer { name = "DreamlightVR item shape" };
+		RenderTexture was = RenderTexture.active;
+		try
+		{
+			cmd.SetRenderTarget(new RenderTargetIdentifier(rt));
+			cmd.ClearRenderTarget(false, true, new Color(0f, 0f, 0f, 0f));
+			for (int i = 0; i < Cells; i++)
+			{
+				cmd.SetViewport(new Rect(i % SliceCols * Cells, i / SliceCols * Cells, Cells, Cells));
+				cmd.SetViewProjectionMatrices(Matrix4x4.identity, Matrix4x4.Ortho(-0.5f, 0.5f, -0.5f, 0.5f, (float)i / Cells, (i + 1f) / Cells));
+				for (int k = 0; k < m.subMeshCount; k++)
+				{
+					cmd.DrawMesh(m, to, flat, k, 0);
+				}
+			}
+			Graphics.ExecuteCommandBuffer(cmd);
+			RenderTexture.active = rt;
+			t.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0, false);
+			return t.GetPixels32();
+		}
+		finally
+		{
+			RenderTexture.active = was;
+			cmd.Release();
+		}
+	}
+
+	private static void Cell(Vector3 c, Vector3 h, List<Vector3> v, List<int> tris)
+	{
+		for (int axis = 0; axis < 3; axis++)
+		{
+			Vector3 a = Vector3.zero, b = Vector3.zero;
+			a[(axis + 1) % 3] = h[(axis + 1) % 3];
+			b[(axis + 2) % 3] = h[(axis + 2) % 3];
+			int n = v.Count;
+			v.Add(c - a - b);
+			v.Add(c + a - b);
+			v.Add(c + a + b);
+			v.Add(c - a + b);
+			tris.AddRange(new[] { n, n + 1, n + 2, n, n + 2, n + 3 });
+		}
+	}
+
 	private static byte[] BytesOf(GraphicsBuffer b)
 	{
 		try
 		{
 			var data = new Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<byte>(b.count * b.stride);
-			b.GetData(data.Cast<Il2CppSystem.Array>());
+			// (GetData itself asks for a type by a method this game was built without)
+			b.InternalGetData(data.Cast<Il2CppSystem.Array>(), 0, 0, data.Length, 1);
 			return data;
 		}
 		finally

@@ -63,8 +63,6 @@ internal static partial class Backpack
 		// the count under it, and what it shows (what is left while some is in a hand)
 		public TextMeshPro Count;
 		public int Shown;
-		// at a stove that doesn't take it: the dark disc in front (Backpack.Pot.cs)
-		public Transform Veil;
 	}
 
 	private sealed class Tab
@@ -787,7 +785,7 @@ internal static partial class Backpack
 			{
 				continue;
 			}
-			AddMesh(body.transform, mf.sharedMesh, mr.sharedMaterials, toRoot * mr.transform.localToWorldMatrix, ref b, ref any);
+			AddMesh(body.transform, mf.sharedMesh, Still(mr.sharedMaterials), toRoot * mr.transform.localToWorldMatrix, ref b, ref any);
 		}
 		if (live)
 		{

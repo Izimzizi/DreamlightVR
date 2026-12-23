@@ -32,18 +32,34 @@ internal static partial class Backpack
 			return;
 		}
 		Hand h = (Hand)spoonHand;
-		if (!Controls.Held(h, Btn.Grip) || Cooking)
+		if (!Controls.Held(h, Btn.Grip))
 		{
+			Plugin.L.LogInfo("Cooking: the spoon let go at " + (SweepPart() * 100f).ToString("F0") + "%, its bowl " + (spoonIn ? "in the pot" : "out of the pot"));
 			spoonHand = -1;
-			Plugin.L.LogInfo("Cooking: the spoon let go at " + (SweepPart() * 100f).ToString("F0") + "%");
+			spoonIn = false;
+			Glide();
 			return;
 		}
-		Vector3 at = HandT(h).position;
+		SpoonInHand(h, out Vector3 at, out _);
+		Vector3 c = PotCentre;
+		var d = potStall.CookingDragAndDropSettings;
+		// stirring: the bowl inside the pot's opening and in the soup, going round
+		bool dips = Flat(at - c) < d.inRadius * 1.2f && at.y < c.y + 0.02f * VRRig.S && at.y > c.y - 0.4f * VRRig.S;
+		if (dips != spoonIn)
+		{
+			spoonIn = dips;
+			spoonLast = AngleOf(at);
+			Controls.Haptic(h, 0.2f, 0.02f);
+		}
+		if (!dips || Cooking)
+		{
+			DotRing(ref potRing, potRingT, SweepPart(), 0.14f);
+			return;
+		}
 		// (over the very middle the angle means nothing)
-		float now = Flat(at - PotCentre) > 0.02f * VRRig.S ? AngleOf(at) : spoonLast;
+		float now = Flat(at - c) > 0.02f * VRRig.S ? AngleOf(at) : spoonLast;
 		spoonSweep += Mathf.DeltaAngle(spoonLast, now);
 		spoonLast = now;
-		spoonAngle = now;
 		if (Mathf.Abs(spoonSweep - spoonTick) >= 30f)
 		{
 			spoonTick = spoonSweep;
@@ -52,8 +68,8 @@ internal static partial class Backpack
 		DotRing(ref potRing, potRingT, SweepPart(), 0.14f);
 		if (SweepPart() >= 1f)
 		{
-			spoonHand = -1;
-			spoonSweep = 0f;
+			// (it stays in the hand)
+			spoonSweep = spoonTick = 0f;
 			StartCook(h);
 		}
 	}
@@ -87,7 +103,14 @@ internal static partial class Backpack
 			WoodPart(PrimitiveType.Cylinder, new Vector3(0f, size * 0.55f, 0f), new Vector3(0.014f, size * 0.45f, 0.014f), wood);
 			WoodPart(PrimitiveType.Sphere, new Vector3(0f, 0.03f, 0f), new Vector3(0.05f, 0.07f, 0.018f), wood);
 		}
-		ToPanelLayer(spoon);
+		// drawn with the world, not with the UI over it: the soup covers what is in it
+		Transform fill = m != null ? m.Find("AlphaFill") : null;
+		if (fill != null)
+		{
+			Object.DestroyImmediate(fill.gameObject);
+		}
+		SetLayer(spoon, 0);
+		spoonMoveAt = -1f;
 		Vector3 head = VRRig.I.Head.position;
 		spoonAngle = AngleOf(head) - 35f;
 		Plugin.L.LogInfo("Cooking: the spoon stands in the pot, " + size.ToString("F2") + " m" + (mesh != null ? "" : " (a plain one: the game's isn't there)"));
@@ -112,31 +135,61 @@ internal static partial class Backpack
 		{
 			return;
 		}
-		float s = VRRig.S, deep = 0.06f * s;
-		Vector3 c = PotCentre;
-		Vector3 round = Quaternion.Euler(0f, spoonAngle, 0f) * Vector3.forward;
-		float wide = potStall.CookingDragAndDropSettings.inRadius * 0.45f;
-		Vector3 bowl, axis;
+		Vector3 bowl;
+		Quaternion turn;
 		if (spoonHand >= 0)
 		{
-			// the handle runs through the hand, the bowl goes round with it
-			Vector3 hand = FistSpot0((Hand)spoonHand);
-			bowl = c + round * Mathf.Min(wide, Flat(hand - c) * 0.5f) + Vector3.down * deep;
-			axis = (hand - bowl).normalized;
-			// (a hand down at the soup doesn't lay it flat)
-			if (axis.y < 0.35f)
-			{
-				axis = (Vector3.ProjectOnPlane(axis, Vector3.up).normalized + Vector3.up * 0.4f).normalized;
-			}
+			SpoonInHand((Hand)spoonHand, out bowl, out turn);
 		}
 		else
 		{
-			bowl = c + round * wide + Vector3.down * deep;
-			axis = Quaternion.AngleAxis(Plugin.PotSpoonLean.Value, Vector3.Cross(Vector3.up, round)) * Vector3.up;
+			// its rest: the bowl in the soup, the handle leaning outwards
+			Vector3 round = Quaternion.Euler(0f, spoonAngle, 0f) * Vector3.forward;
+			bowl = PotCentre + round * (potStall.CookingDragAndDropSettings.inRadius * 0.45f) + Vector3.down * (0.06f * VRRig.S);
+			turn = Quaternion.AngleAxis(Plugin.PotSpoonLean.Value, Vector3.Cross(Vector3.up, round));
 		}
-		spoonAxis = axis;
-		spoon.SetPositionAndRotation(bowl, Quaternion.FromToRotation(Vector3.up, axis));
-		spoon.localScale = Vector3.one * s;
+		if (spoonMoveAt >= 0f)
+		{
+			float t = Mathf.Clamp01((Time.unscaledTime - spoonMoveAt) / (spoonHand >= 0 ? 0.08f : 0.3f));
+			float e = t * t * (3f - 2f * t);
+			bowl = Vector3.Lerp(spoonFrom, bowl, e);
+			turn = Quaternion.Slerp(spoonFromTurn, turn, e);
+			spoonMoveAt = t < 1f ? spoonMoveAt : -1f;
+		}
+		spoonAxis = turn * Vector3.up;
+		spoon.SetPositionAndRotation(bowl, turn);
+		spoon.localScale = Vector3.one * VRRig.S;
+	}
+
+	// from where it is drawn now to where it belongs
+	private static void Glide()
+	{
+		spoonFrom = spoon.position;
+		spoonFromTurn = spoon.rotation;
+		spoonMoveAt = Time.unscaledTime;
+	}
+
+	// gripped where the hand is along its handle: that spot goes into the fist, turned as it was
+	private static void TakeSpoon(Hand h)
+	{
+		float s = VRRig.S;
+		Transform hand = HandT(h);
+		Vector3 fist = FistSpot0(h);
+		float along = Mathf.Clamp(Vector3.Dot(fist - spoon.position, spoonAxis), spoonLength * 0.35f * s, spoonLength * 0.95f * s);
+		Quaternion back = Quaternion.Inverse(hand.rotation);
+		spoonAt = back * (fist - spoonAxis * along - hand.position) / s;
+		spoonTurn = back * spoon.rotation;
+		Glide();
+		spoonHand = (int)h;
+		spoonSweep = spoonTick = 0f;
+		spoonIn = false;
+	}
+
+	private static void SpoonInHand(Hand h, out Vector3 bowl, out Quaternion turn)
+	{
+		Transform hand = HandT(h);
+		bowl = hand.position + hand.rotation * spoonAt * VRRig.S;
+		turn = hand.rotation * spoonTurn;
 	}
 
 	// the middle of the drawn fist
