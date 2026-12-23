@@ -30,10 +30,11 @@ becomes that version's section, and the release notes on GitHub are taken from i
   let go anywhere else and it goes back to its place. The shelves of Goofy's stalls and Remy's realm kitchen work the
   same way: the card shows the price, pulling apart with the other hand sets how many (small numbers slowly, large
   ones faster), and stowing buys. The game's own buttons keep working.
-- **Cook with your hands** (`[UI] HandCooking`, on; first person): at a stove the pot is the menu. Let go of
-  ingredients from the backpack over the pot, or throw them in; the ones this stove doesn't take are dimmed. What is in
-  the pot shows above it: grip it to take it back out. A card shows the meal and the coal. Stir with the spoon until
-  the ring is full to cook, then take the meal, or leave it and it flies into the backpack. A button by the pot shows
+- **Cook with your hands** (`[UI] HandCooking`, on; first person): at a stove the pot is the menu. A wooden crate beside
+  it holds one of every ingredient the stove takes, from your backpack and your storage. Take them from there or from
+  the backpack and let go over the pot, or throw them in. What is in the pot shows above it: grip it to take it back
+  out. A card shows the meal and the coal. The spoon in the pot is a real one: lift it out, dip it in, and stir until
+  the ring is full to cook. Then take the meal, or leave it and it flies into the backpack. A button by the pot shows
   the game's cooking menu for that visit (the cook book and Autofill are there).
 - **Items fly into the backpack** (`[UI] BackpackGainFlight`, on): an item you gain (picked up, harvested, fished,
   given, a reward) flies as its 3D model from where it came from over your shoulder into the bag, with a light buzz.

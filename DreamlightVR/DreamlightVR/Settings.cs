@@ -64,7 +64,7 @@ public partial class Plugin
 	internal static ConfigEntry<bool> ControllerHints, WatchTimer, Tablet, HandPickup;
 	internal static ConfigEntry<float> PickupNearReach, PickupFarRange, PickupCone, PickupPullTime, PickupStowZone, PickupFlyBack, PickupHoldSide, PickupHoldUp, PickupHoldForward, PickupRing, PickupAmountGrowth;
 	internal static ConfigEntry<bool> HandCooking;
-	internal static ConfigEntry<float> PotZone, PotStirTurns, PotSpoonSize, PotSpoonLean, PotSlotsUp, PotCardSide, PotCardUp, PotMealDelay;
+	internal static ConfigEntry<float> PotZone, PotStirTurns, PotSpoonSize, PotSpoonLean, PotSlotsUp, PotCardSide, PotCardUp, PotMealDelay, PotCrateSide, PotCrateForward, PotCrateUp, PotCrateSize, PotCrateItem;
 	internal static ConfigEntry<float> TabletWidth, TabletTilt3, TabletGripPalm2, TabletGripAlong2, TabletGripHeight, TabletGripTurn2, WatchSwipeStart, TabletButtonPictures, TabletGrabBelow, TabletGrabLeft, TabletGrabForward, TabletGrabSize;
 	internal static ConfigEntry<bool> ShowTabletZone, TabletBar, TabletAtHip;
 	internal static ConfigEntry<string> FlatHudInPlay;
@@ -454,6 +454,11 @@ public partial class Plugin
 		PotCardSide = ui.Number("PotCardSide", 0.34f, "Test: how far to the left of the pot the meal's card is, and to the right the button for the flat menu (metres).");
 		PotCardUp = ui.Number("PotCardUp", 0.12f, "Test: how high above the pot both are (metres).");
 		PotMealDelay = ui.Number("PotMealDelay", 5f, "Test: how long a cooked meal waits by the stove before it flies into the backpack (seconds).");
+		PotCrateSide = ui.Number("PotCrateSide", 0.45f, "Test: how far to the left of the way to the pot the crate of ingredients stands (metres; under 0: to the right).");
+		PotCrateForward = ui.Number("PotCrateForward", 0.3f, "Test: how far in front of where you stand the crate is (metres).");
+		PotCrateUp = ui.Number("PotCrateUp", 0f, "Test: how high the crate's rim is above the soup (metres).");
+		PotCrateSize = ui.Number("PotCrateSize", 1f, "Test: how much room the crate has round its ingredients (1: just enough).");
+		PotCrateItem = ui.Number("PotCrateItem", 0.11f, "Test: how large the ingredients in the crate are (their longest side, metres).");
 		PickupNote = ui.Flag("PickupNote", true, "A note where an item you gain came from: its icon, name and +amount, facing you for 1.5 s.");
 		BackpackFlyBack = ui.Choice("BackpackFlyBack", "Ball", "A bag left behind when you walk away goes back to your back: Ball = it shrinks to a small ball and flies over your shoulder, Bag = the whole bag flies back in an arc.", "Ball", "Bag");
 		BackpackCardOpacity = ui.Number("BackpackCardOpacity", 0.7f, "How solid the item card is (0 = see-through, 1 = solid); its texts and pictures stay solid.");

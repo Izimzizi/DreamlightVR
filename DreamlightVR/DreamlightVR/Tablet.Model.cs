@@ -406,6 +406,31 @@ internal static partial class Tablet
 		return sh;
 	}
 
+	/// <summary>One plain matt colour with the game's lit clothing shader (unlit while that isn't loaded).</summary>
+	internal static Material PlainLit(Color colour, string name)
+	{
+		Shader sh = LitShader();
+		if (sh == null)
+		{
+			return Util.MakeUnlitMaterial(colour, 2000);
+		}
+		Texture2D One(Color c, bool linear)
+		{
+			Texture2D t = Util.Keep(new Texture2D(1, 1, TextureFormat.RGBA32, false, linear));
+			t.SetPixel(0, 0, c);
+			t.Apply();
+			return t;
+		}
+		Material m = new Material(sh) { name = name };
+		m.SetTexture("_MainTex", One(colour, false));
+		m.SetTexture("_MapsTex", One(new Color(0f, 0f, 0.15f, 1f), true));
+		m.SetTexture("_BumpMap", One(new Color(1f, 0.5f, 1f, 0.5f), true));
+		m.SetTexture("_DecalTex", Texture2D.blackTexture);
+		m.SetTexture("_DecalMaps", Texture2D.blackTexture);
+		m.SetColor("_Tint", Color.white);
+		return m;
+	}
+
 	private static Material BodyMaterial()
 	{
 		if (modelMat != null && !modelMat.WasCollected)

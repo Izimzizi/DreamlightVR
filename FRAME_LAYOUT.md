@@ -54,8 +54,9 @@ to your mouth to eat / drink it, or hold that hand's trigger to use / open it; w
 shop's shelf with the hand at it, or point an empty hand at it and grip. Let go over a shoulder or over the open bag =
 pick it up / buy it; anywhere else = it goes back. The other hand gripping a shelf's item and pulling apart = how many.
 
-**Cooking with your hands** (`[UI] HandCooking`, first person, both layouts): at a stove, let go of an item from the
-backpack over the pot = it goes in; grip one in the slots above the pot = it comes out; grip the spoon and stir = cook;
+**Cooking with your hands** (`[UI] HandCooking`, first person, both layouts): at a stove, grip an ingredient in
+the crate (or point at it and grip) or take one from the backpack, let go over the pot = it goes in; grip one in the
+slots above the pot = it comes out; grip the spoon and stir with its bowl in the pot = cook;
 grip the meal = take it. B is the game's back button; the other buttons do nothing there. Fingertip on "Flat menu" = the
 game's cooking menu for that visit.
 

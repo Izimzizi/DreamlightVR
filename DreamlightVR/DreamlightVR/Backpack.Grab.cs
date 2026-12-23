@@ -95,7 +95,7 @@ internal static partial class Backpack
 	// that hand holds something from the world, or sets the amount of what the other holds (or could, gripping now)
 	private static bool GrabHas(Hand h)
 	{
-		return grabs[(int)h] != null || Splits(h, out _);
+		return grabs[(int)h] != null || crateHeld[(int)h] != null || Splits(h, out _);
 	}
 
 	private static bool Splits(Hand h, out Grab g)
@@ -754,6 +754,10 @@ internal static partial class Backpack
 	// the card: of what is in a hand from a shelf (its price for that many), else of what a hand is at or points at
 	private static void WishCard()
 	{
+		if (CrateCard())
+		{
+			return;
+		}
 		foreach (Grab g in grabs)
 		{
 			if (g != null && g.G.OnShelf && !Gone(g.T))

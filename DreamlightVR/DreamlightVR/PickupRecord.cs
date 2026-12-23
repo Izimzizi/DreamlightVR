@@ -24,6 +24,7 @@ namespace DreamlightVR;
 //  - PickupRecord.Store.cs: a purchase at a store display (Scrooge's store).
 //  - PickupRecord.Cooking.cs: new kinds of stations and pots, a cook from start to result, the player at the stove.
 //  - PickupRecord.Objects.cs: hierarchies.
+//  - PickupRecord.Props.cs: the item database searched for models that could be the crate by the pot.
 //
 // Cost: work that walks many objects is a job (an iterator) that runs for at most JobMs a frame.
 internal static partial class PickupRecord
@@ -66,7 +67,7 @@ internal static partial class PickupRecord
 			return;
 		}
 		on = true;
-		Plugin.L.LogInfo("Pickup record: store purchases, stoves and spoons go to " + FilePath + " (record only)");
+		Plugin.L.LogInfo("Pickup record: store purchases, stoves and what could be a crate go to " + FilePath + " (record only)");
 		Post(h, typeof(PlayerTask), "Execute", nameof(TaskPost));
 		Post(h, typeof(Assets.Scripts.Requests.Actions.BuyItem), "DoActionAsync", nameof(StoreBuyPost));
 		Post(h, typeof(Display), "OnSlotItemBought", nameof(StoreBoughtPost));
@@ -123,6 +124,11 @@ internal static partial class PickupRecord
 		if (!on || full)
 		{
 			jobs.Clear();
+			foreach (var l in loads)
+			{
+				Try(l.Name + " end", l.Run.Dispose);
+			}
+			loads.Clear();
 			return;
 		}
 		float now = Time.unscaledTime;
@@ -140,7 +146,9 @@ internal static partial class PickupRecord
 			Try("cooking menu", CookTick);
 			Try("cook result", ResultTick);
 		}
+		Try("crate search", PropTick);
 		RunQueue(jobs, JobMs);
+		RunQueue(loads, JobMs);
 	}
 
 	private static void RunQueue(List<(string Name, IEnumerator<bool> Run)> queue, double ms)

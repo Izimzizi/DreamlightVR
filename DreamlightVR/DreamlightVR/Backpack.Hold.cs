@@ -321,6 +321,7 @@ internal static partial class Backpack
 				// a square in the upper half of the first slice
 				mark = new Mesh();
 				mark.vertices = new[] { new Vector3(-0.5f, 0f, -0.01f), new Vector3(0.5f, 0f, -0.01f), new Vector3(0.5f, 0.5f, -0.01f), new Vector3(-0.5f, 0.5f, -0.01f) };
+				mark.colors = new[] { Color.white, Color.white, Color.white, Color.white };
 				mark.triangles = new[] { 0, 1, 2, 0, 2, 3 };
 				Color32[] p = DrawSlices(mark, Matrix4x4.identity, flat, rt, t);
 				rowsTurned = !Lit(p, Cells / 2, Cells / 4) && !Lit(p, Cells / 2, Cells * 3 / 4);
@@ -472,7 +473,11 @@ internal static partial class Backpack
 			radius = 2f * FingerPad * VRRig.S;
 			return true;
 		}
-		bool world = g != null && g.P == Phase.Held && g.Hold != null, bag = !world && held[(int)h] != null && !Gone(held[(int)h].T);
+		// (from the ground or a shelf, or from the crate by the pot)
+		CrateHold cr = crateHeld[(int)h];
+		HoldPoint hold = cr != null ? cr.Hold : g != null && g.P == Phase.Held ? g.Hold : null;
+		Quaternion held0 = cr != null ? cr.Turn : g != null ? g.Turn : Quaternion.identity;
+		bool world = hold != null, bag = !world && held[(int)h] != null && !Gone(held[(int)h].T);
 		if (!world && !bag || !Tablet.ToBone(bone, out Matrix4x4 m))
 		{
 			return false;
@@ -486,11 +491,11 @@ internal static partial class Backpack
 		else
 		{
 			at = FistSpot(h);
-			radius = g.Hold.Half;
-			plane = g.Hold.Thick;
+			radius = hold.Half;
+			plane = hold.Thick;
 		}
 		HeldItem.GripPoseOn(left, out _, out Quaternion w);
-		dir = m.MultiplyVector(plane ? HandT(h).rotation * g.Turn * g.Hold.Out : w * Vector3.up).normalized;
+		dir = m.MultiplyVector(plane ? HandT(h).rotation * held0 * hold.Out : w * Vector3.up).normalized;
 		at = m.MultiplyPoint3x4(at);
 		radius = (radius + FingerPad) * s;
 		return true;

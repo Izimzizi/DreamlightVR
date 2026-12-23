@@ -195,6 +195,11 @@ internal static partial class SettingsMenu
 		Slider("  card: beside the pot (m)", Plugin.PotCardSide, 0.02f, 0.1f, 0.7f, "0.00");
 		Slider("  card: above the pot (m)", Plugin.PotCardUp, 0.02f, -0.2f, 0.6f, "0.00");
 		Slider("  meal: into the bag after (s)", Plugin.PotMealDelay, 0.5f, 1f, 15f, "0.0");
+		Slider("  crate: to the left (m)", Plugin.PotCrateSide, 0.05f, -1.2f, 1.2f, "0.00");
+		Slider("  crate: in front of you (m)", Plugin.PotCrateForward, 0.05f, -0.5f, 1.2f, "0.00");
+		Slider("  crate: higher by (m)", Plugin.PotCrateUp, 0.02f, -0.8f, 0.4f, "0.00");
+		Slider("  crate: roomier", Plugin.PotCrateSize, 0.1f, 0.7f, 2.5f, "0.0");
+		Slider("  crate: ingredients' size (m)", Plugin.PotCrateItem, 0.01f, 0.04f, 0.3f, "0.00");
 
 		NewPage("UI look");
 		// one look for every VR UI (backpack, tool wheel, watch...): UiLook

@@ -104,12 +104,7 @@ internal static partial class Backpack
 			WoodPart(PrimitiveType.Sphere, new Vector3(0f, 0.03f, 0f), new Vector3(0.05f, 0.07f, 0.018f), wood);
 		}
 		// drawn with the world, not with the UI over it: the soup covers what is in it
-		Transform fill = m != null ? m.Find("AlphaFill") : null;
-		if (fill != null)
-		{
-			Object.DestroyImmediate(fill.gameObject);
-		}
-		SetLayer(spoon, 0);
+		InWorld(spoon, m);
 		spoonMoveAt = -1f;
 		Vector3 head = VRRig.I.Head.position;
 		spoonAngle = AngleOf(head) - 35f;

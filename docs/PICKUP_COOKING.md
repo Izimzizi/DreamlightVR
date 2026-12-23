@@ -249,6 +249,7 @@ The file reached 0.6 MB of its 4 MB. The recorder's slowest single calls took up
 | A | Recording only, done (section 3) | Walked on 2026-12-23 |
 | B | Floor grab and shelf grab, stow to pick up or buy (section 5); recorder for C | Floor items, two shops, a cook |
 | C | Build B's faults fixed; pot: add, remove, allowed items, recipe card, fuel, start, result (section 6) | Section 6 |
+| C2 | Build C's faults fixed; the crate of ingredients (section 7) | Section 7 |
 | D | Cook book, cook again, fixes from the list | A few meals in a row |
 
 Every VR form here gets a setting that brings the flat menu back, and falls back to it by itself when it fails.
@@ -331,7 +332,7 @@ the bag instead of dropping on the ground; cook book, Autofill and cook again (b
 **Temporary sliders** (VR settings, "Pick up by hand"): ring, amount growth, pot width, spoon turns, length and lean,
 slot height, card place, meal delay.
 
-**Test route** (unproven parts in bold)
+**Test route** (walked in part; unproven parts in bold)
 
 1. Backpack out, away, out again in the valley, inside a house and after changing the bag: it opens each time.
 2. Point at soil or wood: only a thin ring. Grip it: **it sits in the palm, fingers round it**, with the real amount.
@@ -344,3 +345,52 @@ slot height, card place, meal delay.
 8. Grip the spoon and stir until the ring is full: **a known meal, no camera scene**. Take it; next time leave it.
 9. Stir with an empty pot (refused), touch "Flat menu", leave with B; then **B from the pot**.
 10. Remy's realm kitchen: **only its own food undimmed, no coal**. An outdoor stove or a wok if you pass one.
+
+## 7. Build C2 as built
+
+**What build C's test showed** (2026-12-23), with causes
+
+- Items were still held by air: no mesh could be read back (5 of 5). Unity's `GraphicsBuffer.GetData` calls
+  `Il2CppSystem.Object.GetType()`, which this game's build doesn't have; the fallback was the empty middle again.
+- Black beside petals and leaves: the shader `PBR/PBR Wind` bends them in its vertex step (`_USEWINDHIERARCHY_ON`: wind
+  noise and a table of pivots). The solid second drawing doesn't, so it lay beside them. The cut-out mask also had no
+  smaller copies (mip levels), so it was off on small items.
+- The spoon lay over the soup: it was drawn in the UI picture, which is laid over the finished world and tested only
+  against the world's saved depth. That the soup is missing from that depth is an inference.
+- Works: bag after an area and an outfit change, near grip, stowing over the open bag, buying, a full bag's refusal,
+  adding, stirring, two cooks of new recipes. B: the hidden menu doesn't react by itself; our own call of its exit does.
+
+**Fixes**
+
+- The mesh is read with `InternalGetData`, which exists and needs nothing missing. If that fails, the item is drawn in 40
+  thin slices along each axis into a small texture and read back; the log says which way it was.
+  `.decomp/tools/missing.ps1 <dll>` (local) lists every call of the mod that ends in a method the game doesn't have.
+- Items in the hand and the bag use a copy of their material without the wind keywords (the shader has that version);
+  the mask has its smaller copies and fades out on the solid side.
+- The spoon is drawn with the world. Gripped, it follows the hand freely; stirring counts while its bowl is in the pot's
+  opening and in the soup; let go, it glides back to its rest.
+- Items in the bag are no longer dimmed at a stove. A refused one still gets the "no" and comes back.
+
+**The crate (decided)** (`Backpack.Pot.Crate.cs`)
+
+- One loose model of each ingredient whose `GetItemAmount` with the menu's `ingredientState` is above 0, in the menu's
+  order. That count covers the bag, home storage, the other inventories and the pantry.
+- Added by item (`AddIngredientImmediately`), without a bag slot. The game takes it from its stores when it cooks.
+- Grip at one or point and grip. The card shows its name and how many are left. Let go elsewhere, it flies back. One
+  taken out of the pot goes to the crate too.
+- Up to 15 kinds a crate, three crates; the log says how many kinds were left out (they are in the flat menu).
+- Built in code: floor, slatted sides, four posts down to the floor you stand on. Browns of our own, as
+  `docs/DESIGN_LANGUAGE.md` says nothing about wood. The recorder looks for a crate among the game's own models (`PROP`).
+- Not in it: it doesn't look for walls or furniture where it stands; ingredients with no model are left out.
+
+**Test route** (unproven parts in bold)
+
+1. Soft wood, then a yellow flower: point and grip. **Your hand is on a stick, on the stem; no black by the leaves.**
+2. Pick up something that lies there as a stack: **the number is right**. Look at flowers in the bag: no black.
+3. Home stove, press A: **a crate on your left with loose ingredients**. Move it with the sliders if it is in the way.
+4. Grip one in the crate, point at another and grip: card with name and "left". Let one go beside: it flies back.
+5. Drop one in the pot, throw one in, add one from the bag. **Take one out above the pot**, let go: back to the crate.
+6. The spoon: **the soup covers its bowl; lift it right out, dip it in again**, let go in the air: back to the pot.
+7. Fruit Salad again (two apples) and stir: **no camera scene this time. Take the meal in your hand.**
+8. Touch **"Flat menu"**, leave with B, start again: the pot is back.
+9. Remy's realm kitchen: **the crate has only that kitchen's own food, no coal**.
