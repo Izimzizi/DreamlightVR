@@ -349,7 +349,7 @@ internal static class ChestPhone
 	/// <summary>Fingers' record: the drawn hand's knuckles from the wrist (m) and its scale against the fitted one.</summary>
 	internal static string HandSize(bool left) => (HandScale(left) * HoldHand).ToString("F3") + " m (x" + HandScale(left).ToString("F2") + " of the fitted hand)";
 
-	// the screen's spot: on the glass's middle, 0.8 mm out (the armband's lesson: 0.1 mm flickered), looking into it,
+	// the screen's spot: on the glass's middle, 0.8 mm out (0.1 mm flickered in depth, watch44), looking into it,
 	// its up the phone's top (-z)
 	private static void PlaceScreen()
 	{

@@ -248,14 +248,7 @@ internal static partial class Watch
 						c.gameObject.SetActive(true);
 					}
 				}
-				if (armApplied)
-				{
-					ShowGameWatch();
-				}
-				else
-				{
-					HideGameWatch(hand);
-				}
+				HideGameWatch(hand);
 			}
 			if (!watch)
 			{
@@ -440,10 +433,6 @@ internal static partial class Watch
 				return;
 			}
 			Shape(prefab);
-			if (shaped)
-			{
-				SaveWatchShape();
-			}
 			return;
 		}
 		if (!dirty)
@@ -866,7 +855,6 @@ internal static partial class Watch
 		{
 			return false;
 		}
-		ArmShape(hand, twist, thumb);
 		Transform lower = hand.parent;
 		if (lower == null)
 		{
@@ -902,13 +890,11 @@ internal static partial class Watch
 				+ " degrees round the forearm (the watch follows " + Plugin.WatchTwistFollow.Value.ToString("F0") + " % of it)");
 		}
 		// [UI] WatchRoll / Tilt / Spin and Along / Out / Round, round the display's middle
-		// (the armband has its own sliders, built into its mesh)
-		Quaternion turn = armApplied ? Quaternion.AngleAxis(-taper + Plugin.ArmbandTilt.Value, Vector3.Cross(faceOut, axis).normalized) * Quaternion.AngleAxis(Plugin.ArmbandSpin.Value, -faceOut)
-			: Quaternion.AngleAxis(Plugin.WatchRoll.Value, axis)
+		Quaternion turn = Quaternion.AngleAxis(Plugin.WatchRoll.Value, axis)
 			* Quaternion.AngleAxis(Plugin.WatchTilt.Value, Vector3.Cross(faceOut, axis).normalized)
 			* Quaternion.AngleAxis(Plugin.WatchSpin.Value, -faceOut);
-		Vector3 pivot = armApplied ? faceAt : axis * Vector3.Dot(faceAt, axis);
-		Vector3 move = armApplied ? Vector3.zero : (axis * Plugin.WatchAlong.Value + faceOut * Plugin.WatchOut.Value + faceUp * Plugin.WatchRound.Value) * 0.01f;
+		Vector3 pivot = axis * Vector3.Dot(faceAt, axis);
+		Vector3 move = (axis * Plugin.WatchAlong.Value + faceOut * Plugin.WatchOut.Value + faceUp * Plugin.WatchRound.Value) * 0.01f;
 		if (drawn == null || drawn.WasCollected)
 		{
 			GameObject g = new GameObject("VR_WatchModel");
@@ -1069,8 +1055,7 @@ internal static partial class Watch
 
 	private static void Face()
 	{
-		// (the armband's screen is always lit)
-		bright = Mathf.MoveTowards(bright, armApplied || Gestures.WristLook ? 1f : 0f, Time.unscaledDeltaTime / 0.2f);
+		bright = Mathf.MoveTowards(bright, Gestures.WristLook ? 1f : 0f, Time.unscaledDeltaTime / 0.2f);
 		float a = Mathf.Lerp(0.3f, 1f, bright);
 		Material m = faceR.sharedMaterial;
 		if (m != null)
@@ -1085,7 +1070,7 @@ internal static partial class Watch
 		Profile prof = BackpackContent.FullProfile;
 		questQ = prof != null && prof.HasTrackedMission;
 		ReadBar();
-		string state = barState + "/" + questQ + "/" + flip + "/" + texW + "x" + texH + "/" + armApplied;
+		string state = barState + "/" + questQ + "/" + flip + "/" + texW + "x" + texH;
 		if ((state != faceDrawn && Time.unscaledTime >= barDrawnAt) || faceTex == null || faceTex.WasCollected)
 		{
 			faceDrawn = state;
@@ -1317,12 +1302,6 @@ internal static partial class Watch
 	// the border round it clear.
 	private static void DrawFace(bool quest)
 	{
-		if (armApplied)
-		{
-			// (the tracked quest is on its screen in full: no mark)
-			DrawArmFace();
-			return;
-		}
 		int w = texW + 2 * TexPad, h = texH + 2 * TexPad;
 		if (faceTex == null || faceTex.WasCollected || faceTex.width != w || faceTex.height != h)
 		{
@@ -1897,9 +1876,9 @@ internal static partial class Watch
 				// the drawn finger rests on the glass
 				TouchStop.Want(th, normal * depth * s);
 			}
-			if (!slid && !(onPhone && PhoneCamera.Active) && (onPhone || (open && armApplied)) && Mathf.Abs(moved.y) >= Plugin.WatchSlideTravel.Value * 0.01f && Mathf.Abs(moved.y) > Mathf.Abs(moved.x))
+			if (!slid && onPhone && !PhoneCamera.Active && Mathf.Abs(moved.y) >= Plugin.WatchSlideTravel.Value * 0.01f && Mathf.Abs(moved.y) > Mathf.Abs(moved.x))
 			{
-				// up or down on the armband: through a page taller than its screen
+				// up or down on the phone: through a page taller than its screen
 				slid = true;
 				TouchStop.Fired(th);
 				Scroll(moved.y > 0f ? 1 : -1);
@@ -1942,13 +1921,13 @@ internal static partial class Watch
 			// a tap while the pick-up list shows only clears it
 			ClearPickups();
 		}
-		else if (!TouchOnPhone && !armApplied)
+		else if (!TouchOnPhone)
 		{
 			// on the watch: its pages opened over it (from the chest phone) or closed
 			open = !open;
 			Controls.Haptic(Hand.Off, 0.2f, 0.03f);
 		}
-		Plugin.L.LogInfo("Watch: a tap (" + how + ", " + dwell.ToString("F2") + " s on the glass, " + (travel * 100f).ToString("F1") + " cm sideways): " + (listUp ? "pick-up list cleared" : TouchOnPhone ? "on the phone, nothing there to tap" : armApplied ? "nothing (the pages are always shown on the armband)" : "pages " + (open ? "shown over the watch" : "hidden")));
+		Plugin.L.LogInfo("Watch: a tap (" + how + ", " + dwell.ToString("F2") + " s on the glass, " + (travel * 100f).ToString("F1") + " cm sideways): " + (listUp ? "pick-up list cleared" : TouchOnPhone ? "on the phone, nothing there to tap" : "pages " + (open ? "shown over the watch" : "hidden")));
 	}
 
 	// ---- the pages over the watch ----
@@ -1992,13 +1971,7 @@ internal static partial class Watch
 		{
 			return;
 		}
-		if (armApplied)
-		{
-			// always shown on the armband's screen
-			open = true;
-			lowSince = -1f;
-		}
-		else if (open && !Gestures.WristLook)
+		if (open && !Gestures.WristLook)
 		{
 			lowSince = lowSince < 0f ? Time.unscaledTime : lowSince;
 			if (Time.unscaledTime - lowSince > 0.6f)
@@ -2033,7 +2006,6 @@ internal static partial class Watch
 			CloseBuffs();
 			Pickups();
 			PlacePages();
-			TestTickSpot();
 			return;
 		}
 		questHolder.gameObject.SetActive(page == 0);
@@ -2087,7 +2059,6 @@ internal static partial class Watch
 			emptyText.text = empty;
 		}
 		PlacePages();
-		TestTickSpot();
 	}
 
 	// above the watch, facing you
@@ -2095,7 +2066,7 @@ internal static partial class Watch
 	{
 		if (PagesOnScreen)
 		{
-			ArmPageLayout();
+			ScreenPageLayout();
 			return;
 		}
 		if (pagesRoot.sizeDelta.y != PageWidth)

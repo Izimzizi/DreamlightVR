@@ -102,7 +102,7 @@ internal static partial class Watch
 			walletRows.Add(WalletRowMake(walletRows.Count));
 		}
 		float top = (have.Count * WalletRow) * 0.5f;
-		// on the armband: cells of an icon and its amount, as many to a row as fit with the amounts at 4 mm (watch44
+		// on a screen: cells of an icon and its amount, as many to a row as fit with the amounts at 4 mm (watch44
 		// shrank three rows to 3.2 mm)
 		int cols = 1;
 		float cellW = PageWidth * 0.7f;
@@ -110,7 +110,7 @@ internal static partial class Watch
 		{
 			float least = MinText / (50f * 0.7f * mmPerPx);
 			cellW = WalletIcon + 16f + 50f * 0.56f * 6f;
-			cols = Mathf.Max(1, Mathf.FloorToInt((ArmPageWidth - 24f) / least / cellW));
+			cols = Mathf.Max(1, Mathf.FloorToInt((ScreenPageWidth - 24f) / least / cellW));
 			cols = Mathf.Min(cols, Mathf.Max(1, have.Count));
 			top = Mathf.CeilToInt(have.Count / (float)cols) * WalletRow * 0.5f;
 		}
