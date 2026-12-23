@@ -24,7 +24,7 @@ internal static partial class Backpack
 	private static State state;
 	private static Hand holder;
 	private static Transform root;
-	private static bool hooked;
+	private static bool hooked, placeHooked;
 	private static int warns;
 
 	// the pendulum: the bag's bottom, now and a frame ago (world)
@@ -222,8 +222,21 @@ internal static partial class Backpack
 			return;
 		}
 		hooked = true;
-		VRRig.PoseUpdated += Place;
+		HookPlace();
 		HookEvents();
+	}
+
+	// Place puts everything of the bag's, the pot's and the flying items where it belongs. Hooked when the first of them
+	// is there: it used to wait for the first time the bag was out, so at a stove before that nothing was in its place.
+	// (Not at the start: it comes after the drawn body's own handler, FullBody.Pose.)
+	private static void HookPlace()
+	{
+		if (!placeHooked && VRRig.I != null)
+		{
+			placeHooked = true;
+			VRRig.PoseUpdated += Place;
+			Plugin.L.LogInfo("Backpack: placing hooked");
+		}
 	}
 
 	/// <summary>Each frame (VrHost): the grip moves the bag between hand, world and away.</summary>
@@ -233,6 +246,10 @@ internal static partial class Backpack
 		GainTick();
 		PresentTick();
 		MaskTick();
+		if (!placeHooked && (pot != null || meal != null || flying.Count > 0 || held[0] != null || held[1] != null))
+		{
+			HookPlace();
+		}
 		PotTick();
 		if (state == State.Away)
 		{

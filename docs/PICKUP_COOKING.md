@@ -251,6 +251,7 @@ The file reached 0.6 MB of its 4 MB. The recorder's slowest single calls took up
 | C | Build B's faults fixed; pot: add, remove, allowed items, recipe card, fuel, start, result (section 6) | Section 6 |
 | C2 | Build C's faults fixed; the crate of ingredients (section 7) | Section 7 |
 | C3 | The crate's ingredients roll and are pushed by the hands; faults found in C2's log (section 8) | Section 8 |
+| C4 | C3 showed no spoon and no crate at a stove visited before the bag was opened (section 9) | Section 8's route |
 | D | Cook book, cook again, fixes from the list | A few meals in a row |
 
 Every VR form here gets a setting that brings the flat menu back, and falls back to it by itself when it fails.
@@ -452,3 +453,16 @@ while something moves), the hulls, the game box's look with its own material, th
 8. Settings: "crate: look" Built, then "crate: ingredients roll" off: **both change at once**. Put back what you like.
 9. A realm kitchen without food: **an empty crate with a note**.
 10. Pick up flowers and leafy things, open the bag: **no short freeze**.
+
+## 9. Build C4: C3 with its parts in place
+
+**What went wrong in C3** (2026-12-23, proven from the log and the code): the spoon, crate, card and button were all made,
+but nothing put them in their place. That is done by `Backpack.Place`, which was hooked only when the bag came out for the
+first time. In C3's session the stove came first (both visits before the hook), in C2's the bag. The fault is older.
+
+- `Place` is now hooked as soon as something of the pot's, or an item in a hand, is there.
+- The spoon, card, crate and button are guarded one by one: one that fails is left out for that visit, with its error in the
+  log. Without the spoon or the button the flat menu comes. A failing crate is tried again with still items, then with
+  the built crate, then left out; the bag still works.
+- If nothing is put in its place within a second, the flat menu comes by itself.
+- 2.5 s after the pot appears the log has a `Cooking: shown:` line: where each part is and whether a camera draws it.

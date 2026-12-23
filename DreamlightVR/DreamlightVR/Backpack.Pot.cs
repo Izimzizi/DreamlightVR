@@ -251,6 +251,80 @@ internal static partial class Backpack
 		PotClear();
 	}
 
+	private static readonly HashSet<string> potBroken = new HashSet<string>();
+	private static float potMadeAt, potSaidAt;
+	private static int potFrames, potPlaced;
+
+	// a part of the pot on its own: failing it is left out for this visit (its error once in the log), the rest goes on
+	private static void PotPart(string name, Action run)
+	{
+		if (pot == null || potFlat || potBroken.Contains(name))
+		{
+			return;
+		}
+		try
+		{
+			run();
+		}
+		catch (Exception ex)
+		{
+			Plugin.L.LogWarning("Cooking: the " + name + " failed: " + ex);
+			try
+			{
+				if (name == "crate" && CrateSimpler())
+				{
+					return;
+				}
+				potBroken.Add(name);
+				if (name == "crate")
+				{
+					CrateClear();
+				}
+				else if (name == "card")
+				{
+					Shown(potCard, false);
+				}
+				else
+				{
+					// (without the spoon or the button nothing can be cooked by hand)
+					PotToFlat("no " + name);
+				}
+			}
+			catch (Exception ex2)
+			{
+				potBroken.Add(name);
+				Warn("leaving out the " + name, ex2);
+			}
+		}
+	}
+
+	// where the parts are, once per visit, and whether a camera draws them
+	private static void PotSays()
+	{
+		if (potSaidAt < 0f || Time.unscaledTime < potSaidAt)
+		{
+			return;
+		}
+		potSaidAt = -1f;
+		Plugin.L.LogInfo("Cooking: shown: " + PartSays("spoon", spoon) + "; " + PartSays("card", potCard) + "; " + PartSays("button", potButton) + "; " + PartSays("crate", crateBoards) + "; " + PartSays("first ingredient", crateBodies.Count > 0 ? crateBodies[0].T : null) + "; you at " + VRRig.I.Head.position.ToString("F2") + ", scale " + VRRig.S.ToString("F2"));
+	}
+
+	private static string PartSays(string name, Transform t)
+	{
+		if (Gone(t))
+		{
+			return name + " none";
+		}
+		int all = 0, on = 0, seen = 0;
+		foreach (Renderer r in t.GetComponentsInChildren<Renderer>(true))
+		{
+			all++;
+			on += r.enabled && r.gameObject.activeInHierarchy ? 1 : 0;
+			seen += r.isVisible ? 1 : 0;
+		}
+		return name + " at " + t.position.ToString("F2") + " layer " + t.gameObject.layer + ", renderers " + all + ", on " + on + ", drawn " + seen;
+	}
+
 	private static void PotFailed(string what, Exception ex)
 	{
 		Plugin.L.LogWarning("Cooking: " + what + " failed, the flat menu instead: " + ex);
@@ -304,6 +378,7 @@ internal static partial class Backpack
 		potAllowed = null;
 		potOffer.Clear();
 		CrateClear();
+		potBroken.Clear();
 		potCardKey = null;
 		potBackAt = -1f;
 		cookAt = -1f;
@@ -419,9 +494,18 @@ internal static partial class Backpack
 			if (Gone(potRoot))
 			{
 				MakePot();
+				potMadeAt = Time.unscaledTime;
+				potSaidAt = potMadeAt + 2.5f;
+				potFrames = potPlaced = 0;
+			}
+			if (++potFrames > 30 && potPlaced == 0 && Time.unscaledTime - potMadeAt > 1f)
+			{
+				Plugin.L.LogWarning("Cooking: the pot's parts were never put in their place");
+				PotToFlat("nothing was put in its place");
+				return;
 			}
 			Shown(potRoot, true);
-			Shown(potCard, true);
+			Shown(potCard, !potBroken.Contains("card"));
 			Shown(spoon, true);
 			Shown(crateRoot, true);
 			Shown(crateNote, true);
@@ -441,10 +525,18 @@ internal static partial class Backpack
 				return;
 			}
 			BackTick();
-			SpoonTick();
+			PotPart("spoon", SpoonTick);
+			if (potFlat)
+			{
+				return;
+			}
 			PotGrips();
-			CrateTick();
-			ButtonTick();
+			PotPart("crate", CrateTick);
+			PotPart("button", ButtonTick);
+			if (!potFlat)
+			{
+				PotSays();
+			}
 		}
 		catch (Exception ex)
 		{
@@ -540,7 +632,7 @@ internal static partial class Backpack
 		if (now >= potCardAt)
 		{
 			potCardAt = now + 0.25f;
-			PotCard();
+			PotPart("card", PotCard);
 		}
 	}
 
@@ -916,8 +1008,11 @@ internal static partial class Backpack
 			}
 			else if (what == 4)
 			{
-				CrateBody c = CrateAt(h);
-				CrateTake(h, c.Of, c, null, "crate");
+				PotPart("crate", () =>
+				{
+					CrateBody c = CrateAt(h);
+					CrateTake(h, c.Of, c, null, "crate");
+				});
 			}
 			else if (what == 2 && spoonHand < 0)
 			{
@@ -1102,11 +1197,15 @@ internal static partial class Backpack
 			potRow.localPosition = Vector3.up * Plugin.PotSlotsUp.Value;
 			potRingT.localPosition = Vector3.up * 0.1f;
 			potButton.localPosition = new Vector3(Mathf.Abs(Plugin.PotCardSide.Value), Plugin.PotCardUp.Value, 0f);
-			Vector3 at = potRoot.TransformPoint(new Vector3(-Plugin.PotCardSide.Value, Plugin.PotCardUp.Value, 0f));
-			potCard.SetPositionAndRotation(at, UiLook.FacingYou(at, head, VRRig.I.Head.forward, CardTilt));
-			potCard.localScale = Vector3.one * (s * 1.3f);
-			SpoonPlace();
-			CratePlace();
+			PotPart("card", () =>
+			{
+				Vector3 at = potRoot.TransformPoint(new Vector3(-Plugin.PotCardSide.Value, Plugin.PotCardUp.Value, 0f));
+				potCard.SetPositionAndRotation(at, UiLook.FacingYou(at, head, VRRig.I.Head.forward, CardTilt));
+				potCard.localScale = Vector3.one * (s * 1.3f);
+			});
+			potPlaced++;
+			PotPart("spoon", SpoonPlace);
+			PotPart("crate", CratePlace);
 			NoTick();
 		}
 		catch (Exception ex)

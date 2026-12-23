@@ -88,7 +88,30 @@ internal static partial class Backpack
 
 	private static (float, int, bool, string, float) CrateAsked => (
 		Mathf.Clamp(Plugin.PotCrateItem.Value, 0.04f, 0.3f), Mathf.Clamp(Mathf.RoundToInt(Plugin.PotCrateEach.Value), 1, 5),
-		Plugin.PotCrateRoll.Value && !rollBroken, Plugin.PotCrateLook.Value, Mathf.Clamp(Plugin.PotCrateSize.Value, 0.7f, 2.5f));
+		Plugin.PotCrateRoll.Value && !rollBroken, crateBuiltOnly ? "Built" : Plugin.PotCrateLook.Value, Mathf.Clamp(Plugin.PotCrateSize.Value, 0.7f, 2.5f));
+
+	// what can fail in it, left out one by one: the rolling, then the game's box. False: nothing left to leave out
+	private static bool crateBuiltOnly;
+
+	private static bool CrateSimpler()
+	{
+		if (crateAs.Roll && !rollBroken)
+		{
+			rollBroken = true;
+			Plugin.L.LogInfo("Crate: again, with the ingredients lying still");
+		}
+		else if (crateAs.Look == "Game")
+		{
+			crateBuiltOnly = true;
+			Plugin.L.LogInfo("Crate: again, with the built crate");
+		}
+		else
+		{
+			return false;
+		}
+		CrateForget();
+		return true;
+	}
 
 	// ---- made, a little a frame
 
