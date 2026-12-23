@@ -495,7 +495,7 @@ internal static partial class HeldItem
 				}
 				return;
 			}
-			if (!TwoHanded && Controls.Pressed(ho, Btn.Grip) && !Backpack.OwnsHand(ho))
+			if (!TwoHanded && Controls.Pressed(ho, Btn.Grip) && !Backpack.OwnsHand(ho) && !ChestPhone.OwnsHand(ho))
 			{
 				if (HeldName == "FishingRod")
 				{
@@ -533,7 +533,8 @@ internal static partial class HeldItem
 		{
 			Transform c = left ? rig.LeftHand : rig.RightHand;
 			// the backpack's hand (holding it, or reaching for the floating one) doesn't take tools
-			if (c == null || !Controls.Pressed(HandOf(rig, c), Btn.Grip) || Backpack.OwnsHand(HandOf(rig, c)))
+			// (nor does the hand taking the phone from the chest: ChestPhone)
+			if (c == null || !Controls.Pressed(HandOf(rig, c), Btn.Grip) || Backpack.OwnsHand(HandOf(rig, c)) || ChestPhone.OwnsHand(HandOf(rig, c)))
 			{
 				continue;
 			}
@@ -544,6 +545,36 @@ internal static partial class HeldItem
 				return;
 			}
 		}
+	}
+
+	/// <summary>ChestPhone: that hand holds the game's tool now (alone or as its second hand).</summary>
+	internal static bool HandHoldsTool(global::DreamlightVR.Hand h)
+	{
+		if (grabState != GrabState.Held)
+		{
+			return false;
+		}
+		return heldLeft == (h == global::DreamlightVR.Hand.Off) || TwoHanded;
+	}
+
+	/// <summary>ChestPhone: the floating tool could be taken by that hand now; dist: from the hand to where it floats
+	/// (world).</summary>
+	internal static bool FloatTakes(global::DreamlightVR.Hand h, out float dist)
+	{
+		dist = float.MaxValue;
+		VRRig rig = VRRig.I;
+		if (grabState != GrabState.Float || !Plugin.FloatTools.Value || rig == null || rig.Root == null)
+		{
+			return false;
+		}
+		bool left = h == global::DreamlightVR.Hand.Off;
+		Transform c = left ? rig.LeftHand : rig.RightHand;
+		if (c == null || !CanTake(BoneOn(left), c))
+		{
+			return false;
+		}
+		dist = (c.position - rig.Root.TransformPoint(floatP)).magnitude;
+		return true;
 	}
 
 	// The hand on controller c (bone) is near enough to take the tool: near a handle, or (no handle known) near the tool.

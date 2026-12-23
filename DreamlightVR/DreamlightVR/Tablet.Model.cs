@@ -200,7 +200,7 @@ internal static partial class Tablet
 
 	// from the world where the hand is drawn to the world where the game's bone is: through the bone's space (the
 	// drawn hand's target pose, mirrored across its thumb plane when the hand is drawn mirrored)
-	private static bool ToBone(Transform bone, out Matrix4x4 m)
+	internal static bool ToBone(Transform bone, out Matrix4x4 m)
 	{
 		m = Matrix4x4.identity;
 		if (!HeldItem.HandTarget(bone, out Vector3 p, out Quaternion r))

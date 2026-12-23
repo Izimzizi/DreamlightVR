@@ -101,44 +101,6 @@ internal static partial class HeldItem
 		}
 	}
 
-	private static readonly List<Transform> phoneObjs = new List<Transform>();
-
-	/// <summary>The phone's biggest drawn mesh while the phone is out (watch49: Watch puts the pages on its screen), or
-	/// null.</summary>
-	internal static Renderer PhoneRenderer()
-	{
-		if (HeldName != "acc_phone" || itemHand == null || grabState == GrabState.None)
-		{
-			return null;
-		}
-		CollectHeld(phoneObjs);
-		phoneObjs.AddRange(looseT);
-		Renderer best = null;
-		float most = 0f;
-		foreach (Transform t in phoneObjs)
-		{
-			if (t == null)
-			{
-				continue;
-			}
-			foreach (Renderer r in t.GetComponentsInChildren<Renderer>(false))
-			{
-				if (r == null || !r.enabled || r.TryCast<ParticleSystemRenderer>() != null || r.TryCast<SpriteRenderer>() != null)
-				{
-					continue;
-				}
-				Vector3 e = r.bounds.size;
-				float v = e.x * e.y + e.y * e.z + e.x * e.z;
-				if (v > most)
-				{
-					most = v;
-					best = r;
-				}
-			}
-		}
-		return best;
-	}
-
 	// A child of the hand bone that the game put there (not a finger bone, not our own hand copy).
 	private static bool IsCarried(Transform child)
 	{

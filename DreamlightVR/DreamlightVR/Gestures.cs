@@ -100,7 +100,7 @@ internal static class Gestures
 		gripWasHeld[i] = grip;
 		bool zone = InShoulderZone(local);
 		atShoulder[i] = zone;
-		if (justGripped && zone && !Game.InMenu && !Backpack.OwnsHand(h))
+		if (justGripped && zone && !Game.InMenu && !Backpack.OwnsHand(h) && !ChestPhone.OwnsHand(h))
 		{
 			Controls.Haptic(h, 0.4f, 0.05f);
 			if (Backpack.Active)

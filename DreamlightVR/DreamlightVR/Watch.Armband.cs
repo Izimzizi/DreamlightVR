@@ -318,7 +318,10 @@ internal static partial class Watch
 	// a lavender rim, round cornered; the energy bar along the top, its icon at the left, as the flat HUD lays it out.
 	private static void DrawArmFace() => DrawScreen(ref faceTex, texW, texH, "VR_ArmbandFaceTex");
 
-	// (watch49: also the palm display's and the phone's screen, Watch.Screens)
+	// the corner radius and where the bar may reach (shares of the width): the phone's screen sets its own (Watch.Screens)
+	private static float screenCorner = 0.05f, screenBarEnd = 0.46f;
+
+	// (watch50: also the chest phone's screen, Watch.Screens)
 	private static void DrawScreen(ref Texture2D tex, int texW, int texH, string name)
 	{
 		int w = texW + 2 * TexPad, h = texH + 2 * TexPad;
@@ -345,7 +348,7 @@ internal static partial class Watch
 		{
 			reach = Mathf.Max(reach, p.X1 - iconAt.x);
 		}
-		float ka = reach > 1f ? Mathf.Min(k, (0.46f - iconX) / reach) : k;
+		float ka = reach > 1f ? Mathf.Min(k, (screenBarEnd - iconX) / reach) : k;
 		foreach (BarPart p in barParts)
 		{
 			float mid = ((p.X0 + p.X1) * 0.5f - iconAt.x) * ka, half = (p.X1 - p.X0) * 0.5f * (p.Stretch ? ka : k);
@@ -371,14 +374,14 @@ internal static partial class Watch
 			{
 				float x = (xx + 0.5f - TexPad) / px - 0.5f;
 				float y = (h - TexPad - (yy + 0.5f)) / px;
-				float outer = Cover(RoundRect(x, y - t * 0.5f, 0.5f, t * 0.5f, 0.05f), px);
+				float outer = Cover(RoundRect(x, y - t * 0.5f, 0.5f, t * 0.5f, screenCorner), px);
 				if (outer <= 0f)
 				{
 					pix[yy * w + xx] = clear;
 					continue;
 				}
 				Color c = UiLook.Frame;
-				c = Over(c, UiLook.Face, Cover(RoundRect(x, y - t * 0.5f, 0.5f - 0.012f, t * 0.5f - 0.012f, 0.04f), px));
+				c = Over(c, UiLook.Face, Cover(RoundRect(x, y - t * 0.5f, 0.5f - 0.012f, t * 0.5f - 0.012f, Mathf.Max(0.004f, screenCorner - 0.01f)), px));
 				if (n > 0)
 				{
 					float al = x - iconX, ac = iconY - y;
@@ -515,6 +518,17 @@ internal static partial class Watch
 			roomH = pageH - 30f;
 			centreY = 11f;
 		}
+		bool phone = OnPhone;
+		if (phone)
+		{
+			// the phone (Watch.Screens): the page from just under the status row to the bottom row (the dots and the
+			// camera icon), nearly the screen's full width; the dots in the bottom row
+			roomW = ArmPageWidth - 28f;
+			roomH = pageH - PhoneBottomRow - 14f;
+			centreY = (PhoneBottomRow - 14f) * 0.5f;
+			dots = -pageH * 0.5f + PhoneBottomRow * 0.5f;
+			PhoneRows();
+		}
 		roomCentre = centreY;
 		mmPerPx = k / VRRig.S * 1000f;
 		// the pages in a room of their own, cut at its edges: not over the bar, the page dots or the marks
@@ -525,7 +539,7 @@ internal static partial class Watch
 		}
 		clipRoom.anchoredPosition = new Vector2(0f, centreY);
 		clipRoom.sizeDelta = new Vector2(roomW, roomH);
-		foreach (RectTransform c in new[] { questHolder, walletHolder, emptyText.rectTransform })
+		foreach (RectTransform c in new[] { questHolder, walletHolder, emptyText.rectTransform, pickupHolder })
 		{
 			if (c != null && (c.parent == null || c.parent.Pointer != clipRoom.Pointer))
 			{
@@ -567,11 +581,56 @@ internal static partial class Watch
 		{
 			FitPage(walletHolder, roomW, roomH, centreY, out above, out below);
 		}
+		if (pickupHolder != null && pickupHolder.gameObject.activeSelf)
+		{
+			// the pick-up list in the page's room too (watch49 left it at the watch's size)
+			FitPage(pickupHolder, roomW, roomH, centreY, out above, out below);
+		}
+		if (phone)
+		{
+			PhonePageLog(roomW, roomH);
+		}
 		MoreMark(ref moreUp, "▲", roomCentre + roomH * 0.5f - 12f, above);
 		MoreMark(ref moreDown, "▼", roomCentre - roomH * 0.5f + 12f, below);
 	}
 
 	private static RectTransform clipRoom;
+	private static string phonePageKey = "";
+	private static float phonePageAt;
+
+	// "Phone page:": what is on the phone's screen, its size and scale, its smallest text, whether it is past the screen
+	private static void PhonePageLog(float roomW, float roomH)
+	{
+		RectTransform h = pickupHolder != null && pickupHolder.gameObject.activeSelf ? pickupHolder : page == 0 ? questHolder : page == 1 ? buffHolder : walletHolder;
+		string name = h == pickupHolder ? "pick-up list" : page == 0 ? "tracker" : page == 1 ? "effects" : "wallet";
+		if (emptyText != null && emptyText.gameObject.activeSelf)
+		{
+			name += " (\"" + emptyText.text + "\")";
+		}
+		if (h == null || !h.gameObject.activeInHierarchy || !Bounds(h, h, out UnityEngine.Rect b, out float font))
+		{
+			string k0 = name + "/none";
+			if (k0 != phonePageKey)
+			{
+				phonePageKey = k0;
+				Plugin.L.LogInfo("Phone page: " + name + ", nothing drawn of it, the room " + roomW.ToString("F0") + " x " + roomH.ToString("F0") + " px");
+			}
+			return;
+		}
+		float sc = h.localScale.x, w = b.width * sc, ht = b.height * sc;
+		string fx = page == 1 && h == buffHolder ? ", effects " + (fxIndex + 1) + " to " + fxLast + " of " + fxCount + " shown whole" : "";
+		string key = name + "/" + (int)(sc * 50f) + "/" + (int)(b.width / 8f) + "x" + (int)(b.height / 8f) + "/" + fxIndex + "/" + fxLast + "/" + (int)scroll;
+		if (key == phonePageKey || Time.unscaledTime < phonePageAt)
+		{
+			return;
+		}
+		phonePageKey = key;
+		phonePageAt = Time.unscaledTime + 1f;
+		bool past = page == 1 && h == buffHolder ? fxPast : (w > roomW + 1f || (ht > roomH + 1f && scrollMax <= 0f));
+		Plugin.L.LogInfo("Phone page: " + name + ", the panel " + b.width.ToString("F0") + " x " + b.height.ToString("F0") + " px scaled " + sc.ToString("F2") + " in the room " + roomW.ToString("F0") + " x "
+			+ roomH.ToString("F0") + " px (1 px = " + mmPerPx.ToString("F3") + " mm), its smallest text " + (font < float.MaxValue ? (font * 0.7f * sc * mmPerPx).ToString("F1") + " mm capitals" : "-")
+			+ fx + (scrollMax > 0f && !(page == 1 && h == buffHolder) ? ", " + scrollMax.ToString("F0") + " px more to slide to" : "") + (past ? ", PAST the screen" : ", inside the screen"));
+	}
 
 	private const float MinText = 4.2f;
 	private static float mmPerPx = 0.18f, scroll, scrollMax, scrollStep;
@@ -719,10 +778,19 @@ internal static partial class Watch
 		}
 		walletHolder.localScale = Vector3.one;
 		walletHolder.anchoredPosition = new Vector2(0f, 40f);
+		if (pickupHolder != null)
+		{
+			if (pickupHolder.parent == null || pickupHolder.parent.Pointer != pagesRoot.Pointer)
+			{
+				pickupHolder.SetParent(pagesRoot, false);
+			}
+			pickupHolder.localScale = Vector3.one;
+			pickupHolder.anchoredPosition = new Vector2(0f, 40f);
+		}
 		buffHolder.localScale = Vector3.one;
 		emptyText.fontSize = 34f;
 		emptyText.rectTransform.sizeDelta = new Vector2(PageWidth, 60f);
-		foreach (Component c in new Component[] { fxCounter, moreUp, moreDown })
+		foreach (Component c in new Component[] { fxCounter, moreUp, moreDown, phoneClock, phoneBadge, cameraIcon })
 		{
 			if (c != null && !c.WasCollected)
 			{

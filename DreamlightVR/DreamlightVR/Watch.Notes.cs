@@ -260,7 +260,8 @@ internal static partial class Watch
 			return;
 		}
 		// (never over the pick-up list: Watch.Pickups.cs)
-		if (noteView.Now == null && notes.Count > 0 && !listUp && Gestures.WristLook && bright > 0.9f)
+		// (or over the chest phone while it is in a hand: CardBase)
+		if (noteView.Now == null && notes.Count > 0 && !listUp && ((Plugin.Watch.Value && Gestures.WristLook && bright > 0.9f) || ChestPhone.Held))
 		{
 			ShowNote(noteView, notes.Dequeue());
 		}

@@ -122,6 +122,17 @@ becomes that version's section, and the release notes on GitHub are taken from i
   tool is out its screen shows the pages, touched with the other index finger, and a camera icon in its corner opens
   the camera as the use button does). Both show the same pages as the watch: the energy bar along the top, the
   tracker, one effect at a time, the wallet. The watch stays as it is.)
+  (watch50: the palm display is gone, and so are the pages on the phone tool (they landed on its back: the game holds
+  it with its back toward you). Instead **the phone at your chest** ([UI] ChestPhone, on): a copy of the game's phone
+  hangs in front of your chest, upright, its back outward, clear of whatever you wear there (the chest's front is
+  measured on the drawn body). Grip it with either free hand and it is held as a phone (its back in the palm, the
+  fingers round its far edge, closing on it; the finger pose "phone"); let go and it glides back. Its screen is the
+  model's own glass (10 x 18 cm in the model, found by its lit-screen texture), with the pages laid out for it: a
+  status row (energy bar, missed notes, clock), the game's tracker whole, its effect entries stacked whole, the
+  wallet, the pick-up list, the page dots and a camera icon in the bottom row; touched with the other index finger
+  while it is in a hand. The camera icon equips the game's phone tool, presses its use once (the game's camera opens)
+  and puts your tool back when the camera closes. Sliders for its place on the chest, its size and its hold in the
+  hand. A tap on the watch still opens the pages over it. The phone tool stays in the tool ring for now.)
 
 - **Items fly into the backpack** (`[UI] BackpackGainFlight`, on): an item you gain (picked up, harvested, fished,
   given, a reward) flies as its 3D model from your hand over your shoulder into the bag, with a light buzz; several

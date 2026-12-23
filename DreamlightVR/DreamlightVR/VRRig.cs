@@ -287,10 +287,14 @@ internal class VRRig
 			PerfDiag.Named("pose: UpdatePoses (incl. xrWaitFrame)", t);
 			Game.ReadAim(this);
 			HeadAudio.Follow(this);
+			// the held phone in its hand before the fingers close on it
+			ChestPhone.BeforeFingers();
 			Fingers.Apply();
 			FullBody.CopyPose();
 			RaisePoseUpdated();
-			// after the drawn body's arms are posed (FullBody.Pose, on PoseUpdated)
+			// after the drawn body's arms are posed (FullBody.Pose, on PoseUpdated): the phone at the chest, then the
+			// pages on its screen or over the watch
+			ChestPhone.AfterPose();
 			Watch.AfterPose();
 		}
 		catch (System.Exception ex)

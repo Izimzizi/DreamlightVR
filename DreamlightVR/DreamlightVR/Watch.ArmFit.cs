@@ -30,7 +30,8 @@ internal static partial class Watch
 {
 	// below this capital height a tracker too long for the screen slides instead of shrinking further
 	private static float roomCentre;
-	private static int fxIndex, fxCount;
+	private static int fxIndex, fxCount, fxLast, fxMaxStart;
+	private static bool fxPast;
 	private static RectTransform fxWindow;
 	private static TextMeshProUGUI fxCounter;
 	private static BuffItem fxShown;
@@ -199,7 +200,7 @@ internal static partial class Watch
 			fxWindow = Child("EffectWindow", clipRoom, Vector2.zero, Vector2.one);
 			fxWindow.gameObject.AddComponent<RectMask2D>();
 			fxCounter = Label(pagesRoot, "EffectCount", Vector2.zero, 24f, UiLook.Frame);
-			fxCounter.rectTransform.sizeDelta = new Vector2(90f, 30f);
+			fxCounter.rectTransform.sizeDelta = new Vector2(130f, 30f);
 			fxCounter.alignment = TextAlignmentOptions.Right;
 		}
 		if (buffHolder.parent == null || buffHolder.parent.Pointer != fxWindow.Pointer)
@@ -215,30 +216,87 @@ internal static partial class Watch
 			fxShown = null;
 			return;
 		}
+		buffHolder.localScale = Vector3.one;
+		// each row's rectangle (its graphics and its own rect: the game lays the next row against it), the list's space
+		var rects = new List<UnityEngine.Rect>();
+		float font = float.MaxValue;
+		foreach (BuffItem bi in rows)
+		{
+			UnityEngine.Rect rr = default;
+			if (Bounds(buffHolder, bi.transform, out UnityEngine.Rect gb, out float f1))
+			{
+				font = Mathf.Min(font, f1);
+				RectTransform ir = bi.GetComponent<RectTransform>();
+				UnityEngine.Rect r = ir.rect;
+				Vector3 a = buffHolder.InverseTransformPoint(ir.TransformPoint(r.min)), c = buffHolder.InverseTransformPoint(ir.TransformPoint(r.max));
+				rr = UnityEngine.Rect.MinMaxRect(Mathf.Min(gb.xMin, a.x, c.x), Mathf.Min(gb.yMin, a.y, c.y), Mathf.Max(gb.xMax, a.x, c.x), Mathf.Max(gb.yMax, a.y, c.y));
+			}
+			rects.Add(rr);
+		}
+		float fill = Mathf.Clamp(Plugin.ArmbandEffectFit.Value, 10f, 100f) / 100f;
 		fxIndex = Mathf.Clamp(fxIndex, 0, fxCount - 1);
+		UnityEngine.Rect b;
+		float sc;
+		if (OnPhone)
+		{
+			// the phone (watch50): as many whole entries as fit, stacked as the game lays them out, each scaled to the
+			// room's width; a slide steps one entry and never past the last screenful (no half entry ever shows)
+			float wMax = 1f;
+			foreach (UnityEngine.Rect r in rects)
+			{
+				wMax = Mathf.Max(wMax, r.width);
+			}
+			sc = fill * Mathf.Min(2f, roomW / wMax);
+			fxMaxStart = fxCount - 1;
+			UnityEngine.Rect tail = rects[fxCount - 1];
+			for (int i = fxCount - 2; i >= 0; i--)
+			{
+				UnityEngine.Rect u = Union(tail, rects[i]);
+				if (u.height * sc > roomH)
+				{
+					break;
+				}
+				tail = u;
+				fxMaxStart = i;
+			}
+			fxIndex = Mathf.Min(fxIndex, fxMaxStart);
+			b = rects[fxIndex];
+			fxLast = fxIndex;
+			for (int i = fxIndex + 1; i < fxCount; i++)
+			{
+				UnityEngine.Rect u = Union(b, rects[i]);
+				if (u.height * sc > roomH)
+				{
+					break;
+				}
+				b = u;
+				fxLast = i;
+			}
+			if (b.height * sc > roomH)
+			{
+				// one entry taller than the room: shrunk to fit it whole
+				sc = roomH / Mathf.Max(1f, b.height);
+			}
+		}
+		else
+		{
+			b = rects[fxIndex];
+			fxLast = fxMaxStart = fxIndex;
+			sc = fill * Mathf.Min(2f, Mathf.Min(roomW / Mathf.Max(1f, b.width), roomH / Mathf.Max(1f, b.height)));
+		}
 		BuffItem item = rows[fxIndex];
 		fxShown = item;
-		buffHolder.localScale = Vector3.one;
-		RectTransform ir = item.GetComponent<RectTransform>();
-		if (!Bounds(buffHolder, item.transform, out UnityEngine.Rect b, out float font))
-		{
-			return;
-		}
-		// the row's own rectangle too (the game lays the next row against it)
-		UnityEngine.Rect r = ir.rect;
-		Vector3 a = buffHolder.InverseTransformPoint(ir.TransformPoint(r.min)), c = buffHolder.InverseTransformPoint(ir.TransformPoint(r.max));
-		b = UnityEngine.Rect.MinMaxRect(Mathf.Min(b.xMin, a.x, c.x), Mathf.Min(b.yMin, a.y, c.y), Mathf.Max(b.xMax, a.x, c.x), Mathf.Max(b.yMax, a.y, c.y));
-		float fill = Mathf.Clamp(Plugin.ArmbandEffectFit.Value, 10f, 100f) / 100f;
-		float sc = fill * Mathf.Min(2f, Mathf.Min(roomW / Mathf.Max(1f, b.width), roomH / Mathf.Max(1f, b.height)));
 		buffHolder.localScale = new Vector3(sc, sc, 1f);
 		buffHolder.anchoredPosition = -b.center * sc;
-		fxWindow.anchoredPosition = Vector2.zero;
+		// on the phone the window at the room's top, else in its middle
+		fxWindow.anchoredPosition = OnPhone ? new Vector2(0f, (roomH - b.height * sc) * 0.5f) : Vector2.zero;
 		fxWindow.sizeDelta = new Vector2(b.width * sc + 2f, b.height * sc + 2f);
+		fxPast = b.width * sc > roomW + 1f || b.height * sc > roomH + 1f;
 		above = fxIndex > 0;
-		below = fxIndex < fxCount - 1;
-		fxCounter.text = (fxIndex + 1) + " / " + fxCount;
+		below = OnPhone ? fxLast < fxCount - 1 : fxIndex < fxCount - 1;
+		fxCounter.text = fxLast > fxIndex ? (fxIndex + 1) + "-" + (fxLast + 1) + " / " + fxCount : (fxIndex + 1) + " / " + fxCount;
 		// left of the screen's rounded corner and the gold more mark (watch47's rig: "2 / 2" ran into the corner)
-		fxCounter.rectTransform.anchoredPosition = new Vector2(ArmPageWidth * 0.5f - 90f, dotsY);
+		fxCounter.rectTransform.anchoredPosition = new Vector2(ArmPageWidth * 0.5f - 110f, dotsY);
 		string key = fxIndex + "/" + fxCount + "/" + (int)(sc * 20f) + "/" + (int)(b.width / 8f) + "x" + (int)(b.height / 8f);
 		if (key != fxKey && Time.unscaledTime >= fxLogAt)
 		{
@@ -260,10 +318,13 @@ internal static partial class Watch
 			return false;
 		}
 		int was = fxIndex;
-		fxIndex = Mathf.Clamp(fxIndex + dir, 0, fxCount - 1);
+		fxIndex = Mathf.Clamp(fxIndex + dir, 0, OnPhone ? Mathf.Clamp(fxMaxStart, 0, fxCount - 1) : fxCount - 1);
 		Plugin.L.LogInfo("Watch: slid " + (dir > 0 ? "up" : "down") + " on the effects page: " + (fxIndex == was ? "at the " + (dir > 0 ? "last" : "first") + " effect" : "effect " + (fxIndex + 1) + " of " + fxCount));
 		return true;
 	}
+
+	private static UnityEngine.Rect Union(UnityEngine.Rect a, UnityEngine.Rect b) =>
+		UnityEngine.Rect.MinMaxRect(Mathf.Min(a.xMin, b.xMin), Mathf.Min(a.yMin, b.yMin), Mathf.Max(a.xMax, b.xMax), Mathf.Max(a.yMax, b.yMax));
 
 	// ---- the test rig ----
 

@@ -77,9 +77,9 @@ internal static class Fingers
 	private const float Speed = 18f;
 
 	/// <summary>The poses a joint can be tuned in (FingerEditor, ddvvr_finger_poses.txt).</summary>
-	internal enum PoseKind { Open, Closed, Point, ThumbsUp, Ok, TabletSlate }
+	internal enum PoseKind { Open, Closed, Point, ThumbsUp, Ok, TabletSlate, Phone }
 
-	internal static readonly string[] PoseNames = { "open", "closed", "point", "thumbsup", "ok", "tabletslate" };
+	internal static readonly string[] PoseNames = { "open", "closed", "point", "thumbsup", "ok", "tabletslate", "phone" };
 
 	private static float tabletLogAt;
 
@@ -103,11 +103,11 @@ internal static class Fingers
 
 	/// <summary>Your own turns on top of each pose, per pose and joint: x = roll along the finger, y = sideways,
 	/// z = bend (negative closes), degrees, in the left hand's axes (the right hand gets the mirror).</summary>
-	internal static readonly Vector3[,] Tweak = new Vector3[6, 6];
+	internal static readonly Vector3[,] Tweak = new Vector3[7, 6];
 
 	/// <summary>Your own moves of each joint, per pose and joint, in millimetres along the joint's own rest axes
 	/// (x = along the finger toward the tip, y = up / down, z = sideways), left hand's axes (the right gets the mirror).</summary>
-	internal static readonly Vector3[,] Move = new Vector3[6, 6];
+	internal static readonly Vector3[,] Move = new Vector3[7, 6];
 
 	private static Quaternion Tw(PoseKind k, int i) => Quaternion.Euler(Tweak[(int)k, i]);
 
@@ -211,7 +211,15 @@ internal static class Fingers
 		Diag dg = DiagOf(bone);
 		dg.Wrapped = false;
 		dg.Why = !h.Ok ? "finger joints not set up" : (!onHandle && HeldItem.HoldsItem(bone)) ? "holds an item but no handle at this hand: keeps the game's grip" : !onHandle ? "no handle at this hand: follows the controller" : "";
-		if (!h.Ok || (!onHandle && HeldItem.HoldsItem(bone)))
+		// holding the chest phone (ChestPhone): its faces as the tablet's, in its own pose "phone"; it is held even with
+		// the game's tool in that hand bone
+		Vector3 fAt = Vector3.zero, fOut = Vector3.zero, bAt = Vector3.zero, bOut = Vector3.zero;
+		bool onPhone = !onHandle && h.Ok && ChestPhone.FingerGrip(bone, out fAt, out fOut, out bAt, out bOut);
+		if (onPhone)
+		{
+			dg.Why = "";
+		}
+		if (!h.Ok || (!onHandle && !onPhone && HeldItem.HoldsItem(bone)))
 		{
 			h.Seen = false;
 			h.Tablet = -1;
@@ -219,9 +227,8 @@ internal static class Fingers
 		}
 		// holding the tablet (Tablet.Model.cs): the thumb closes to its front, the fingers to its back, in that
 		// model's own pose (FingerEditor)
-		Vector3 fAt = Vector3.zero, fOut = Vector3.zero, bAt = Vector3.zero, bOut = Vector3.zero;
-		bool onTablet = !onHandle && global::DreamlightVR.Tablet.FingerGrip(bone, out fAt, out fOut, out bAt, out bOut);
-		const PoseKind tk = PoseKind.TabletSlate;
+		bool onTablet = onPhone || (!onHandle && global::DreamlightVR.Tablet.FingerGrip(bone, out fAt, out fOut, out bAt, out bOut));
+		PoseKind tk = onPhone ? PoseKind.Phone : PoseKind.TabletSlate;
 		h.Tablet = onTablet ? (int)tk : -1;
 		FingerPoses.Poll();
 		int c = HeldItem.OnLeftController(bone) ? 0 : 1;
@@ -415,7 +422,22 @@ internal static class Fingers
 				h.Moved[i] = mm.sqrMagnitude > 1e-6f;
 			}
 		}
-		if (onTablet && Time.unscaledTime >= tabletLogAt)
+		if (onPhone && Time.unscaledTime >= tabletLogAt)
+		{
+			// the record while the phone is held (once a second): each finger's curl, its tip from the phone's surface,
+			// the palm (the fist's middle) from its back
+			tabletLogAt = Time.unscaledTime + 1f;
+			string palm = "-";
+			HeldItem.GripFrame gf = HeldItem.Grip(bone);
+			if (gf != null && gf.Ok)
+			{
+				palm = ChestPhone.PalmToBack(bone, bone.position + bone.rotation * gf.G);
+			}
+			Plugin.L.LogInfo("Phone grip: " + (HeldItem.OnLeftController(bone) ? "left" : "right") + " hand, pose " + PoseNames[(int)tk] + ", curl thumb " + h.Thumb.ToString("F2") + " / index " + h.Index.ToString("F2")
+				+ " / others " + h.Middle.ToString("F2") + "; fingertips from its surface: thumb " + ChestPhone.FromSurface(bone, Tip(h, 1)) + ", index " + ChestPhone.FromSurface(bone, Tip(h, 3))
+				+ ", others " + ChestPhone.FromSurface(bone, Tip(h, 5)) + "; the palm from its back " + palm + " (pads stop " + (TabletPad * 100f).ToString("F1") + " cm out)");
+		}
+		else if (onTablet && Time.unscaledTime >= tabletLogAt)
 		{
 			// the record while the tablet is held (once a second): the pose, each pad in the tablet's axes and its
 			// distance to its face, the palm (the hand's grip point, the middle of the fist) from the edge

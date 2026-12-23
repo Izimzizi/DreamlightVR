@@ -50,6 +50,7 @@ public class VrHost(IntPtr ptr) : MonoBehaviour(ptr)
 		new Step("tick: Backpack", PerfDiag.HandHud, Backpack.Tick),
 		new Step("tick: HeldItem", PerfDiag.HeldItem, HeldItem.Tick),
 		new Step("tick: FullBody", PerfDiag.Body, () => { BodyCalibration.Tick(); FullBody.Tick(); }),
+		new Step("tick: ChestPhone", PerfDiag.HandHud, ChestPhone.Tick),
 		new Step("tick: Watch", PerfDiag.HandHud, Watch.Tick),
 		new Step("tick: ControllerHints", PerfDiag.HandHud, ControllerHints.Tick),
 		new Step("tick: TabletRecord", PerfDiag.HandHud, TabletRecord.Tick),

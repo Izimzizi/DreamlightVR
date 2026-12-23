@@ -8,7 +8,7 @@ interaction instead, in the look of `docs/DESIGN_LANGUAGE.md` (each VR piece cop
 In order of work. Decisions taken by Izimzizi are marked **(decided)**.
 
 0. **The arm display is the fitted watch again (decided, watch48): the slate below was set aside (armband-slate
-   branch). Since watch49 the same pages also show on the palm display (off hand open, palm up) and on the phone tool's screen, which no sleeve, armour or glove can hide.** Earlier: the armband slate (watch41). Sleeves hid the watch; a small slate floats over
+   branch). Since watch50 the same pages are on the screen of a phone that hangs in front of the chest (ChestPhone), taken in either hand and touched with the other, which no sleeve, armour or glove can hide.** Earlier: the armband slate (watch41). Sleeves hid the watch; a small slate floats over
    the back of the left forearm, clear of the outermost cloth measured there on every outfit change, floating (watch43:
    no strap, no watch choice; tipped to follow the forearm's taper, [UI] ArmbandTilt / ArmbandSpin to fine-tune). Everything below that names the watch is on it: the
    energy bar (lying along its top), the pages (always shown, turned by sliding along the arm), notes, the missed-note

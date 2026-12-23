@@ -247,11 +247,24 @@ internal static partial class Tablet
 	// a hand that holds something (an item from the backpack, the bag, a present, a tool) can't take it
 	private static bool Free()
 	{
-		if (Backpack.OwnsHand(Hand.Off) || Backpack.HandHolds(Hand.Off) || ToolRing.WheelOpen || SettingsMenu.Open)
+		if (Backpack.OwnsHand(Hand.Off) || Backpack.HandHolds(Hand.Off) || ToolRing.WheelOpen || SettingsMenu.Open || ChestPhone.OwnsHand(Hand.Off))
 		{
 			return false;
 		}
 		return !(HeldItem.ToolsLeftNow && HeldItem.ToolAction);
+	}
+
+	/// <summary>ChestPhone: the off hand is in the tablet's grab spot at the hip, nearer to it than d (world) is to the
+	/// phone.</summary>
+	internal static bool SpotNearer(float d)
+	{
+		VRRig rig = VRRig.I;
+		if (!Plugin.Tablet.Value || state != State.Away || rig == null || rig.OffHand == null)
+		{
+			return false;
+		}
+		float to = (rig.OffHand.position - Hip(rig, out _)).magnitude;
+		return to < Mathf.Max(0.05f, Plugin.TabletGrabSize.Value) * VRRig.S && to < d;
 	}
 
 	// the grab spot: from your head, below, left and forward, turned the way the drawn body faces (your head's way
