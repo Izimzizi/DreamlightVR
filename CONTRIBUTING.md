@@ -1,9 +1,7 @@
 # Contributing to DreamlightVR
 
-Thanks for helping! DreamlightVR (called DDV-VR until 0.2.0) started as a fork of King-EJ's
-[Disney Dreamlight Valley VR mod](https://github.com/King-EJ/Disney-Dreamlight-Valley-VR) (decompiled v0.1.26)
-and is being rewritten as our own code, so that it plays like a game made for VR. Bugs and feature requests go in
-[GitHub issues](https://github.com/Izimzizi/DreamlightVR/issues).
+Thanks for helping! DreamlightVR is a VR mod for Disney Dreamlight Valley that aims to make it play like a game
+made for VR. Bugs and feature requests go in [GitHub issues](https://github.com/Izimzizi/DreamlightVR/issues).
 
 ## Licence
 
@@ -57,8 +55,8 @@ pwsh -File tools/check.ps1 -Base origin/main
 
 ## Rules for changes
 
-- **Make it feel like a VR game.** A change may replace upstream behaviour when the VR way is better; the mod
-  doesn't have to keep King-EJ's way of doing things. When a setting or feature goes, list it under `Removed` in
+- **Make it feel like a VR game.** A change may replace how something works today when the VR way is
+  better. When a setting or feature goes, list it under `Removed` in
   `CHANGELOG.md` with what replaces it. Old values left in `dreamlightvr.cfg` must be ignored or carried over (e.g. a
   `ViewMode` of `Normal` becomes `Diorama`), never break the mod.
 - **Add a config option for a real choice** (comfort, hardware, taste), not to keep an old way around. New
@@ -88,7 +86,7 @@ pwsh -File tools/check.ps1 -Base origin/main
 
 The OpenXR bridge is our own managed code against the Khronos OpenXR loader (`openxr_loader.dll`, from the
 official [OpenXR SDK release](https://github.com/KhronosGroup/OpenXR-SDK-Source/releases), x64 build in the
-`OpenXR.Loader` NuGet package). King-EJ's closed `OpenXR.dll` is no longer used.
+`OpenXR.Loader` NuGet package).
 
 ## Bug reports
 
@@ -102,7 +100,7 @@ releasable and protected, nobody pushes to it directly, and every change lands t
 
 1. Create a branch from the latest `main`, named after what it does: short, lowercase words joined by hyphens,
    no prefixes (`fishing-rod-follows-hand`, `frame-haptics`, `inventory-cutoff-first-person`,
-   `version-0.2.1`). Keep it short-lived and delete it once merged.
+   `version-0.3.1`). Keep it short-lived and delete it once merged.
 2. Keep a PR to one topic. Short imperative commit subjects ("Carry the fishing rod with the hand").
 3. Add a line to `CHANGELOG.md` under `## [Unreleased]` (see [Changelog](#changelog)).
 4. Fill in the PR template, including what you tested in game.
@@ -125,11 +123,11 @@ notes are taken from it, so a release contains exactly what is listed there.
 
 ## Versioning
 
-DreamlightVR has its own version numbers, `major.minor.patch`, starting at **0.2.0** (upstream ended at 0.1.26).
+DreamlightVR has its own version numbers, `major.minor.patch`.
 The version is set in one place, `Version` in `DreamlightVR/DreamlightVR/Plugin.cs`; the BepInEx attribute and the log use it.
 
-- Bug fixes only: bump the patch (0.2.0 → 0.2.1).
-- New features or changed controls: bump the minor (0.2.x → 0.3.0).
+- Bug fixes only: bump the patch (0.3.0 → 0.3.1).
+- New features or changed controls: bump the minor (0.3.x → 0.4.0).
 - 1.0.0 when the mod is considered complete.
 
 ## Maintainers
@@ -138,7 +136,7 @@ The version is set in one place, `Version` in `DreamlightVR/DreamlightVR/Plugin.
 
 `.github/workflows/ci.yml` runs `tools/check.ps1` on every push and PR: no binaries tracked, licence and package
 files present, `Plugin.Version` is `major.minor.patch` and used by the BepInEx attribute, PowerShell scripts clean;
-`CHANGELOG.md` has an Unreleased section and its newest version is `Plugin.Version`; on PRs also no whitespace
+`CHANGELOG.md` has an Unreleased section and its newest released version, if any, is `Plugin.Version`; on PRs also no whitespace
 errors in the diff, and a `CHANGELOG.md` entry when `DreamlightVR/` changed (unless the PR has
 the `no-changelog` label).
 

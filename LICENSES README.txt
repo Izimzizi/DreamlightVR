@@ -3,10 +3,6 @@ DreamlightVR - licences
 DreamlightVR, a VR mod for Disney Dreamlight Valley, is released under the MIT licence (the LICENSE file):
 Copyright (c) 2026 Izimzizi and contributors.
 
-It started as a fork of King-EJ's Disney Dreamlight Valley VR mod (v0.1.26) and has since been rewritten as its
-own code; none of King-EJ's code is left in it. Releases up to 0.2.0 contained King-EJ's code and stay under that
-mod's licence (free, non-commercial).
-
 Disney Dreamlight Valley is a game by Gameloft; DreamlightVR is not made, endorsed or supported by Gameloft or
 Disney. Disney is a trademark of Disney Enterprises, Inc.
 
