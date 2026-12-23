@@ -581,7 +581,7 @@ internal static unsafe partial class OwnXR
 		if (frame != FrameControls.FrameActive)
 		{
 			FrameControls.FrameActive = frame;
-			Log(frame ? "Steam Frame controllers -> Frame layout (real d-pad, bumpers, Menu, View; grips free for VR)" : "Quest/Index-style controllers -> original mod controls");
+			Log(frame ? "Steam Frame controllers -> Frame layout (real d-pad, bumpers, Menu, View; grips free for VR)" : "Quest/Index-style controllers -> Quest/Index layout");
 		}
 	}
 

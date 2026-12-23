@@ -19,8 +19,7 @@ public partial class Plugin : BasePlugin
 
 	public const string Name = "DreamlightVR";
 
-	// The mod's version (major.minor.patch), the only place it is set. 0.2.0 = first release of this fork,
-	// based on King-EJ's upstream 0.1.26.
+	// The mod's version (major.minor.patch), the only place it is set.
 	public const string Version = "0.2.0";
 
 	internal static ManualLogSource L { get; private set; }

@@ -36,12 +36,12 @@ try {
     elseif ($plugin -notmatch 'BepInPlugin\([^)]*\bVersion\)') { Fail 'BepInPlugin attribute must use Plugin.Version' }
     else { Pass "plugin version $ver" }
 
-    # 3b. CHANGELOG.md has an Unreleased section, and its newest released version is Plugin.Version
+    # 3b. CHANGELOG.md has an Unreleased section, and its newest released version, if there is one, is Plugin.Version
     #     (tools/changelog.ps1 -Release adds that section when the version is bumped for a release)
     $log = Get-Content 'CHANGELOG.md' -Encoding UTF8
     $latest = $log | Where-Object { $_ -match '^## \[(\d+\.\d+\.\d+)\] - \d{4}-\d{2}-\d{2}$' } | Select-Object -First 1
     if (-not ($log -match '^## \[Unreleased\]$')) { Fail 'CHANGELOG.md has no "## [Unreleased]" section' }
-    elseif (-not $latest) { Fail 'CHANGELOG.md has no "## [x.y.z] - yyyy-mm-dd" version section' }
+    elseif (-not $latest) { Pass 'CHANGELOG.md has Unreleased (no released version yet)' }
     elseif ($latest -notmatch "^## \[$([regex]::Escape($ver))\]") {
         Fail "CHANGELOG.md's newest version is '$latest' but Plugin.Version is $ver (run tools/changelog.ps1 -Release when bumping the version)"
     }

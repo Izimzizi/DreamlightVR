@@ -10,7 +10,7 @@ INSTALL
 
 Nothing else is needed: no ViGEm, no extra drivers.
 
-UPDATING FROM DDV-VR (0.2.0 or older)
+UPDATING FROM DDV-VR (this mod's old name)
 Delete the folder BepInEx\plugins\DDVVR, or both versions load. Your settings (ddv.vr.cfg) and finger poses
 are taken over on the first start.
 Steam Frame controllers get their own layout (real d-pad, bumpers, Menu, View); Quest/Index-style

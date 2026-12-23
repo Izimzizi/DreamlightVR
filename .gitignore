@@ -4,7 +4,7 @@ build/
 *.user
 .vs/
 
-# upstream release downloads: binaries (BepInEx, Unity DLLs, OpenXR.dll) are not redistributed here
+# binaries (BepInEx, Unity, game and OpenXR DLLs, release zips) are never committed
 *.dll
 *.pdb
 *.zip

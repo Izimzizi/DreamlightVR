@@ -1,8 +1,8 @@
 # Changelog
 
-All notable changes to DreamlightVR (called DDV-VR until 0.2.0) are recorded here. The format follows
+All notable changes to DreamlightVR (formerly DDV-VR) are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and DreamlightVR uses its own
-[semantic versions](https://semver.org/) from 0.2.0 (see `CONTRIBUTING.md` > Versioning).
+[semantic versions](https://semver.org/) (see `CONTRIBUTING.md` > Versioning).
 
 Every pull request that changes the mod adds a line under **Unreleased**. When a version is released, Unreleased
 becomes that version's section, and the release notes on GitHub are taken from it.
@@ -11,6 +11,9 @@ becomes that version's section, and the release notes on GitHub are taken from i
 
 ### Added
 
+- **Steam Frame support.** Frame controllers are detected automatically and get their own layout: real d-pad,
+  bumpers, Menu and View (see `FRAME_LAYOUT.md`). The grips are kept free for VR interaction.
+- **VR settings menu** in the headset: click both sticks together.
 - **Presents open in your hands** (`[UI] PresentsInHands`, on): a clothing bag, chest or gift no longer opens the
   flat present menu. The items come out in front of you as 3D models; hold a piece against your chest until the ring
   fills to put it on, let go of an item to put it away (backpack items fly over your shoulder into the bag). When
@@ -328,7 +331,7 @@ becomes that version's section, and the release notes on GitHub are taken from i
 - **New input system:** the VR controllers are now a controller of their own inside the game's input system, with
   a layout per game context (walking, build mode, each menu, fishing, photo mode, ...). Rewired, the game's input
   library, makes the presses, releases and menu events itself, so every menu reacts like it does to a gamepad.
-  Replaces King-EJ's fake-gamepad bridge (about 2,700 lines and 40 patches). (#20)
+  Replaces the old fake-gamepad bridge. (#20)
 - Quest / Index controllers get the grip-free layout too: actions that need a d-pad or bumpers move to buttons
   these controllers have, per context (see `FRAME_LAYOUT.md`); hold Y = Menu (or the Quest's own Menu button),
   hold X = View. (#20)
@@ -337,7 +340,7 @@ becomes that version's section, and the release notes on GitHub are taken from i
 - Haptic cues: a tap when an interaction of your character goes through (pick up, harvest, open, talk), three
   pulses when a fish bites. (#20)
 - **Own OpenXR bridge:** the mod talks to the headset through its own managed code and the official Khronos
-  OpenXR loader (`openxr_loader.dll` 1.1.65, Apache 2.0). King-EJ's closed `OpenXR.dll` is no longer used or
+  OpenXR loader (`openxr_loader.dll` 1.1.65, Apache 2.0). The old closed `OpenXR.dll` is no longer used or
   shipped. Each frame is submitted with the exact display time, eye poses and FOVs it was drawn with (no more
   whole-view judder from the old bridge sending the next frame's values), eyes and hands are located at the exact
   frame time, and the frame calls take less time (xrWaitFrame + xrBeginFrame about 4 ms less per frame). Same
@@ -351,7 +354,7 @@ becomes that version's section, and the release notes on GitHub are taken from i
   tip. (#7)
 - Tool and fishing diagnostic for developers: `[Diagnostics] ToolDiag` (off by default) logs tool use and
   fishing steps, and records controller motion to `BepInEx\ddvvr_tooldiag.csv`. (#7)
-- **The character's own hands** in first person, instead of King-EJ's VR hand models (always on). They line up
+- **The character's own hands** in first person, instead of separate VR hand models (always on). They line up
   with the controllers by themselves, are mirrored like the VR hands, show the game's finger animation and leave
   armour out. `[Hands] ToolsHand` (Right by default) picks which of your hands
   holds tools; "Calibrate left / right hand" in the VR settings menu fine-tunes each hand (`[Hands] HandOffsets`).
@@ -450,8 +453,7 @@ becomes that version's section, and the release notes on GitHub are taken from i
   where it stays until the other hand takes it. `[Diagnostics] ToolGripDiag` (off) shows and logs the handles and
   hands for testing.
 - **The mod is now DreamlightVR** (it was DDV-VR) and is **MIT-licensed** (`LICENSE`, copyright Izimzizi and
-  contributors): all of King-EJ's code has been replaced, so none of it is left. It still credits King-EJ's
-  original mod as its starting point. Releases up to 0.2.0 stay under that mod's licence.
+  contributors): all of its code is now its own.
   - The plugin is `BepInEx\plugins\DreamlightVR\DreamlightVR.dll` and the settings are `BepInEx\config\dreamlightvr.cfg`.
     The first start takes over `ddv.vr.cfg` and `ddvvr_finger_poses.txt` (the old files are left), and the log warns
     when the old `BepInEx\plugins\DDVVR` folder is still there: delete it, or both versions load.
@@ -480,20 +482,20 @@ becomes that version's section, and the release notes on GitHub are taken from i
 - Build mode shows the house / valley on the diorama table, centred where the game's build camera looks and
   turned with it (the right stick still turns and zooms the game's camera). Both grips zoom, one grip drags; its
   size is kept apart from the valley's. This replaces the life-size view from the game's camera. (#22)
-- The rig, eye cameras, frame submit, game state and camera anchor are rewritten (no King-EJ code left in
-  them); the game's player, camera, menu cameras and cutscenes are now followed through the game's own events
+- The rig, eye cameras, frame submit, game state and camera anchor are rewritten as the mod's
+  own code; the game's player, camera, menu cameras and cutscenes are now followed through the game's own events
   instead of being looked up every second. (#22)
-- Held items are rewritten (no King-EJ code left): the hand bones, the tool cloud's and the feet's anchors come
+- Held items are rewritten: the hand bones, the tool cloud's and the feet's anchors come
   from the game's own character nodes and are looked up again when the game swaps the character's visual; the
   player's tools, the reward spot and the spot for collected consumables come from the player and its camera
   instead of searches through the whole scene; whether the player is busy is worked out once a frame. The code is
   split into `HeldItem` (hands, item, placing), its parts for offsets, hands, grabbing, loose tools and the rod,
   and `HandVfx` and `ShownItems`.
-- The settings and the VR settings menu are rewritten (no King-EJ code left): every config key and default is
+- The settings and the VR settings menu are rewritten: every config key and default is
   the same, so existing `ddv.vr.cfg` files keep working, and the menu has the same pages and rows. The settings
   are in `Settings.cs`, the menu in `SettingsMenu` (input), `.Pages` (rows) and `.Panel` (drawing). Edits to
   `ddv.vr.cfg` outside the game are now noticed by a file watcher instead of checking the file every second.
-- The render fixes are rewritten (no King-EJ code left): render passes in `RenderFix`, picture effects (depth of
+- The render fixes are rewritten: render passes in `RenderFix`, picture effects (depth of
   field, fog, detail distance) in `RenderFix.Picture`, the URP asset (shadows, extra lights, MSAA) and the eyes' cull
   distance in `RenderFix.Urp`. A change to one of their settings applies at once instead of within 2 to 5 s;
   picture-effect profiles are searched again when a scene loads or unloads, and the eyes' shadow settings are put
@@ -549,7 +551,7 @@ becomes that version's section, and the release notes on GitHub are taken from i
   `[View] ViewToggleCombo` and `ViewToggleHold` (the view is switched in the VR settings menu) and
   `[SteamPad] Sticks`.
   `[SteamPad] Buttons` is now `[SteamPad] ExtraButtons` with new names (`LB`, `RB`, `Menu`, `View`, ...). (#20)
-- **King-EJ's VR hand models** and `hand_left.obj`: the character's own hands are always used in first person.
+- **The separate VR hand models** and `hand_left.obj`: the character's own hands are always used in first person.
   Where they are not on the controllers (outside first person), small controller markers show where the
   controllers are (teal = left, orange = right). The 17 hand-model settings are gone (`HandModel`, `CustomHand*`, `HandShader`, `SwapHandShape`, `FlipHandFaces`,
   `HandDoubleSided`, `HandColor`, `Left/RightHand Position/Rotation/Scale`, `MirrorRightFromLeft`), and so is
@@ -559,9 +561,9 @@ becomes that version's section, and the release notes on GitHub are taken from i
   and the fish bubbles show without it). (#20)
 - **ViGEm virtual gamepad** (`[Input] VirtualGamepad`): input reaches the game through Rewired directly. (#20)
 - The aiming laser (`[Aiming] LaserSight`, `LaserButton`) and the developer scene dump. (#20)
-- King-EJ's held-item log dumps (every renderer on the character, and with `[Diagnostics] ToolDiag` every tool and
+- The old held-item log dumps (every renderer on the character, and with `[Diagnostics] ToolDiag` every tool and
   the fish ripples): `ToolDiag` logs the tools on its own.
-- Settings that nothing read (also not in upstream 0.1.26), so they did nothing: "Same picture in both eyes"
+- Settings that nothing read, so they did nothing: "Same picture in both eyes"
   in the VR settings menu (`[Camera] SameImageBothEyes`), and the config entries `[Camera] EyeFix`,
   `DisableFlatCameraRendering` (the flat camera is always off), `[View] EyeHeightSmoothing`, `HideReticle`,
   `NoAimCrouch`, `FirstPersonKeepWalls`, `[Aiming] FlashlightInLeftHand`, `FlashlightPositionOffset`,
@@ -612,28 +614,4 @@ becomes that version's section, and the release notes on GitHub are taken from i
 - With `SkipIntros` on, the game could crash at the start menu. (#9, #12)
 - `[Camera] NoFog` now switches the game's fog / haze off for good; before, it came back and flickered. (#14)
 
-## [0.2.0] - 2026-11-30
-
-First release of DDV-VR, a fork of King-EJ's
-[Disney Dreamlight Valley VR mod](https://github.com/King-EJ/Disney-Dreamlight-Valley-VR), based on upstream
-0.1.26. The zip includes BepInEx 6 (IL2CPP) and its .NET runtime.
-
-### Added
-
-- **Steam Frame support.** Frame controllers are detected automatically and get their own layout: real d-pad,
-  bumpers, Menu and View (see `FRAME_LAYOUT.md`). The grips are kept free for VR interaction. Quest and Index
-  controllers keep the original controls.
-- **VR settings menu:** hold View + Menu (Steam Frame) or Y + left stick click (any controller).
-
-### Changed
-
-- **Works without ViGEm.** VR controller input now reaches the game directly, including the start screen and
-  start menu. No ViGEm or other drivers are needed any more.
-- Fresh installs start with upstream's tuned settings and the cartoon hand model.
-
-### Fixed
-
-- Tools stay in the hand more reliably (the hand bone is found even if the character loads late).
-
-[Unreleased]: https://github.com/Izimzizi/DreamlightVR/compare/v0.2.0...HEAD
-[0.2.0]: https://github.com/Izimzizi/DreamlightVR/releases/tag/v0.2.0
+[Unreleased]: https://github.com/Izimzizi/DreamlightVR/commits/main

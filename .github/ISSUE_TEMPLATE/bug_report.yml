@@ -14,7 +14,7 @@ body:
     attributes:
       label: Mod version
       description: From the first lines of BepInEx\LogOutput.log ("DreamlightVR x.y.z - a VR mod for Disney Dreamlight Valley - loaded").
-      placeholder: 0.2.0
+      placeholder: x.y.z
     validations:
       required: true
   - type: input
