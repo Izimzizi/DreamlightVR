@@ -14,191 +14,58 @@ becomes that version's section, and the release notes on GitHub are taken from i
 - **Steam Frame support.** Frame controllers are detected automatically and get their own layout: real d-pad,
   bumpers, Menu and View (see `FRAME_LAYOUT.md`). The grips are kept free for VR interaction.
 - **VR settings menu** in the headset: click both sticks together.
-- **Presents open in your hands** (`[UI] PresentsInHands`, on): a clothing bag, chest or gift no longer opens the
-  flat present menu. The items come out in front of you as 3D models; hold a piece against your chest until the ring
-  fills to put it on, let go of an item to put it away (backpack items fly over your shoulder into the bag). When
-  every item is gone the game's own Close runs. If anything fails the flat menu comes back.
-  (watch21: the flat present menu no longer shows through: its canvases are kept off every frame, as the game
-  turns them on again and its preview adds one later; a clothing bag opened from the backpack opens at once.)
-  (watch22: nothing of the flat menu is drawn anywhere; clothing shows as the garment itself, other items as their
-  model or their icon card; names are shown, not their ids. The backpack stays out while a present from it is open:
-  its items step back and the present's rise out of its top, then the bag's items come back. Using an item from the
-  bag, like eating, no longer puts the bag away.)
-  (watch23: a gift bag opened from the backpack stays in your hand and its items float over it, while the backpack
-  flies back to your back; garments show with their own textures and colours; item names sit on their notice back
-  above the item.)
-  (watch24: the backpack flies to your back as soon as the gift bag's trigger hold completes. An item taken from the
-  backpack stays in your hand when the bag goes away: eat it, use it, throw it to drop it, or let go and it flies
-  back into the bag. "Rebuild body" in the VR settings' Body section builds your body again if an arm looks wrong
-  after changing clothes.)
-  (watch25: putting clothes on outside the wardrobe, like from a present, no longer leaves your wrists stretched.)
-  (watch26: the HUD's button hints (dismount, dive, rise, sprint, salvage, mount and boat controls) float beside the
-  controller with the button instead of on the screen; button pictures on world prompts are drawn bigger. Settings:
-  "Button hints by the controllers", "hint size", "button picture size".)
-  (watch27: the obstacle course timer is projected above the watch while it runs, instead of on the screen; the
-  watch settings have its switch, its size and "show a test timer".)
-  (watch28: "Flat HUD during play" in the Screen settings: Hidden takes the flat screen away during play, menus
-  and pop-ups still come up; Shown for now. A dot on the watch shows when you are online.)
-  (watch29: a record for the tablet, BepInEx/dreamlightvr_tablet_record.txt: the text and button sizes of each menu
-  opened, and the phone layout pieces in the game; nothing visible changes.)
-  (watch30: the tablet at your left hip: grip there with the off hand to take it, let go and it flies back. Its
-  home screen opens the game's menus (map, quests, duties, collection, events, shop, community, wardrobe, furniture,
-  mounts, settings), shown on it while you hold it; the button under its screen closes them. Settings: Tablet page.)
-  (watch31: touching things: the touch point is the drawn index fingertip again (it was 3 to 4 cm past it); the watch
-  face, the tablet and menu screens are solid for the drawn finger, a ring shows where it will land, a tick and a flash
-  at contact; the watch's tap fires while the finger rests on it and never on lifting; menus click on press and
-  release; a free hand points near things to touch. New: Hands > "show the finger touch point".)
-  (watch32: a quick tap on the watch fires as the finger lifts (up to 1 cm of sideways travel, `WatchTapTravel3`);
-  the touch point includes the index's last joint (it sat 1 to 2.6 cm short of the drawn tip); the game's own
-  opening and closing of the effects list (its gamepad shortcut) is left out while the list is on the watch; the
-  tablet's grab spot is placed from your head (55 cm below, 20 cm left, 12 cm forward, 20 cm size, sliders on the
-  Tablet page, "show the grab spot" to tune it), so it works seated; a menu on the tablet is no longer hidden under
-  the tablet's dark screen (the map was black).)
-  (watch33: "Flat HUD during play" is Hidden by default (key `FlatHudInPlay2`); the energy bar and currency list are
-  not drawn flat while the watch shows them; the VR settings show as their own panel in front of you, without the
-  HUD round them; a recentre, ours or SteamVR's (a new floor or recentre in SteamVR now recentres and takes the floor
-  again), puts the menu panel and the HUD screen in front of you again.)
-  (watch34: the held tablet turns only with your hand (its turn in the hand taken as you take it); its home page
-  shows again after Home: the VR screen elsewhere (the flat HUD) was drawn over it, and for 0.3 s the screen on it
-  showed the HUD.)
-  (watch35: after a menu or the VR settings closed, the screen with the whole flat HUD stayed at arm's reach for good
-  (the 0.3 s hold between two menus renewed itself); now it ends. Menus react to the fingertip (highlight, tooltip)
-  only within 1 cm of the screen (Hands > "menus react to the finger from"), not at 12 cm.)
-  (watch36: the energy bar is back on the watch (watch33's shrinking of the flat bar threw off where the watch reads
-  it; the flat bar is now only not drawn); a tap on a duty, event or collection entry tracks it (Hands > "tap a duty,
-  event or collection to track it"); "Finger survey:" log lines record each menu's button hints, toward a tablet
-  worked by finger alone.)
-  (watch37: finger buttons on the tablet (Tablet > "finger buttons on the tablet"): under a menu on it, a bar on its
-  chin with Back, Home and a button for each of the menu's button hints, labelled with the game's text and our
-  button picture; hold actions hold while the finger rests; on the map, zoom buttons.)
-  (watch38: the tablet is a solid model with a real grip (Tablet > "tablet model": Slate or Storybook): a slim navy
-  slab held by its left edge, or a hardcover book held by its spine, drawn with the game's lit shader; the thumb rests
-  on its front and the fingers on its back, each model with its own finger pose (orange / purple in the finger pose
-  editor); grip sliders on the Tablet page; it shows at your hip while you aren't holding it.)
-  (watch39: the tablet's body is drawn (it was invisible: made before the game's clothing shader was loaded, on the
-  fallback shader without vertex colours); the VR settings box is opaque, so the HUD no longer shows through it;
-  the settings' section list fits its column, rows at least 2 cm, scrolling with ▲ / ▼ past that.)
-  (watch40: the Slate is the tablet (the Storybook is gone); it sits in the hand as a handle does, its face toward
-  you with the controller pointing ahead (it was 90 degrees off); the VR settings are their own panel, no longer on
-  the game's screen, so opening and closing them leaves the HUD alone; a slide on the watch may start up to 3 cm
-  beside its face (Watch > "a slide may start this far outside").)
-  (watch41: the tablet's held pose you tuned (60 degrees tipped back, the grip 0.2 below the middle) is the default,
-  the sliders start from it at 0; the fingers close on the tablet in the hand you see; the armband slate: a small
-  slate floating over the back of the left forearm, over any sleeve, on an optional strap, the arm display instead of
-  the watch (Watch > "arm display": Armband / Watch), its screen always on with the energy bar along the top and
-  the pages under it.)
-  (watch42: checked on this PC with the new test rig (tools/test-rig): the fingers close on the held tablet from
-  whichever side they are on (thumb on the front, fingers on the back); the armband's lift and strap measured on
-  the drawn arm, short of the wrist, so the strap no longer hangs loose; the armband's text 4.3 to 5 mm high.)
-  (watch43: the slate tipped to follow the forearm's taper, with new sliders to tip it toward the hand or elbow and
-  to turn it on its face; its pages put on its screen after the arm is posed, so they no longer trail it or cover
-  the energy bar. The test rig presses with a scripted fingertip: tablet menus, map zoom, Home, Back, armband slides.)
-  (watch44: the slate's screen 0.8 mm out from its front instead of 0.1 mm over the screen's recess, where the two
-  fought in depth and flickered; one tip for the whole forearm, from its taper over its two halves, and the height
-  taken on that line, so sliding the slate along the arm moves it in a straight line; every page fitted inside the
-  screen under the energy bar and cut at its edges.)
-  (watch45: no text on the armband under 4 mm tall at the size slider's value: a page too big for the screen at
-  that size shows its top, with a small ▲ / ▼ where there is more, and sliding up or down on the screen moves
-  through it; sideways slides still turn pages, one per touch. The wallet in cells of icon and amount, as many to
-  a row as fit; a long tracked quest or duty wraps and ends with "..."; an effect's description wraps inside the
-  screen. The test rig confirms the armband page (or the open menu) before each step, and the double page turns it
-  showed were its own fingertip, measured on the wrong hand mid-slide.)
-  (watch46: the effects page starts at its first effect, without the game's empty band over it that left a gap
-  over a lone effect; a slide moves most of a screenful; at the end of a long list the last line stays in full
-  view. Checked in the rig with 1, 3, 6 and 10 stand-in effects, short and long, built by the game itself.)
-  (watch47: the tracker and effects pages show the game's own pieces in their own look, fitted whole to the
-  slate's screen and never cut at a side: the tracker scaled whole under the bar; the effects one at a time, a slide
-  up or down moving exactly one effect, "2 / 5" showing where you are. The wallet is unchanged. Two sliders on the Watch page tune it live: the
-  tracker's smallest text before it slides (1.5 mm) and how much of the screen an effect fills (100 %); the log
-  says "Armband page:" with each piece's own size, the scale, its smallest text in mm and whether it is inside.)
-  (watch48: the fitted watch on the wrist is the arm display again, as before the armband: its face, tap for the
-  tracker over it, slides for its pages, notes, pick-up list and timer; its placement sliders are back on the Watch
-  page with the values tuned for it (their keys were never reused). The armband slate is no longer built (kept on
-  the armband-slate branch). A long sleeve over the watch: Watch > "under a sleeve" ([UI] WatchSleeve): Worn over
-  the sleeve (the watch widened round the forearm so it sits on the cloth measured there), Drawn over the sleeve (it
-  stays on the skin, drawn pulled toward your head by the cloth's height so the sleeve can't hide it), or Off; "gap
-  above the cloth" ([UI] WatchSleeveGap, 3 mm). The log says "Watch: under a sleeve:" with what it measured.)
-  (watch49: "under a sleeve" is gone again: the game merges skin and clothes into one mesh, so bare skin measured as
-  cloth and the watch came out oversized. Instead, two screens nothing on the body can hide: the palm display
-  ([UI] PalmDisplay: hold the off hand open, palm up, and a small Dreamlight orb forms over it, the pages rising out
-  of it, with sliders for its height, size, palm-up angle and delay) and the phone ([UI] PhoneScreen: while the phone
-  tool is out its screen shows the pages, touched with the other index finger, and a camera icon in its corner opens
-  the camera as the use button does). Both show the same pages as the watch: the energy bar along the top, the
-  tracker, one effect at a time, the wallet. The watch stays as it is.)
-  (watch50: the palm display is gone, and so are the pages on the phone tool (they landed on its back: the game holds
-  it with its back toward you). Instead **the phone at your chest** ([UI] ChestPhone, on): a copy of the game's phone
-  hangs in front of your chest, upright, its back outward, clear of whatever you wear there (the chest's front is
-  measured on the drawn body). Grip it with either free hand and it is held as a phone (its back in the palm, the
-  fingers round its far edge, closing on it; the finger pose "phone"); let go and it glides back. Its screen is the
-  model's own glass (10 x 18 cm in the model, found by its lit-screen texture), with the pages laid out for it: a
-  status row (energy bar, missed notes, clock), the game's tracker whole, its effect entries stacked whole, the
-  wallet, the pick-up list, the page dots and a camera icon in the bottom row; touched with the other index finger
-  while it is in a hand. The camera icon equips the game's phone tool, presses its use once (the game's camera opens)
-  and puts your tool back when the camera closes. Sliders for its place on the chest, its size and its hold in the
-  hand. A tap on the watch still opens the pages over it. The phone tool stays in the tool ring for now.)
-  (watch51: the phone sits in the hand as people hold one: its back on the pads of your fingers, which lie behind it
-  with only their tips round the far edge, the thumb up along the near edge, nothing over the glass; the screen still
-  faces you. The hold was fitted on the character's own hand before it was built. Its hand sliders start from zero
-  again under new names ([UI] PhoneHold*). The status row, the page dots and the camera icon keep 5 mm from the
-  glass's edge. A record of the game's camera while it is open (log lines "Phone camera rec:" and the pictures
-  BepInEx/dreamlightvr_photo_check_N.png and dreamlightvr_photo_eye_N.png), for the camera in the phone itself.)
-  (watch52: **the camera in the phone** ([UI] PhoneCamera, on): the camera icon on the held phone no longer
-  switches your view. Its screen becomes the viewfinder of the phone's back camera, or of its front camera with
-  your whole character, head included; upright it takes a tall picture, turned on its side a wide one, saved
-  upright. Buttons on its screen: shutter, the other lens, the bigger view (a hologram over the phone with a gold
-  edge, [UI] PhoneHologram and its size) and close; the holding hand's trigger shoots too, with a flash on the
-  phone's screen and a buzz, and the picture stays on the screen 1.5 s. Each picture goes the game's own way, out of
-  sight: saved to the game's picture folder, and photo tasks count what the phone saw. That also mends what the
-  record showed: in VR the game's pictures were 2 x 1 pixels and photo tasks looked through a frame that small.
-  The viewfinder draws only while the camera is open, at most [UI] PhoneCameraFps (30) pictures a second; the lens's
-  field of view is [UI] PhoneCameraFov. Off: the game's own camera as before. The photo record is gone.)
-
-- **Items fly into the backpack** (`[UI] BackpackGainFlight`, on): an item you gain (picked up, harvested, fished,
-  given, a reward) flies as its 3D model from your hand over your shoulder into the bag, with a light buzz; several
-  of the same at once fly as one. Not while the bag is out. The collection reminder is now a note from the watch
-  too.
-- The flying items start where they came from (the spot a drop appeared, what you picked up or harvested, the chest,
-  the villager, the fishing line's end; else your hand) and wait there half a second before they fly. Pick-ups made
-  while the game plays your character's action were missed before; they fly now. Each pick-up gets a **note at the
-  spot** it came from (`[UI] PickupNote`: icon, name and amount, 1.5 s; the same item again adds up, different ones
-  stack) and goes on the **pick-up list on the watch** (`[UI] WatchPickupList`): gathered while your wrist is down,
-  shown when you raise it, cleared when you lower it or tap the watch. Both replace the watch's item card.
-- **Notes from the watch** (`[UI] WatchNotes`, on): the game's pop-ups (level up, friendship, quests and duties done,
-  unlocks, currency gained, new items) buzz your left wrist and rise from the watch when you look at it, with the
-  game's icon and text in the shared notice look; while the wrist is down a badge in the game's notification orange
-  counts those waiting, and they play one after another, oldest first, when you raise it. They no longer show on the
-  flat screen (the game still plays their sounds). Off: the flat pop-ups are back.
-
-- **Tap a menu's footer hint** ("Track Duty", "Reset Filters"...) on the VR screen with a finger to do what its
-  button does: the game's hints take no clicks, only their buttons, so tracking a Dreamlight duty, an event duty or a
-  collection entry by finger didn't work.
-
-- **The VR UI's design language** (`docs/DESIGN_LANGUAGE.md`): the game's own flat UI's palette, font, frames,
-  components and motion, read from its assets, and the rule that every VR piece copies its flat counterpart. The VR
-  UI's colours (cards, page buttons, the watch) switch from lavender and indigo to the game's navy, lavender-white
-  and gold. `docs/HUD_TO_VR.md`: how each part of the 2D HUD moves into VR, proposed changes first. Notices (the
-  backpack's "no") are in the game's toast look instead of the tool wheel cloud: its own band and gold line sprites
-  when loaded, light text, in over a second and out over a second. `[UI] NoticeLook` Cloud brings the cloud back
-  for now (UI look page).
-
 - **A watch on your left wrist** ([UI] `Watch`, on): by default the red fitness watch (`[UI] WatchModel2`; Worn
-  draws the one your character wears, else the Gray Watch), riding your forearm like a real watch (the wrist bends
-  under it; it doesn't go into the forearm). Our display covers the fitness watch's own painted screen exactly: it is
-  made of the watch's own triangles under that screen in its texture, so it follows the band's curve and nothing of
-  the painted face shows. On it: a quest mark at the top while you track a quest, and the HUD's own energy bar
-  stood upright, the energy icon at the bottom joined to it (the game's own pictures, drawn as the HUD has them at
-  that moment, so it fills, tweens, warns of low energy and shows the well-fed part as the flat bar does); dim until you look at your wrist, bright while you do. Any other wrist item gets the same display
-  floating just over it. Tap the bright display with your right index finger to show the game's own quest tracker
-  over the watch (or the game's activity tracker when you track a duty instead); slide the finger across it for the active effects (as
-  the d-pad's left shows them), again for your wallet (every currency you have, with the game's icons) and round. The effects page fits any
-  number of effects (the list scaled to the page; with three it used to stay invisible). They
-  hide when you lower the wrist. The backpack's item card can show over the watch instead of over the item
-  (`[UI] BackpackItemCard` Watch). The Watch settings page fine-tunes how much of the forearm's twist it follows, its
-  turn and place on the forearm, and how far a slide goes and how short a tap is. Once per game start the mod writes
-  a close-up picture of the watch to `BepInEx\dreamlightvr_watch_check.png`.
-- **One look for every VR UI:** the colours, cards and their settings are shared (the backpack, the tool wheel and the
-  watch use the same ones). The settings menu has a "UI look" page with the item card, card look and opacity,
-  hovered item, markers and slot settings (the same keys as before, so your choices stay).
+  draws the one your character wears, else the Gray Watch), riding your forearm like a real watch. Our display lies
+  exactly on the fitness watch's own screen: a quest mark while you track a quest, the HUD's own energy bar stood
+  upright, and a dot while you are online; dim until you look at your wrist. Tap it with your right index finger to
+  show the game's quest tracker (or activity tracker) over it; slide across for the active effects (one at a time,
+  up or down for the next) and your wallet. The Watch settings page tunes its place, how much of the forearm's twist
+  it follows, and how far a slide goes and how short a tap is.
+- **Notes from the watch** (`[UI] WatchNotes`, on): the game's pop-ups (level up, friendship, quests and duties done,
+  unlocks, currency, new items) buzz your left wrist and rise from the watch when you look at it, oldest first; a
+  badge counts those waiting. They no longer show on the flat screen (the game still plays their sounds). Off: the
+  flat pop-ups are back. The obstacle course timer is projected above the watch while it runs (`[UI] WatchTimer`).
+- **Items fly into the backpack** (`[UI] BackpackGainFlight`, on): an item you gain (picked up, harvested, fished,
+  given, a reward) flies as its 3D model from where it came from over your shoulder into the bag, with a light buzz.
+  Each pick-up gets a **note at the spot** (`[UI] PickupNote`: icon, name and amount) and goes on the **pick-up list
+  on the watch** (`[UI] WatchPickupList`), shown when you raise your wrist.
+- **The phone at your chest** (`[UI] ChestPhone`, on): a copy of the game's phone hangs in front of your chest, clear
+  of whatever you wear there. Grip it with either free hand and it sits in the hand as a phone does (on the pads of
+  your fingers, the thumb along its edge, nothing over the glass); let go and it glides back. Its screen shows the
+  watch's pages laid out for it (energy, missed notes, clock, the tracker, effects, wallet, pick-up list), touched
+  with the other index finger. Sliders for its place on the chest, its size and its hold in the hand (`[UI] Phone*`).
+- **The camera in the phone** (`[UI] PhoneCamera`, on): the camera icon on the held phone opens a camera in the phone
+  itself. You stay in your own view and can walk; the phone's screen is the viewfinder of its back camera, or of its
+  front camera with your whole character, head included. Upright it takes a tall picture, on its side a wide one,
+  always saved upright. Buttons on its screen: shutter, the other lens, the bigger view (a hologram over the phone,
+  `[UI] PhoneHologram` and its size) and close; the holding hand's trigger shoots too, with a flash on the phone's
+  screen and a buzz. Each picture goes the game's own way, out of sight: saved to the game's picture folder, and
+  photo tasks count what the phone saw. The viewfinder draws only while the camera is open, at most
+  `[UI] PhoneCameraFps` (30) pictures a second; `[UI] PhoneCameraFov` sets the lens. Off: the game's own camera.
+- **The tablet at your hip** (`[UI] Tablet`, on): grip at your left hip with the off hand to take it, let go and it
+  flies back. Its home screen opens the game's menus (map, quests, duties, collection, events, shop, community,
+  wardrobe, furniture, mounts, settings), shown on it while you hold it; under a menu a bar on its chin has Back, Home
+  and a button for each of the menu's button hints (on the map: zoom). The grab spot is placed from your head, so it
+  works seated; the Tablet settings page tunes it and the hold.
+- **Touching things:** the touch point is the drawn index fingertip; the watch, the phone, the tablet and menu
+  screens are solid for the drawn finger, a ring shows where it will land, a tick and a flash at contact. Menus react
+  to the finger (highlight, tooltip) within 1 cm of the screen. A tap on a duty, event or collection entry tracks it
+  (`[UI] TapToTrack`), and a menu's footer hints ("Track Duty", "Reset Filters"...) can be tapped.
+- **No flat HUD during play** (`[UI] FlatHudInPlay2`, Hidden): the energy, currencies, pop-ups and tracker are on
+  the watch and the phone; menus and pop-ups still come up. The HUD's button hints (dismount, dive, sprint, mount and
+  boat controls) float beside the controller with the button (`[UI] ControllerHints`).
+- **The VR settings are their own panel** in front of you, opaque, with a section list and scrolling; opening them
+  leaves the HUD alone. A recentre (ours or SteamVR's) puts the menu panel in front of you again.
+- **Presents open in your hands** (`[UI] PresentsInHands`, on): a clothing bag, chest or gift no longer opens the
+  flat present menu. The items come out in front of you as 3D models (clothing as the garment itself); hold a piece
+  against your chest until the ring fills to put it on, let go to put it away. A gift bag opened from the backpack
+  stays in your hand. If anything fails the flat menu comes back. "Rebuild body" in the Body settings builds your
+  body again if an arm looks wrong after changing clothes.
+- **The VR UI's design language** (`docs/DESIGN_LANGUAGE.md`): the game's own flat UI's palette, font, frames and
+  motion, and the rule that every VR piece copies its flat counterpart; `docs/HUD_TO_VR.md` says how each part of
+  the HUD moves into VR. Notices are in the game's toast look (`[UI] NoticeLook` Cloud brings the old cloud back).
+- **One look for every VR UI:** the colours, cards and their settings are shared (the backpack, the tool wheel, the
+  watch and the phone use the same ones). The settings menu has a "UI look" page.
 - **One setting for the VR UI's anti-aliasing** ([Camera] `UiAntiAliasing2`, Off by default): Off draws the UI (the
   backpack, the tool wheel, the UI screen) after the world in every anti-aliasing mode, sharp and in its own colours
   (the game's tonemapping and colour grading no longer darken it), against the world's depth, so your hands and the
@@ -519,9 +386,6 @@ becomes that version's section, and the release notes on GitHub are taken from i
   it is held in the right hand. (#10)
 
 ### Removed
-
-- The armband's strap ([UI] ArmbandStrap) and the arm display's Watch choice ([UI] ArmDisplay): the slate floats over
-  the forearm (watch43). The watch's own sliders left the menu; the twist follow now sets the slate's.
 
 - The Hide body option (`[View] HideBodyInFirstPerson`): the body is always hidden in first person, and what you
   see is set by Body.
