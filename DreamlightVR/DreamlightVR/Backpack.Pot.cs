@@ -447,6 +447,10 @@ internal static partial class Backpack
 	private static void PotTick()
 	{
 		SkipTick();
+		if (PotActive)
+		{
+			PotStands();
+		}
 		WalkTick();
 		if (pot == null && meal == null)
 		{

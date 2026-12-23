@@ -197,12 +197,14 @@ internal static partial class SettingsMenu
 		Slider("  meal: into the bag after (s)", Plugin.PotMealDelay, 0.5f, 1f, 15f, "0.0");
 		Toggle("  walk while cooking", Plugin.PotWalk, "On: the stick walks and turns you at the stove too. Off: you stand still there.");
 		Slider("  cooking ends this far away (m)", Plugin.PotLeaveAt, 0.1f, 1.2f, 4f, "0.0");
+		Toggle("  crate: finds a free spot", Plugin.PotCrateFree, "On: it stands elsewhere when the place set below is in a wall or in furniture. Off: always at the place set.");
 		Slider("  crate: to the left (m)", Plugin.PotCrateSide, 0.05f, -1.2f, 1.2f, "0.00");
 		Slider("  crate: in front of you (m)", Plugin.PotCrateForward, 0.05f, -0.5f, 1.2f, "0.00");
 		Slider("  crate: higher by (m)", Plugin.PotCrateUp, 0.02f, -0.8f, 0.4f, "0.00");
 		Slider("  crate: size, width inside (m)", Plugin.PotCrateWide, 0.05f, 0.3f, 0.8f, "0.00");
 		Slider("  crate: ingredients' size (m)", Plugin.PotCrateItem, 0.01f, 0.04f, 0.3f, "0.00");
-		Options("  crate: look", Plugin.PotCrateLook, "Game: a wooden box of the game's own. Built: the mod's slatted crate.");
+		Options("  crate: look", Plugin.PotCrateLook, "Game: the game's wooden toy box. Planks: the game's low plank box. Built: the mod's slatted crate.");
+		Slider("  crate: boards at most (m)", Plugin.PotCrateThick, 0.005f, 0.01f, 0.08f, "0.000");
 		Toggle("  crate: ingredients roll", Plugin.PotCrateRoll, "On: they roll and your hands push them. Off: one of each kind, lying still.");
 		Slider("  crate: of each kind, at most", Plugin.PotCrateEach, 1f, 1f, 5f, "0");
 		Slider("  crate: hands push up to (m/s)", Plugin.PotCratePush, 0.25f, 0.25f, 5f, "0.00");

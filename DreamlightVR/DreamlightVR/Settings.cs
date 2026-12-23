@@ -64,8 +64,8 @@ public partial class Plugin
 	internal static ConfigEntry<bool> ControllerHints, WatchTimer, Tablet, HandPickup;
 	internal static ConfigEntry<float> PickupNearReach, PickupFarRange, PickupCone, PickupPullTime, PickupStowZone, PickupFlyBack, PickupHoldSide, PickupHoldUp, PickupHoldForward, PickupRing, PickupAmountGrowth;
 	internal static ConfigEntry<bool> HandCooking;
-	internal static ConfigEntry<float> PotZone, PotStirTurns, PotSpoonSize, PotSpoonLean, PotSlotsUp, PotCardSide, PotCardUp, PotMealDelay, PotCrateSide, PotCrateForward, PotCrateUp, PotCrateWide, PotLeaveAt, PotCrateItem, PotCrateEach, PotCratePush, PotCrateDamp, PotCrateSpeed;
-	internal static ConfigEntry<bool> PotCrateRoll, PotWalk;
+	internal static ConfigEntry<float> PotZone, PotStirTurns, PotSpoonSize, PotSpoonLean, PotSlotsUp, PotCardSide, PotCardUp, PotMealDelay, PotCrateSide, PotCrateForward, PotCrateUp, PotCrateWide, PotCrateThick, PotLeaveAt, PotCrateItem, PotCrateEach, PotCratePush, PotCrateDamp, PotCrateSpeed;
+	internal static ConfigEntry<bool> PotCrateRoll, PotCrateFree, PotWalk;
 	internal static ConfigEntry<string> PotCrateLook;
 	internal static ConfigEntry<float> TabletWidth, TabletTilt3, TabletGripPalm2, TabletGripAlong2, TabletGripHeight, TabletGripTurn2, WatchSwipeStart, TabletButtonPictures, TabletGrabBelow, TabletGrabLeft, TabletGrabForward, TabletGrabSize;
 	internal static ConfigEntry<bool> ShowTabletZone, TabletBar, TabletAtHip;
@@ -460,11 +460,13 @@ public partial class Plugin
 		PotCrateForward = ui.Number("PotCrateForward", 0.3f, "Test: how far in front of where you stand the crate is (metres).");
 		PotCrateUp = ui.Number("PotCrateUp", 0f, "Test: how high the crate's rim is above the soup (metres).");
 		PotCrateWide = ui.Number("PotCrateWide", 0.45f, "Test: how wide the crate is inside (metres); always that size, whatever lies in it.");
+		PotCrateThick = ui.Number("PotCrateThick", 0.02f, "Test: how thick the boards of the game's boxes are at most (metres; 0.08: as the game has them).");
+		PotCrateFree = ui.Flag("PotCrateFree", true, "The crate looks for a free place when the one set is in a wall or in furniture: the other side, then closer to you. Off: always where PotCrateSide and PotCrateForward say.");
 		PotWalk = ui.Flag("PotWalk", true, "Walk and turn as usual while you cook with your hands. Off: you stand still at the stove, as in the flat game.");
 		PotLeaveAt = ui.Number("PotLeaveAt", 2f, "Cooking with your hands ends when you are this far from the pot (metres, 1.2 to 4).");
 		PotCrateItem = ui.Number("PotCrateItem", 0.11f, "Test: how large the ingredients in the crate are (their longest side, metres).");
 		PotCrateRoll = ui.Flag("PotCrateRoll", true, "The ingredients in the crate roll and your hands push them; one that falls out flies back. Off: one of each kind, lying still.");
-		PotCrateLook = ui.Choice("PotCrateLook", "Game", "The crate by the pot: Game = a wooden box of the game's own, Built = the mod's own slatted crate.", "Game", "Built");
+		PotCrateLook = ui.Choice("PotCrateLook", "Game", "The crate by the pot: Game = the game's wooden toy box, Planks = the game's low plank box, Built = the mod's own slatted crate.", "Game", "Planks", "Built");
 		PotCrateEach = ui.Number("PotCrateEach", 3f, "Test: how many of each ingredient lie in the crate at most (1 to 5; as many as you have, 45 in all).");
 		PotCratePush = ui.Number("PotCratePush", 1.5f, "Test: how fast a hand pushes the ingredients at most (metres a second); a faster hand passes through them.");
 		PotCrateDamp = ui.Number("PotCrateDamp", 0.6f, "Test: how soon rolling ingredients come to rest (0: they roll on for long).");

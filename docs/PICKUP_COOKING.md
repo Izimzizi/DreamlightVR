@@ -253,6 +253,7 @@ The file reached 0.6 MB of its 4 MB. The recorder's slowest single calls took up
 | C3 | The crate's ingredients roll and are pushed by the hands; faults found in C2's log (section 8) | Section 8 |
 | C4 | C3 showed no spoon and no crate at a stove visited before the bag was opened (section 9) | Section 8's route |
 | C5 | A crate of one size; walking while cooking, and an end when too far away (section 10) | Section 10 |
+| C6 | Thinner boards and a plank box; the crate finds a free spot; the legs walk (section 11) | Section 11 |
 | D | Cook book, cook again, fixes from the list | A few meals in a row |
 
 Every VR form here gets a setting that brings the flat menu back, and falls back to it by itself when it fails.
@@ -502,3 +503,45 @@ your head farther from the pot than that ends it through the menu's own exit, wi
 5. Put one thing in the pot, **walk away: at 2 m a notice comes and the cooking ends**. You walk on normally.
 6. Go back and start again: **the pot is empty, nothing is lost**.
 7. "walk while cooking" off: you stand still, as before.
+
+## 11. Build C6 as built
+
+**What build C5's test showed** (2026-12-23): size right, boards too thick; walking works, the legs only slide; the crate stands
+relative to where A was pressed, not to where the game walks you; nothing keeps it out of a wall.
+
+**The boxes** (`Backpack.Pot.Boxes.cs`). Measured from the game's meshes:
+
+| Look | Model | Inside | Boards | At 0.45 m inside |
+| --- | --- | --- | --- | --- |
+| Game | wooden toy box, 0.76 x 0.83 m | 0.58 x 0.58 x 0.31 m | 6 cm, corners 9 cm | 5 cm, corners 7 cm |
+| Planks | low plank box (furniture 40001246) | 0.41 x 0.28 x 0.14 m | ends 4 cm, sides 1.4 cm | ends 4.4 cm, sides 1.8 cm |
+
+So the thickness is the toy box's own proportion. What is outside the hollow is now pressed together so that a board is at most
+`PotCrateThick` (0.02 m; 0.08 = as the game has it). Planks is made a little deeper and higher than the model. Also looked at:
+Crate01 (a closed shipping crate), StallBasket (a shallow bowl), LaundryBasket01 (laundry in the mesh), CrateAndBasket (a pile
+in one mesh), FruitCrate (the plank box again).
+
+**Where you stand** (`Backpack.Pot.Spot.cs`): the game opens the menu while `PlayerTask.MoveAvatar` ->
+`PlayerAvatar.GoToPosition` still walks you round. `AvatarGoingSomewhere` counts that. The crate, our walking and the
+distance rule start when it is over and you stand still.
+
+**A free spot** (`PotCrateFree`, on): the stove's own `GridScript` is asked as `GridExtensions.VerifyConflicts` does for
+furniture. Taken = off the grid, floor type Void, or layers Low, Medium or High there (the stove's own cells don't count). Between
+you and the spot there must be floor. Order: the spot set, the other side, closer on each side, behind you; if none is free, the least
+taken. Proven: what the grid's answers mean. Not proven: that fixed scenery of a realm kitchen is on the grid. The log has
+`Crate: record` lines with colliders and walkable ground for the first six spots, only to compare.
+
+**The legs**: `PlayerNavigation.Update` sets the animator's speed and the footsteps, but takes the speed as 0 while the stove's
+override counts, unless `PlayerAvatar.numberOfGoTo` is above 0; then it takes the agent's velocity. `Backpack.Pot.Walk.cs` holds
+that count one higher while the stick walks you, and turns the character the way it goes.
+
+**Test route** (unproven parts in bold)
+
+1. Remy's kitchen, press A from the far side: **the crate comes once you stand at the stove, on your right**.
+2. **Are the boards thin now, and does the wood look right?** Slider "crate: boards at most".
+3. "crate: look" Planks: **does the low box show**, do things lie and roll in it?
+4. Walk and look down: **the legs walk**, with footsteps; let go: they stop. Walk sideways and backwards too.
+5. At home, a stove in a corner with a wall on the right: **the crate stands on the left or closer, not in the wall**.
+6. Furniture on both sides of a stove: **it finds what is free**.
+7. A campfire or stove in the valley: **the same**.
+8. Cook a meal and walk off: legs and walking are normal afterwards.

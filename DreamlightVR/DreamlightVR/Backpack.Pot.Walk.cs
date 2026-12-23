@@ -11,15 +11,22 @@ namespace DreamlightVR;
 // OverrideAllScope and OverrideControlMaps. While that override counts, PlayerNavigation.Update skips the control scheme,
 // so nobody calls ControlSchemesUtil.MoveWithAxes, which is what walks (it turns the walking agent on, sets its speed,
 // and off again when the stick is let go). Nothing else holds the character. So at the pot that same call is made here,
-// from the stick. The game's cook request has no place in it, and the interaction's end moves only the stove's cook.
+// from the stick.
+//
+// The legs: PlayerNavigation.Update gives the character's animator its speed (and the footsteps theirs), but while that
+// override counts it takes the speed as 0, unless the game itself walks the character somewhere (PlayerAvatar's
+// numberOfGoTo, as during the walk round to the stove): then it takes the agent's real speed. So that count is one
+// higher while the stick walks you here.
+// The game's cook request has no place in it, and the interaction's end moves only the stove's cook.
 internal static partial class Backpack
 {
-	private static bool walkBroken, walkOn, walkSaid, potWasNear;
-	private static float walkStuck, potFarSince = -1f, potFarAt;
+	private static bool walkBroken, walkOn, walkSaid, walkLegs, potWasNear;
+	private static float walkStuck, walkFrom, potFarSince = -1f, potFarAt;
 	private static Vector3 walkLast;
+	private static IntPtr legsOf;
 
 	/// <summary>At the pot you walk and turn as in play (Backpack.Pot.Walk.cs).</summary>
-	public static bool PotWalks => PotActive && Plugin.PotWalk.Value && !walkBroken && !Cooking && !SettingsMenu.Open;
+	public static bool PotWalks => PotActive && potStood && Plugin.PotWalk.Value && !walkBroken && !Cooking && !SettingsMenu.Open;
 
 	private static void WalkTick()
 	{
@@ -34,6 +41,7 @@ internal static partial class Backpack
 			var config = ply?.Navigation?.PlayerConfig;
 			if (config == null || Game.GameCam == null || Game.GameCam.WasCollected)
 			{
+				Legs(ply, false);
 				walkOn = false;
 				return;
 			}
@@ -45,20 +53,30 @@ internal static partial class Backpack
 			// (once more with nothing after the stick is let go: that stops the character)
 			if (stick != Vector2.zero || walkOn)
 			{
+				// (before the stop: with the count up it wouldn't turn the walking off)
+				Legs(ply, stick != Vector2.zero);
 				ControlSchemesUtil.MoveWithAxes(stick, ply, Game.GameCam, Time.deltaTime, config);
 			}
 			Vector3 at = ply.transform.position;
 			if (stick != Vector2.zero)
 			{
+				Vector3 way = ply.Agent.velocity;
+				way.y = 0f;
+				if (way.sqrMagnitude > 0.04f)
+				{
+					// (the legs walk forwards: the character turns the way it goes, the upper body stays with you)
+					ply.ForceAvatarRotation(Quaternion.RotateTowards(ply.transform.rotation, Quaternion.LookRotation(way, Vector3.up), 600f * Time.deltaTime));
+				}
 				if (!walkOn)
 				{
 					walkStuck = 0f;
+					walkFrom = Time.unscaledTime;
 				}
 				walkStuck += (at - walkLast).sqrMagnitude < 1e-8f ? Time.unscaledDeltaTime : -walkStuck;
-				if (!walkSaid && walkOn && walkStuck == 0f)
+				if (!walkSaid && walkOn && walkStuck == 0f && way.sqrMagnitude > 0.25f && Time.unscaledTime - walkFrom > 0.6f)
 				{
 					walkSaid = true;
-					Plugin.L.LogInfo("Cooking: walking at the pot works, stick " + stick.ToString("F2") + ", speed " + ply.Agent.velocity.magnitude.ToString("F2") + " m/s");
+					Plugin.L.LogInfo("Cooking: walking at the pot works, stick " + stick.ToString("F2") + ", speed " + ply.Agent.velocity.magnitude.ToString("F2") + " m/s; the legs play " + LegsPlay(ply) + ", animator held by " + ply.Navigation._overrideAnimatorRequest);
 				}
 				if (walkStuck > 1f)
 				{
@@ -73,8 +91,46 @@ internal static partial class Backpack
 		{
 			walkBroken = true;
 			walkOn = false;
+			try
+			{
+				Legs(Game.LocalPlayer, false);
+			}
+			catch
+			{
+			}
 			Plugin.L.LogWarning("Cooking: walking at the pot failed, you stand still there from now on: " + ex);
 		}
+	}
+
+	private static void Legs(PlayerAvatar ply, bool on)
+	{
+		if (walkLegs == on)
+		{
+			return;
+		}
+		if (ply == null || ply.WasCollected || !on && ply.Pointer != legsOf)
+		{
+			// (another character since: its count was never touched)
+			walkLegs = false;
+			return;
+		}
+		walkLegs = on;
+		legsOf = ply.Pointer;
+		ply.numberOfGoTo += on ? 1 : -1;
+	}
+
+	private static string LegsPlay(PlayerAvatar ply)
+	{
+		string all = "";
+		Animator a = ply.SyncAnimator?.Animator;
+		if (a != null)
+		{
+			foreach (AnimatorClipInfo c in a.GetCurrentAnimatorClipInfo(0))
+			{
+				all += (all.Length > 0 ? " + " : "") + c.clip?.name;
+			}
+		}
+		return all.Length > 0 ? all : "nothing";
 	}
 
 	// too far from the pot (your head, on the ground): the game's menu is left as with the back button
@@ -89,7 +145,7 @@ internal static partial class Backpack
 			potFarSince = -1f;
 			return;
 		}
-		if (!potWasNear || Cooking || !VRRig.I.TrackingValid)
+		if (!potWasNear || !potStood || Cooking || !VRRig.I.TrackingValid)
 		{
 			return;
 		}
@@ -114,5 +170,6 @@ internal static partial class Backpack
 	{
 		potWasNear = false;
 		potFarSince = -1f;
+		StandReset();
 	}
 }

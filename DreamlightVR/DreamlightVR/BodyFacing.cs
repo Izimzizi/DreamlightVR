@@ -68,8 +68,7 @@ internal static class BodyFacing
 			PerfDiag.Named("tick: BodyFacing busy check", tq);
 			Quaternion want = bodyRest;
 			// standing still: the character itself turns to where you look, so the game highlights and uses
-			// what you look at (while walking it keeps the walking direction, or the walk would stop; at the pot the
-			// game doesn't turn it at all)
+			// what you look at (while walking it keeps the walking direction, or the walk would stop)
 			Vector3 moved = player.position - lastPos;
 			moved.y = 0f;
 			lastPos = player.position;
@@ -79,7 +78,7 @@ internal static class BodyFacing
 			{
 				Vector3 f = rig.Head.forward;
 				f.y = 0f;
-				if (f.sqrMagnitude > 0.01f && (stillFor > 0.25f || Backpack.PotWalks) && Game.LocalPlayer != null)
+				if (f.sqrMagnitude > 0.01f && stillFor > 0.25f && Game.LocalPlayer != null)
 				{
 					Quaternion face = Quaternion.LookRotation(f.normalized, Vector3.up);
 					if (Quaternion.Angle(player.rotation, face) > 3f)

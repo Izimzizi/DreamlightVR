@@ -17,10 +17,8 @@ namespace DreamlightVR;
 // The crate is one of the game's own (the wooden box of an item, 31500497) on a stand of ours, or built in code.
 internal static partial class Backpack
 {
-	private const int CrateBodies = 45, CrateBoxItem = 31500497;
+	private const int CrateBodies = 45;
 	private const float Board = 0.012f, CrateGap = 0.012f;
-	// the game's box, as its mesh is made: inside it is this wide and deep, its floor this far under its rim, its wall
-	private const float BoxIn = 0.577f, BoxDeep = 0.305f, BoxWall = 0.061f, BoxRim = 0.365f;
 
 	// a kind of ingredient
 	private sealed class CrateItem
@@ -46,7 +44,7 @@ internal static partial class Backpack
 	private sealed class CrateBox
 	{
 		public Vector3 Rim;
-		public float W, D, Deep, Wall;
+		public float W, D, Deep, Wall, Under;
 	}
 
 	// one in a hand, or on its way back
@@ -80,7 +78,7 @@ internal static partial class Backpack
 	private static CrateStep crateStep;
 	private static int crateNext, crateLeftOut, crateSettled;
 	private static float crateLookAt, crateCountAt, crateItemSize, crateBuiltUp, crateMadeAt;
-	private static (float Size, int Each, bool Roll, string Look, float Wide) crateAs;
+	private static (float Size, int Each, bool Roll, string Look, float Wide, float Thick) crateAs;
 	// the items made smaller so that one of each fits (1: not); how high the layers of them reach (from the rim)
 	private static float crateShrink = 1f, crateLaid;
 	// where the game put you, and the way from there to the pot
@@ -89,9 +87,9 @@ internal static partial class Backpack
 
 	private static bool CrateReady => crateStep == CrateStep.Ready;
 
-	private static (float, int, bool, string, float) CrateAsked => (
+	private static (float, int, bool, string, float, float) CrateAsked => (
 		Mathf.Clamp(Plugin.PotCrateItem.Value, 0.04f, 0.3f), Mathf.Clamp(Mathf.RoundToInt(Plugin.PotCrateEach.Value), 1, 5),
-		Plugin.PotCrateRoll.Value && !rollBroken, crateBuiltOnly ? "Built" : Plugin.PotCrateLook.Value, Mathf.Clamp(Plugin.PotCrateWide.Value, 0.3f, 0.8f));
+		Plugin.PotCrateRoll.Value && !rollBroken, crateBuiltOnly ? "Built" : Plugin.PotCrateLook.Value, Mathf.Clamp(Plugin.PotCrateWide.Value, 0.3f, 0.8f), Mathf.Clamp(Plugin.PotCrateThick.Value, 0.01f, 0.08f));
 
 	// what can fail in it, left out one by one: the rolling, then the game's box. False: nothing left to leave out
 	private static bool crateBuiltOnly;
@@ -103,7 +101,7 @@ internal static partial class Backpack
 			rollBroken = true;
 			Plugin.L.LogInfo("Crate: again, with the ingredients lying still");
 		}
-		else if (crateAs.Look == "Game")
+		else if (BoxOf(crateAs.Look) != null)
 		{
 			crateBuiltOnly = true;
 			Plugin.L.LogInfo("Crate: again, with the built crate");
@@ -120,6 +118,10 @@ internal static partial class Backpack
 
 	private static void CrateTick()
 	{
+		if (!PotStands())
+		{
+			return;
+		}
 		if (Gone(crateRoot))
 		{
 			crateRoot = NewPart("VR_PotCrate", null);
@@ -179,7 +181,7 @@ internal static partial class Backpack
 				crateAs = CrateAsked;
 				crateItemSize = crateAs.Size;
 				crateShrink = 1f;
-				PotPrefab(PrefabOf(CrateBoxItem), out _);
+				BoxPrefab(crateAs.Look, out _);
 				// (the menu's list isn't there yet the first frames)
 				Allowed(0);
 				crateWant.Clear();
@@ -230,7 +232,7 @@ internal static partial class Backpack
 				crateStep = CrateStep.Lay;
 				return;
 			case CrateStep.Lay:
-				PotPrefab(PrefabOf(CrateBoxItem), out bool box);
+				BoxPrefab(crateAs.Look, out bool box);
 				if (!box)
 				{
 					return;
@@ -451,13 +453,6 @@ internal static partial class Backpack
 		SetLayer(t, 0);
 	}
 
-	// one crate, always the same size: this wide inside (real metres), as deep as the game's box is for its width
-	private static CrateBox CrateOne()
-	{
-		float k = crateAs.Wide / BoxIn;
-		return new CrateBox { W = crateAs.Wide, D = crateAs.Wide, Deep = BoxDeep * k, Wall = Gone(BoxMesh(out _)) ? Board : BoxWall * k };
-	}
-
 	// How many of each lie in it: one of every kind, then a second, a third while there is room up to about the rim (lying
 	// loose, items take about as much room as their boxes). False: not even one of each fits, they are made smaller.
 	private static bool CrateFits(CrateBox box)
@@ -547,25 +542,6 @@ internal static partial class Backpack
 
 	// ---- the crate: the game's wooden box on a stand, or a floor and slatted sides; four posts down to the ground
 
-	private static Mesh BoxMesh(out MeshRenderer of)
-	{
-		of = null;
-		GameObject prefab = crateAs.Look == "Game" ? PotPrefab(PrefabOf(CrateBoxItem), out _) : null;
-		if (prefab == null)
-		{
-			return null;
-		}
-		foreach (MeshRenderer r in prefab.GetComponentsInChildren<MeshRenderer>(true))
-		{
-			if (r != null && r.name.Contains("WoodenBox"))
-			{
-				of = r;
-				return r.GetComponent<MeshFilter>()?.sharedMesh;
-			}
-		}
-		return null;
-	}
-
 	private static void CrateBuild()
 	{
 		crateBuiltUp = Plugin.PotCrateUp.Value;
@@ -573,9 +549,9 @@ internal static partial class Backpack
 		crateBoards = NewPart("Boards", crateRoot);
 		crateBoards.gameObject.layer = 0;
 		Mesh box = BoxMesh(out MeshRenderer of);
-		if (Gone(box) && crateAs.Look == "Game")
+		if (Gone(box) && BoxOf(crateAs.Look) != null)
 		{
-			Plugin.L.LogInfo("Crate: the game's wooden box isn't there: built one");
+			Plugin.L.LogInfo("Crate: the game's box isn't there: built one");
 		}
 		// (docs/DESIGN_LANGUAGE.md has no wood: the browns of the plain spoon, or of the game's box)
 		bool game = !Gone(box);
@@ -587,15 +563,7 @@ internal static partial class Backpack
 			float tall = Mathf.Max(b.Deep + 0.1f, (PotCentre.y - crateFrom.y) / VRRig.S + crateBuiltUp);
 			if (game)
 			{
-				float k = b.W / BoxIn;
-				GameObject g = new GameObject("Box");
-				g.layer = 0;
-				g.transform.SetParent(crateBoards, false);
-				g.transform.localScale = Vector3.one * k;
-				Vector3 c = box.bounds.center;
-				g.transform.localPosition = b.Rim - new Vector3(c.x, BoxRim, c.z) * k;
-				g.AddComponent<MeshFilter>().sharedMesh = box;
-				g.AddComponent<MeshRenderer>().sharedMaterials = Still(of.sharedMaterials);
+				BoxBuild(b, box, of);
 			}
 			CrateStand(b, tall, game);
 		}
@@ -629,7 +597,7 @@ internal static partial class Backpack
 		if (game)
 		{
 			// (the box stands on the posts and a frame)
-			top = -b.Deep - BoxWall * b.W / BoxIn;
+			top = -b.Deep - b.Under;
 			x -= post;
 			z -= post;
 			light.Add(new Vector3(0f, top - Board * 0.5f, 0f), new Vector3(2f * x + post, Board, 2f * z + post));
@@ -947,9 +915,8 @@ internal static partial class Backpack
 			return;
 		}
 		float s = VRRig.S;
-		// beside the way from you to the pot; its rim at the soup's height
-		Vector3 right = Vector3.Cross(Vector3.up, crateWay);
-		Vector3 at = crateFrom + crateWay * (Plugin.PotCrateForward.Value * s) - right * (Plugin.PotCrateSide.Value * s);
+		// its rim at the soup's height
+		Vector3 at = CrateSpot();
 		at.y = PotCentre.y + Plugin.PotCrateUp.Value * s;
 		crateRoot.SetPositionAndRotation(at, Quaternion.LookRotation(crateWay, Vector3.up));
 		crateRoot.localScale = Vector3.one * s;
