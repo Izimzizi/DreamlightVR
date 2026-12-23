@@ -32,7 +32,7 @@ internal static partial class Watch
 		}
 		if (PagesOnScreen)
 		{
-			// on the armband the page is fitted with the others (FitPage)
+			// on a screen the page is fitted with the others (FitPage)
 			return;
 		}
 		float h = lr.rect.height * Mathf.Abs(lr.lossyScale.y / Mathf.Max(1e-9f, buffHolder.lossyScale.y));

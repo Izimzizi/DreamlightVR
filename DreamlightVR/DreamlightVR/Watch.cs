@@ -218,11 +218,14 @@ internal static partial class Watch
 		}
 		try
 		{
+			SlowStart();
 			handName = hand.name;
 			twistName = twist.name;
 			Hook();
 			Load();
-			if (!Place(hand, twist, thumb))
+			bool placed = Place(hand, twist, thumb);
+			SlowMark(0);
+			if (!placed)
 			{
 				Hide();
 				return;
@@ -248,31 +251,35 @@ internal static partial class Watch
 						c.gameObject.SetActive(true);
 					}
 				}
-				if (armApplied)
-				{
-					ShowGameWatch();
-				}
-				else
-				{
-					HideGameWatch(hand);
-				}
+				HideGameWatch(hand);
 			}
 			if (!watch)
 			{
 				open = false;
 			}
+			SlowMark(1);
 			ScreensTick();
+			SlowMark(2);
 			TakePieces();
+			SlowMark(3);
 			Face();
+			SlowMark(4);
 			Touch();
+			SlowMark(8);
 			Pages();
+			SlowMark(9);
 			Notes();
+			SlowMark(10);
 			TimerTick();
+			SlowMark(11);
 			OnlineTick();
+			SlowMark(12);
 			if (watch)
 			{
 				CheckPicture();
 			}
+			SlowMark(13);
+			SlowEnd();
 		}
 		catch (Exception ex)
 		{
@@ -440,10 +447,6 @@ internal static partial class Watch
 				return;
 			}
 			Shape(prefab);
-			if (shaped)
-			{
-				SaveWatchShape();
-			}
 			return;
 		}
 		if (!dirty)
@@ -866,7 +869,6 @@ internal static partial class Watch
 		{
 			return false;
 		}
-		ArmShape(hand, twist, thumb);
 		Transform lower = hand.parent;
 		if (lower == null)
 		{
@@ -902,13 +904,11 @@ internal static partial class Watch
 				+ " degrees round the forearm (the watch follows " + Plugin.WatchTwistFollow.Value.ToString("F0") + " % of it)");
 		}
 		// [UI] WatchRoll / Tilt / Spin and Along / Out / Round, round the display's middle
-		// (the armband has its own sliders, built into its mesh)
-		Quaternion turn = armApplied ? Quaternion.AngleAxis(-taper + Plugin.ArmbandTilt.Value, Vector3.Cross(faceOut, axis).normalized) * Quaternion.AngleAxis(Plugin.ArmbandSpin.Value, -faceOut)
-			: Quaternion.AngleAxis(Plugin.WatchRoll.Value, axis)
+		Quaternion turn = Quaternion.AngleAxis(Plugin.WatchRoll.Value, axis)
 			* Quaternion.AngleAxis(Plugin.WatchTilt.Value, Vector3.Cross(faceOut, axis).normalized)
 			* Quaternion.AngleAxis(Plugin.WatchSpin.Value, -faceOut);
-		Vector3 pivot = armApplied ? faceAt : axis * Vector3.Dot(faceAt, axis);
-		Vector3 move = armApplied ? Vector3.zero : (axis * Plugin.WatchAlong.Value + faceOut * Plugin.WatchOut.Value + faceUp * Plugin.WatchRound.Value) * 0.01f;
+		Vector3 pivot = axis * Vector3.Dot(faceAt, axis);
+		Vector3 move = (axis * Plugin.WatchAlong.Value + faceOut * Plugin.WatchOut.Value + faceUp * Plugin.WatchRound.Value) * 0.01f;
 		if (drawn == null || drawn.WasCollected)
 		{
 			GameObject g = new GameObject("VR_WatchModel");
@@ -1041,6 +1041,8 @@ internal static partial class Watch
 		public float X0, X1, Y0, Y1;
 		public Pixels Pic;
 		public Color Tint;
+		// the tint's parts, read once (Color's own calls go into the game's code)
+		public float TintR, TintG, TintB, TintA;
 		public bool Sliced, Stretch;
 		public float Fill = 1f;
 		// on the display (its width's units): along the bar from the icon's middle, and across
@@ -1069,8 +1071,7 @@ internal static partial class Watch
 
 	private static void Face()
 	{
-		// (the armband's screen is always lit)
-		bright = Mathf.MoveTowards(bright, armApplied || Gestures.WristLook ? 1f : 0f, Time.unscaledDeltaTime / 0.2f);
+		bright = Mathf.MoveTowards(bright, Gestures.WristLook ? 1f : 0f, Time.unscaledDeltaTime / 0.2f);
 		float a = Mathf.Lerp(0.3f, 1f, bright);
 		Material m = faceR.sharedMaterial;
 		if (m != null)
@@ -1084,8 +1085,10 @@ internal static partial class Watch
 		barLookAt = Time.unscaledTime + 1f / 30f;
 		Profile prof = BackpackContent.FullProfile;
 		questQ = prof != null && prof.HasTrackedMission;
+		SlowMark(4);
 		ReadBar();
-		string state = barState + "/" + questQ + "/" + flip + "/" + texW + "x" + texH + "/" + armApplied;
+		SlowMark(5);
+		string state = barState + "/" + questQ + "/" + flip + "/" + texW + "x" + texH;
 		if ((state != faceDrawn && Time.unscaledTime >= barDrawnAt) || faceTex == null || faceTex.WasCollected)
 		{
 			faceDrawn = state;
@@ -1096,8 +1099,53 @@ internal static partial class Watch
 				m.mainTexture = faceTex;
 			}
 		}
-		// watch49: the palm display's or the phone's screen, its bar drawn the same way
+		SlowMark(6);
+		// the phone's screen, its bar drawn the same way
 		ScreenFace(barState + "/" + questQ);
+		SlowMark(7);
+	}
+
+	// Record (watch55): a tick of the watch that took over 20 ms says which of its parts took the time ("Watch: slow
+	// frame"), to name the 150 to 470 ms frames seen in the frame-time log since watch13. Costs a clock read per part.
+	private static readonly System.Diagnostics.Stopwatch slowClock = new System.Diagnostics.Stopwatch();
+	private static readonly string[] SlowNames = { "place", "show/hide", "screens", "game pieces", "face (other)", "bar read", "watch face drawn",
+		"phone screen drawn", "touch", "pages", "notes", "timer", "online", "picture check" };
+	private static readonly double[] slowMs = new double[14];
+	private static double slowLast;
+	private static float slowLogAt;
+
+	private static void SlowStart()
+	{
+		System.Array.Clear(slowMs, 0, slowMs.Length);
+		slowClock.Restart();
+		slowLast = 0;
+	}
+
+	private static void SlowMark(int part)
+	{
+		double now = slowClock.Elapsed.TotalMilliseconds;
+		slowMs[part] += now - slowLast;
+		slowLast = now;
+	}
+
+	private static void SlowEnd()
+	{
+		double total = slowClock.Elapsed.TotalMilliseconds;
+		if (total < 20.0 || Time.unscaledTime < slowLogAt)
+		{
+			return;
+		}
+		slowLogAt = Time.unscaledTime + 1f;
+		var sb = new System.Text.StringBuilder("Watch: slow frame, " + total.ToString("F1") + " ms:");
+		for (int i = 0; i < slowMs.Length; i++)
+		{
+			if (slowMs[i] >= 0.5)
+			{
+				sb.Append(' ').Append(SlowNames[i]).Append(' ').Append(slowMs[i].ToString("F1")).Append(',');
+			}
+		}
+		sb.Append(" (the watch face " + (texW + 2 * TexPad) + " x " + (texH + 2 * TexPad) + " px, the phone screen " + (hostTexW + 2 * TexPad) + " x " + (hostTexH + 2 * TexPad) + " px)");
+		Plugin.L.LogInfo(sb.ToString());
 	}
 
 	// The bar's images that are on now, in the order the game draws them, each with its rectangle in the bar's space
@@ -1170,6 +1218,10 @@ internal static partial class Watch
 					X0 = Mathf.Min(p0.x, p1.x), X1 = Mathf.Max(p0.x, p1.x), Y0 = Mathf.Min(p0.y, p1.y), Y1 = Mathf.Max(p0.y, p1.y),
 					Pic = pic, Tint = new Color(g.color.r, g.color.g, g.color.b, alpha),
 				};
+				part.TintR = part.Tint.r;
+				part.TintG = part.Tint.g;
+				part.TintB = part.Tint.b;
+				part.TintA = part.Tint.a;
 				if (im != null)
 				{
 					part.Sliced = im.type == Image.Type.Sliced;
@@ -1266,11 +1318,11 @@ internal static partial class Watch
 
 	// a part's colour at (u, v) of its rectangle (0..1 each; its size w x h in the bar's units): 9-sliced as Unity slices
 	// (the borders keep their size, shrunk together when the rectangle is smaller), filled from its left or right
-	private static Color Sample(BarPart p, float u, float v, float w, float h, float scale)
+	private static Rgba Sample(BarPart p, float u, float v, float w, float h, float scale)
 	{
 		if ((p.Fill >= 0f && u > p.Fill) || (p.Fill < 0f && u < 1f + p.Fill))
 		{
-			return Color.clear;
+			return default;
 		}
 		Pixels pic = p.Pic;
 		float sx, sy;
@@ -1284,9 +1336,9 @@ internal static partial class Watch
 			sx = u * pic.W;
 			sy = v * pic.H;
 		}
-		int x = Mathf.Clamp((int)sx, 0, pic.W - 1), y = Mathf.Clamp((int)sy, 0, pic.H - 1);
+		int x = Math.Clamp((int)sx, 0, pic.W - 1), y = Math.Clamp((int)sy, 0, pic.H - 1);
 		Color c = pic.Px[y * pic.W + x];
-		return new Color(c.r * p.Tint.r, c.g * p.Tint.g, c.b * p.Tint.b, c.a * p.Tint.a);
+		return new Rgba(c.r * p.TintR, c.g * p.TintG, c.b * p.TintB, c.a * p.TintA);
 	}
 
 	private static float Slice(float d, float size, float b0, float b1, int px, float upp)
@@ -1317,12 +1369,6 @@ internal static partial class Watch
 	// the border round it clear.
 	private static void DrawFace(bool quest)
 	{
-		if (armApplied)
-		{
-			// (the tracked quest is on its screen in full: no mark)
-			DrawArmFace();
-			return;
-		}
 		int w = texW + 2 * TexPad, h = texH + 2 * TexPad;
 		if (faceTex == null || faceTex.WasCollected || faceTex.width != w || faceTex.height != h)
 		{
@@ -1336,6 +1382,7 @@ internal static partial class Watch
 			faceTex.filterMode = FilterMode.Trilinear;
 			faceTex.anisoLevel = 4;
 			faceTex.hideFlags = HideFlags.HideAndDontSave;
+			faceFresh = true;
 		}
 		float px = texW;
 		float t = (float)texH / texW;
@@ -1364,67 +1411,99 @@ internal static partial class Watch
 			p.C0 = (p.Y0 - iconAt.y) * k;
 			p.C1 = (p.Y1 - iconAt.y) * k;
 		}
-		var pix = new Color[w * h];
-		Color clear = new Color(UiLook.Frame.r, UiLook.Frame.g, UiLook.Frame.b, 0f);
+		Rgba frameC = Rgba.Of(UiLook.Frame), faceC = Rgba.Of(UiLook.Face), markC = Rgba.Of(UiLook.QuestMark);
+		Rgba clear = new Rgba(frameC.R, frameC.G, frameC.B, 0f);
+		bool flipped = flip;
 		int n = barParts.Count;
-		for (int yy = 0; yy < h; yy++)
+		// a pixel's place in the display's width units (x from the middle, y down from the top), turned round if flipped
+		void At(int xx, int yy, out float x, out float y)
 		{
-			for (int xx = 0; xx < w; xx++)
+			x = (xx + 0.5f - TexPad) / px - 0.5f;
+			y = (h - TexPad - (yy + 0.5f)) / px;
+			if (flipped)
 			{
-				float x = (xx + 0.5f - TexPad) / px - 0.5f;
-				float y = (h - TexPad - (yy + 0.5f)) / px;
-				if (flip)
-				{
-					x = -x;
-					y = t - y;
-				}
-				float outer = Cover(Capsule(x, y, 0f, t, 0.5f), px);
-				if (outer <= 0f)
-				{
-					pix[yy * w + xx] = clear;
-					continue;
-				}
-				Color c = UiLook.Frame;
-				c = Over(c, UiLook.Face, Cover(Capsule(x, y, 0.07f, t - 0.07f, 0.43f), px));
-				if (quest)
-				{
-					c = Over(c, UiLook.QuestMark, Cover(Mathf.Min(Capsule(x, y, 0.22f, 0.56f, 0.075f), new Vector2(x, y - 0.7f).magnitude - 0.085f), px));
-				}
-				if (n > 0)
-				{
-					// a quarter turn: up the display is along the bar, the display's right is the bar's down
-					float al = iconY - y, ac = -x;
-					for (int i = 0; i < n; i++)
-					{
-						BarPart p = barParts[i];
-						if (al < p.A0 || al >= p.A1 || ac < p.C0 || ac >= p.C1)
-						{
-							continue;
-						}
-						float pw = p.A1 - p.A0, ph = p.C1 - p.C0;
-						Color s = Sample(p, (al - p.A0) / pw, (ac - p.C0) / ph, pw, ph, k);
-						c = Over(c, s, s.a);
-					}
-				}
-				c.a = outer;
-				pix[yy * w + xx] = c;
+				x = -x;
+				y = t - y;
 			}
 		}
-		faceTex.SetPixels(pix);
-		faceTex.Apply(true, false);
+		Rgba BasePx(int xx, int yy)
+		{
+			At(xx, yy, out float x, out float y);
+			float outer = Cover(Capsule(x, y, 0f, t, 0.5f), px);
+			if (outer <= 0f)
+			{
+				return clear;
+			}
+			Rgba c = frameC;
+			c = Over(c, faceC, Cover(Capsule(x, y, 0.07f, t - 0.07f, 0.43f), px));
+			if (quest)
+			{
+				float dy = y - 0.7f;
+				c = Over(c, markC, Cover(Math.Min(Capsule(x, y, 0.22f, 0.56f, 0.075f), MathF.Sqrt(x * x + dy * dy) - 0.085f), px));
+			}
+			c.A = outer;
+			return c;
+		}
+		Rgba PartsPx(int xx, int yy, Rgba c)
+		{
+			At(xx, yy, out float x, out float y);
+			// a quarter turn: up the display is along the bar, the display's right is the bar's down
+			float al = iconY - y, ac = -x;
+			for (int i = 0; i < n; i++)
+			{
+				BarPart p = barParts[i];
+				if (al < p.A0 || al >= p.A1 || ac < p.C0 || ac >= p.C1)
+				{
+					continue;
+				}
+				float pw = p.A1 - p.A0, ph = p.C1 - p.C0;
+				Rgba sc = Sample(p, (al - p.A0) / pw, (ac - p.C0) / ph, pw, ph, k);
+				c = Over(c, sc, sc.A);
+			}
+			return c;
+		}
+		// the bar's rectangle on the texture: al = iconY - y, ac = -x (flipped: x and y turned round)
+		int bx0 = 0, by0 = 0, bx1 = 0, by1 = 0;
+		if (n > 0)
+		{
+			float a0 = float.MaxValue, a1 = float.MinValue, c0 = float.MaxValue, c1 = float.MinValue;
+			foreach (BarPart p in barParts)
+			{
+				a0 = Math.Min(a0, p.A0);
+				a1 = Math.Max(a1, p.A1);
+				c0 = Math.Min(c0, p.C0);
+				c1 = Math.Max(c1, p.C1);
+			}
+			float ya = iconY - a1, yb = iconY - a0, xa = -c1, xb = -c0;
+			if (flipped)
+			{
+				xa = -xa;
+				xb = -xb;
+				ya = t - ya;
+				yb = t - yb;
+			}
+			PixelBox(xa, xb, ya, yb, px, h, out bx0, out by0, out bx1, out by1);
+		}
+		string key = w + "x" + h + "/" + flipped + "/" + quest + "/" + ColourKey(UiLook.Frame) + "/" + ColourKey(UiLook.Face) + "/" + ColourKey(UiLook.QuestMark);
+		Paint(facePaint, faceTex, faceFresh, w, h, key, BasePx, PartsPx, bx0, by0, bx1, by1);
+		faceFresh = false;
 	}
+
+	private static readonly Painter facePaint = new Painter();
+	private static bool faceFresh;
 
 	// the distance from a standing capsule (x from -r to r, y from top to bottom, round ends of radius r); - inside
 	private static float Capsule(float x, float y, float top, float bottom, float r)
 	{
-		float cy = Mathf.Clamp(y, top + r, Mathf.Max(top + r, bottom - r));
-		return new Vector2(x, y - cy).magnitude - r;
+		float lo = top + r, hi = Math.Max(top + r, bottom - r);
+		float cy = y < lo ? lo : y > hi ? hi : y;
+		float dy = y - cy;
+		return MathF.Sqrt(x * x + dy * dy) - r;
 	}
 
 	// a distance (in the width's units) to how much of the pixel is inside
-	private static float Cover(float d, float px) => Mathf.Clamp01(0.5f - d * px);
+	private static float Cover(float d, float px) => Clamp01F(0.5f - d * px);
 
-	private static Color Over(Color under, Color c, float a) => a <= 0f ? under : new Color(Mathf.Lerp(under.r, c.r, a), Mathf.Lerp(under.g, c.g, a), Mathf.Lerp(under.b, c.b, a), 1f);
 
 	// a part of a texture (UVs), read back through the GPU at w x h
 	private static Color[] Read(Texture tex, Rect part, int w, int h)
@@ -1897,9 +1976,9 @@ internal static partial class Watch
 				// the drawn finger rests on the glass
 				TouchStop.Want(th, normal * depth * s);
 			}
-			if (!slid && !(onPhone && PhoneCamera.Active) && (onPhone || (open && armApplied)) && Mathf.Abs(moved.y) >= Plugin.WatchSlideTravel.Value * 0.01f && Mathf.Abs(moved.y) > Mathf.Abs(moved.x))
+			if (!slid && onPhone && !PhoneCamera.Active && Mathf.Abs(moved.y) >= Plugin.WatchSlideTravel.Value * 0.01f && Mathf.Abs(moved.y) > Mathf.Abs(moved.x))
 			{
-				// up or down on the armband: through a page taller than its screen
+				// up or down on the phone: through a page taller than its screen
 				slid = true;
 				TouchStop.Fired(th);
 				Scroll(moved.y > 0f ? 1 : -1);
@@ -1942,13 +2021,13 @@ internal static partial class Watch
 			// a tap while the pick-up list shows only clears it
 			ClearPickups();
 		}
-		else if (!TouchOnPhone && !armApplied)
+		else if (!TouchOnPhone)
 		{
 			// on the watch: its pages opened over it (from the chest phone) or closed
 			open = !open;
 			Controls.Haptic(Hand.Off, 0.2f, 0.03f);
 		}
-		Plugin.L.LogInfo("Watch: a tap (" + how + ", " + dwell.ToString("F2") + " s on the glass, " + (travel * 100f).ToString("F1") + " cm sideways): " + (listUp ? "pick-up list cleared" : TouchOnPhone ? "on the phone, nothing there to tap" : armApplied ? "nothing (the pages are always shown on the armband)" : "pages " + (open ? "shown over the watch" : "hidden")));
+		Plugin.L.LogInfo("Watch: a tap (" + how + ", " + dwell.ToString("F2") + " s on the glass, " + (travel * 100f).ToString("F1") + " cm sideways): " + (listUp ? "pick-up list cleared" : TouchOnPhone ? "on the phone, nothing there to tap" : "pages " + (open ? "shown over the watch" : "hidden")));
 	}
 
 	// ---- the pages over the watch ----
@@ -1992,13 +2071,7 @@ internal static partial class Watch
 		{
 			return;
 		}
-		if (armApplied)
-		{
-			// always shown on the armband's screen
-			open = true;
-			lowSince = -1f;
-		}
-		else if (open && !Gestures.WristLook)
+		if (open && !Gestures.WristLook)
 		{
 			lowSince = lowSince < 0f ? Time.unscaledTime : lowSince;
 			if (Time.unscaledTime - lowSince > 0.6f)
@@ -2033,7 +2106,6 @@ internal static partial class Watch
 			CloseBuffs();
 			Pickups();
 			PlacePages();
-			TestTickSpot();
 			return;
 		}
 		questHolder.gameObject.SetActive(page == 0);
@@ -2087,7 +2159,6 @@ internal static partial class Watch
 			emptyText.text = empty;
 		}
 		PlacePages();
-		TestTickSpot();
 	}
 
 	// above the watch, facing you
@@ -2095,7 +2166,7 @@ internal static partial class Watch
 	{
 		if (PagesOnScreen)
 		{
-			ArmPageLayout();
+			ScreenPageLayout();
 			return;
 		}
 		if (pagesRoot.sizeDelta.y != PageWidth)

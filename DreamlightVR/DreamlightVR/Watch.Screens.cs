@@ -22,7 +22,7 @@ internal static partial class Watch
 	private static float screenHalfW, screenHalfH;
 	private static string screenHost = "";
 
-	private static bool PagesOnScreen => armApplied || screenSpot != null;
+	private static bool PagesOnScreen => screenSpot != null;
 	private static Transform ScreenT => screenSpot != null ? screenSpot : spot;
 	private static float ScreenW => screenSpot != null ? 2f * screenHalfW : 2f * faceHalfW * spot.lossyScale.x;
 	private static float ScreenH => screenSpot != null ? 2f * screenHalfH : 2f * faceHalfH * spot.lossyScale.x;
@@ -182,13 +182,13 @@ internal static partial class Watch
 	// piece 5 mm (30 px, 1 px = 0.164 mm) clear of the glass's edges (watch50 showed them touching it)
 	private const float PhoneBottomRow = 108f, PhoneIconY = 0.095f, PhoneMargin = 30f;
 
-	private static float BarPx => ArmBarBand * ArmPageWidth;
+	private static float BarPx => ScreenBarBand * ScreenPageWidth;
 
-	/// <summary>ArmPageLayout on the phone: the clock and the missed notes in the status row (over the pages' top, where
+	/// <summary>ScreenPageLayout on the phone: the clock and the missed notes in the status row (over the pages' top, where
 	/// the bar is drawn), the dots and the camera icon in the bottom row.</summary>
 	private static void PhoneRows()
 	{
-		float rowY = pageH * 0.5f + BarPx - PhoneIconY * ArmPageWidth;
+		float rowY = pageH * 0.5f + BarPx - PhoneIconY * ScreenPageWidth;
 		if (phoneClock == null || phoneClock.WasCollected)
 		{
 			phoneClock = Label(pagesRoot, "Clock", Vector2.zero, 30f, UiLook.Frame);
@@ -199,11 +199,11 @@ internal static partial class Watch
 			phoneBadge.alignment = TextAlignmentOptions.Center;
 		}
 		phoneClock.text = DateTime.Now.ToString("HH:mm");
-		phoneClock.rectTransform.anchoredPosition = new Vector2(ArmPageWidth * 0.5f - PhoneMargin - 55f, rowY);
+		phoneClock.rectTransform.anchoredPosition = new Vector2(ScreenPageWidth * 0.5f - PhoneMargin - 55f, rowY);
 		phoneClock.gameObject.SetActive(true);
 		int missed = noteView != null && noteView.Now == null ? notes.Count : 0;
 		phoneBadge.text = missed > 9 ? "9+" : missed.ToString();
-		phoneBadge.rectTransform.anchoredPosition = new Vector2(ArmPageWidth * 0.5f - PhoneMargin - 150f, rowY);
+		phoneBadge.rectTransform.anchoredPosition = new Vector2(ScreenPageWidth * 0.5f - PhoneMargin - 150f, rowY);
 		phoneBadge.gameObject.SetActive(missed > 0);
 		float dots = -pageH * 0.5f + PhoneBottomRow * 0.5f;
 		dot0.rectTransform.anchoredPosition = new Vector2(-32f, dots);
@@ -247,7 +247,7 @@ internal static partial class Watch
 	private const float CameraIconW = 64f, CameraIconH = 48f;
 
 	// in the bottom row's left
-	private static Vector2 CameraIconAt => new Vector2(-ArmPageWidth * 0.5f + PhoneMargin + CameraIconW * 0.5f, -pageH * 0.5f + PhoneMargin + CameraIconH * 0.5f);
+	private static Vector2 CameraIconAt => new Vector2(-ScreenPageWidth * 0.5f + PhoneMargin + CameraIconW * 0.5f, -pageH * 0.5f + PhoneMargin + CameraIconH * 0.5f);
 
 	private static void CameraIcon()
 	{
@@ -277,7 +277,7 @@ internal static partial class Watch
 			return false;
 		}
 		// the touch's start in the pages' pixels (the pages stand under the status row, their middle half a row lower)
-		float s = VRRig.S, k = ScreenW / ArmPageWidth, bar = ArmBarBand * ScreenW;
+		float s = VRRig.S, k = ScreenW / ScreenPageWidth, bar = ScreenBarBand * ScreenW;
 		Vector2 px = new Vector2(touchFrom.x * s / k, (touchFrom.y * s + bar * 0.5f) / k);
 		Vector2 d = px - CameraIconAt;
 		bool hit = Mathf.Abs(d.x) <= CameraIconW * 0.5f + 18f && Mathf.Abs(d.y) <= CameraIconH * 0.5f + 18f;

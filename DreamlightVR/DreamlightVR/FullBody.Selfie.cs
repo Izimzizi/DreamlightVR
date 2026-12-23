@@ -20,7 +20,11 @@ internal static partial class FullBody
 	{
 		public SkinnedMeshRenderer Src, Dst;
 		public int Shapes;
+		// the material slots whose own property block was copied last frame (to clear it when the game's goes)
+		public bool[] SlotSet;
 	}
+
+	private static MaterialPropertyBlock selfieBlock;
 
 	private static GameObject selfieGo;
 	private static Transform selfieRoot;
@@ -72,6 +76,7 @@ internal static partial class FullBody
 				{
 					p.Dst.SetBlendShapeWeight(i, p.Src.GetBlendShapeWeight(i));
 				}
+				CopyBlocks(p);
 			}
 			SelfieShow(true);
 		}
@@ -83,6 +88,37 @@ internal static partial class FullBody
 				Plugin.L.LogWarning("Phone camera: the selfie head: " + ex.Message);
 			}
 			SelfieShow(false);
+		}
+	}
+
+	// The game draws the head's look from property blocks, not its materials (AvatarAppearance.headMPB on
+	// combinedHead: the eyes' colours _EyeColor, _EyeColor2, _EyeColor3 (SetEyeballColors), the face's makeup
+	// _MakeupTex / _MakeupMapsTex (UpdateMakeup, DisableMakeup) and its normal map _AvatarNormalTex
+	// (UpdateFaceNormalMap)), and some pieces per material slot (Renderer.SetPropertyBlock(block, index)). Up to
+	// watch55 the copy had none of them: black eyes, a plain face. Copied every frame, the renderer's own and each slot's;
+	// with it (watch56) the selfie showed the proper face and eyes in the headset. How exactly is not proven: a one-off
+	// read when the lens first drew (watch56's recorder, read only) found the game's blocks and the copy's both empty
+	// (MaterialPropertyBlock.isEmpty), so either that read came before the game filled them, or isEmpty doesn't tell
+	// here; the renderer's own block is copied whatever it says.
+	private static void CopyBlocks(SelfiePiece p)
+	{
+		selfieBlock ??= new MaterialPropertyBlock();
+		p.Src.GetPropertyBlock(selfieBlock);
+		p.Dst.SetPropertyBlock(selfieBlock);
+		int n = p.SlotSet.Length;
+		for (int i = 0; i < n; i++)
+		{
+			p.Src.GetPropertyBlock(selfieBlock, i);
+			if (!selfieBlock.isEmpty)
+			{
+				p.Dst.SetPropertyBlock(selfieBlock, i);
+				p.SlotSet[i] = true;
+			}
+			else if (p.SlotSet[i])
+			{
+				p.Dst.SetPropertyBlock(null, i);
+				p.SlotSet[i] = false;
+			}
 		}
 	}
 
@@ -199,7 +235,11 @@ internal static partial class FullBody
 			d.probeAnchor = r.probeAnchor != null ? r.probeAnchor : r.rootBone;
 			d.renderingLayerMask = r.renderingLayerMask;
 			d.forceRenderingOff = true;
-			selfiePieces.Add(new SelfiePiece { Src = r, Dst = d, Shapes = r.sharedMesh != null ? r.sharedMesh.blendShapeCount : 0 });
+			selfiePieces.Add(new SelfiePiece
+			{
+				Src = r, Dst = d, Shapes = r.sharedMesh != null ? r.sharedMesh.blendShapeCount : 0,
+				SlotSet = new bool[r.sharedMaterials != null ? r.sharedMaterials.Length : 0],
+			});
 			names.Add(r.name);
 		}
 		Plugin.L.LogInfo("Phone camera: the selfie head built on layer " + layer + ": " + string.Join(", ", names) + " (" + selfieBones.Count + " face and hair bones copied)");

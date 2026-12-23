@@ -21,14 +21,12 @@ namespace DreamlightVR;
 //   press A|B|X|Y|LT|RT|LG|RG|LS|RS S     hold LT|RT|LG|RG on|off     stick L|R X Y S
 //   set SECTION KEY VALUE           (a setting, as in the config file)
 //   capture NAME                    (both eyes, to [Test] Output\<run>\NAME_L.png / _R.png)
-//   check armband|screen|tablet     settings                (opens / closes the VR settings)
+//   check screen|tablet             settings                (opens / closes the VR settings)
 //   log TEXT                        quit                    (the game quits: the end of a run)
-//   tap T     rest T S     slide T1 T2 S     (the right index tip; T: tablet:NAME, tablet:screen:X,Y, arm:X,Y cm)
-//   garment ID|0|off  (on the mod's body copy only)     rebuild  (the arm display measured and built again)
-//   expect menu NAME|none     expect home     expect armpage N     state
-//   armpage N  (slides until the armband shows page N, else FAIL)     menu NAME|none  (else FAIL and the run stops)
+//   tap T     rest T S     slide T1 T2 S     (the right index tip; T: tablet:NAME, tablet:screen:X,Y, watch:X,Y cm)
+//   expect menu NAME|none     expect home     state     menu NAME|none  (else FAIL and the run stops)
 //   standin TEXT...|off  (the tracker page's text)     standin effects N [long]|off  (N stand-in entries the game lays out)
-//   standin duty N [long]|off  (N stand-in rows in the duty tracker's lists)     armtext  (what the armband's page draws, line by line)
+//   standin duty N [long]|off  (N stand-in rows in the duty tracker's lists)
 internal static class TestRig
 {
 	public static bool Running { get; private set; }
@@ -47,7 +45,6 @@ internal static class TestRig
 	/// <summary>Test mode only: a stand-in text for the tracker page (nothing is tracked in the save).</summary>
 	internal static string StandIn;
 
-	private static int gotoPage = -1, gotoTries;
 
 	/// <summary>A test script is running.</summary>
 	internal static bool On => started;
@@ -103,11 +100,6 @@ internal static class TestRig
 			return;
 		}
 		float now = Time.unscaledTime;
-		string g = FullBody.TestGarmentTick();
-		if (g != null)
-		{
-			Line(g);
-		}
 		if (waitFor != null)
 		{
 			bool ok = waitFor == "world" ? InWorld : waitFor == "title" ? Game.LocalPlayer == null : true;
@@ -127,27 +119,6 @@ internal static class TestRig
 		if (now < waitUntil)
 		{
 			return;
-		}
-		// armpage N: slides until the armband shows that page, each slide checked (the script never assumes its page)
-		if (gotoPage >= 0)
-		{
-			if (Watch.TestPage == gotoPage)
-			{
-				Line("PASS armpage " + gotoPage + " after " + gotoTries + " slides");
-				gotoPage = -1;
-			}
-			else if (gotoTries >= 4)
-			{
-				Line("FAIL armpage " + gotoPage + ": still page " + Watch.TestPage + " after 4 slides");
-				gotoPage = -1;
-			}
-			else
-			{
-				gotoTries++;
-				StartStroke("arm:3,-1", "arm:-3,-1", 0.05f, 1.2f, "slide toward page " + gotoPage + " (now " + Watch.TestPage + ")");
-				waitUntil += 0.6f;
-				return;
-			}
 		}
 		// a few commands a frame, up to the next wait
 		for (int n = 0; n < 20 && Running && at < lines.Count && waitFor == null && Time.unscaledTime >= waitUntil; n++)
@@ -277,22 +248,6 @@ internal static class TestRig
 		case "state":
 			Line("state: " + Tablet.TestState + "; " + Watch.TestState + "; menu " + (ScreenPlace.TopMenu == "" ? "none" : ScreenPlace.TopMenu) + ", the VR screen at " + ScreenPlace.Current);
 			break;
-		case "armtext":
-			Line("armband text: " + Watch.TestPageText());
-			break;
-		case "pages":
-			// pages: how far the armband's pages were from its screen before they were put on it after the body's
-			// pose (the step they were drawn from before watch43), and after, since the last "pages"
-			Line(Watch.TestPagesLag());
-			break;
-		case "oldplace":
-			Watch.TestOldPlace = a[1] == "on";
-			Line("pages placed " + (Watch.TestOldPlace ? "in the game's update (as up to watch42)" : "after the body's pose"));
-			break;
-		case "armpage":
-			gotoPage = int.Parse(a[1]);
-			gotoTries = 0;
-			break;
 		case "menu":
 		{
 			string open = ScreenPlace.TopMenu == "" ? "none" : ScreenPlace.TopMenu;
@@ -321,15 +276,6 @@ internal static class TestRig
 			StandIn = a[1] == "off" ? null : string.Join(" ", a, 1, a.Length - 1);
 			Line("stand-in tracker text " + (StandIn == null ? "off" : "on (" + StandIn.Length + " characters)"));
 			break;
-		case "garment":
-			// garment ID|0|off: drawn on the mod's body copy only (the save's outfit isn't touched)
-			Line(FullBody.TestGarment(a[1]));
-			break;
-		case "rebuild":
-			// the armband built again (its lift measured again, e.g. over a garment)
-			Watch.TestRebuild();
-			Line("arm display built again");
-			break;
 		case "set":
 			Set(a[1], a[2], string.Join(" ", a, 3, a.Length - 3));
 			break;
@@ -357,7 +303,7 @@ internal static class TestRig
 		}
 	}
 
-	// a target: tablet:NAME (or tablet:screen:x,y), arm:x,y (cm on the arm display's face)
+	// a target: tablet:NAME (or tablet:screen:x,y), watch:x,y (cm on the watch's display)
 	private static bool Target(string t, out Vector3 at, out Vector3 normal, out string why)
 	{
 		at = normal = Vector3.zero;
@@ -370,11 +316,11 @@ internal static class TestRig
 			why = ok ? "" : "no " + rest + " on the tablet (there: " + names + ")";
 			return ok;
 		}
-		if (kind == "arm")
+		if (kind == "watch")
 		{
 			string[] xy = rest.Split(',');
 			bool ok = Watch.TestFace(F(xy[0]), F(xy[1]), out at, out normal);
-			why = ok ? "" : "the arm display isn't shown";
+			why = ok ? "" : "the watch isn't shown";
 			return ok;
 		}
 		why = "unknown target " + t;
@@ -465,10 +411,6 @@ internal static class TestRig
 		case "home":
 			got = Tablet.TestHome ? "home page" : "not the home page";
 			ok = Tablet.TestHome;
-			break;
-		case "armpage":
-			got = Watch.TestPage.ToString();
-			ok = got == want;
 			break;
 		default:
 			Line("FAIL unknown expect " + what);
@@ -623,60 +565,7 @@ internal static class TestRig
 			File.WriteAllBytes(path, ImageConversion.EncodeToPNG(pic));
 			Object.Destroy(pic);
 		}
-		string crop = CropArmband(rig, name);
-		Line("captured " + name + " (both eyes" + crop + "); the VR screen at " + ScreenPlace.Current + ", menu " + Game.InMenu + ", VR settings " + SettingsMenu.Open);
-	}
-
-	// the armband's screen cut out of the left eye's picture at its full size (NAME_arm.png), so its text can be read
-	// as it is drawn: its corners projected through the left eye's camera, with a margin round them
-	private static string CropArmband(VRRig rig, string name)
-	{
-		if (!Watch.TestScreenCorners(out Vector3[] corners))
-		{
-			return "";
-		}
-		Camera cam = rig.Eyes[0];
-		RenderTexture src = rig.Eyes.Output(0) ?? rig.Eyes.Drawn(0);
-		if (cam == null || src == null)
-		{
-			return "";
-		}
-		float x0 = 1f, x1 = 0f, y0 = 1f, y1 = 0f;
-		foreach (Vector3 c in corners)
-		{
-			Vector3 v = cam.WorldToViewportPoint(c);
-			if (v.z <= 0f)
-			{
-				return ", the armband behind the eye";
-			}
-			x0 = Mathf.Min(x0, v.x);
-			x1 = Mathf.Max(x1, v.x);
-			y0 = Mathf.Min(y0, v.y);
-			y1 = Mathf.Max(y1, v.y);
-		}
-		float mx = (x1 - x0) * 0.12f, my = (y1 - y0) * 0.12f;
-		x0 = Mathf.Clamp01(x0 - mx);
-		x1 = Mathf.Clamp01(x1 + mx);
-		y0 = Mathf.Clamp01(y0 - my);
-		y1 = Mathf.Clamp01(y1 + my);
-		int w = src.width, h = src.height;
-		int px = Mathf.FloorToInt(x0 * w), py = Mathf.FloorToInt(y0 * h), pw = Mathf.CeilToInt((x1 - x0) * w), ph = Mathf.CeilToInt((y1 - y0) * h);
-		if (pw < 8 || ph < 8)
-		{
-			return ", the armband out of the left eye's view";
-		}
-		RenderTexture tmp = RenderTexture.GetTemporary(w, h, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
-		Graphics.Blit(src, tmp, new Vector2(1f, -1f), new Vector2(0f, 1f));
-		RenderTexture was = RenderTexture.active;
-		RenderTexture.active = tmp;
-		Texture2D pic = new Texture2D(pw, ph, TextureFormat.RGBA32, false);
-		pic.ReadPixels(new Rect(px, py, pw, ph), 0, 0);
-		pic.Apply();
-		RenderTexture.active = was;
-		RenderTexture.ReleaseTemporary(tmp);
-		File.WriteAllBytes(Path.Combine(runDir, name + "_arm.png"), ImageConversion.EncodeToPNG(pic));
-		Object.Destroy(pic);
-		return ", the armband cut out at " + pw + " x " + ph + " px of the eye's " + w + " x " + h;
+		Line("captured " + name + " (both eyes); the VR screen at " + ScreenPlace.Current + ", menu " + Game.InMenu + ", VR settings " + SettingsMenu.Open);
 	}
 
 	// ---- checks ----
@@ -686,12 +575,6 @@ internal static class TestRig
 		VRRig rig = VRRig.I;
 		switch (what)
 		{
-		case "armband":
-			foreach (string s in Watch.TestArmband(rig))
-			{
-				Line(s);
-			}
-			break;
 		case "screen":
 			bool flat = ScreenPlace.Current != ScreenPlace.Spot.Off && (ScreenPlace.Current != ScreenPlace.Spot.Hud || FlatHud.Draw());
 			Line((flat ? "FAIL" : "PASS") + " nothing flat floating: the VR screen at " + ScreenPlace.Current + (ScreenPlace.Current == ScreenPlace.Spot.Hud ? " (drawn " + FlatHud.Draw() + ")" : "")

@@ -39,10 +39,17 @@ internal static class ChestPhone
 	private static float findAt;
 	private static string modelInfo = "";
 
-	// the chest's front, measured on the drawn body (FullBody.ChestFront) when the body or the settings change
-	private static string frontKey = "";
+	// the chest's front, measured on the drawn body (FullBody.ChestFront) only when the body is built again, the
+	// phone's size, height or sideways place or the body's scale changes, taken in an upright pose (a measure due while
+	// you lean or crouch waits for upright; the very first is taken at once and again when you are upright). Up to
+	// watch53 it was measured again whenever the live torso length changed by a fraction of a millimetre (388 times in
+	// one session: a bake of the body's meshes each time, frame peaks up to 8 ms, the phone moving up to 1 cm).
 	private static float front;
-	private static bool frontMeasured;
+	private static bool frontMeasured, frontHave, frontUpright, frontWaitLogged;
+	private static int frontBuilds;
+	private static float frontMesh, frontHeight, frontSide, frontS;
+	// the most the torso's line (bottom of the spine to the collarbones) may lean from upright for a measure (degrees)
+	private const float UprightTilt = 10f;
 
 	private static Vector3 backFrom;
 	private static Quaternion backRot;
@@ -282,17 +289,44 @@ internal static class ChestPhone
 		// its middle a third of the torso's length under the collarbones
 		float down = 0.33f * len - Plugin.PhoneHeight.Value * 0.01f * s;
 		float halfH = BodyH * meshScale * 0.5f, halfW = BodyW * meshScale * 0.5f;
-		string key = FullBody.Builds + "/" + (int)(down * 1000f) + "/" + (int)(meshScale * 1000f) + "/" + (int)Plugin.PhoneSideways.Value;
-		if (key != frontKey)
+		float tilt = Vector3.Angle(frame * Vector3.up, Vector3.up);
+		bool upright = tilt <= UprightTilt;
+		string why = !frontHave ? "the first measure"
+			: FullBody.Builds != frontBuilds ? "the body was built again"
+			: Mathf.Abs(meshScale - frontMesh) > 1e-4f ? "the phone's size changed"
+			: Plugin.PhoneHeight.Value != frontHeight ? "the phone's height changed"
+			: Plugin.PhoneSideways.Value != frontSide ? "the phone's sideways place changed"
+			: Mathf.Abs(s - frontS) > 0.02f * frontS ? "the body's scale changed"
+			: !frontUpright && upright ? "upright now (the last measure was taken bent)"
+			: null;
+		if (why != null && !upright && frontHave)
 		{
-			frontKey = key;
+			// due, but bent: the last measure is kept until you are upright
+			if (!frontWaitLogged)
+			{
+				frontWaitLogged = true;
+				Plugin.L.LogInfo("Phone: the chest's front to be measured again (" + why + "), waiting for an upright pose (the torso " + tilt.ToString("F0") + " degrees from upright)");
+			}
+			why = null;
+		}
+		if (why != null)
+		{
+			frontHave = true;
+			frontUpright = upright;
+			frontWaitLogged = false;
+			frontBuilds = FullBody.Builds;
+			frontMesh = meshScale;
+			frontHeight = Plugin.PhoneHeight.Value;
+			frontSide = Plugin.PhoneSideways.Value;
+			frontS = s;
 			frontMeasured = FullBody.ChestFront(down, halfW + 0.02f * s, halfH, out front, out string what);
 			if (!frontMeasured)
 			{
 				// not measured: a tenth of the torso's length (said so in the log)
 				front = 0.1f * len;
 			}
-			Plugin.L.LogInfo("Phone: on the chest, its middle " + (down / s * 100f).ToString("F1") + " cm under the collarbones (torso " + (len / s * 100f).ToString("F0") + " cm), the chest's front "
+			Plugin.L.LogInfo("Phone: on the chest (" + why + (upright ? "" : "; not upright, the torso " + tilt.ToString("F0") + " degrees from upright: measured again when upright") + "), its middle "
+				+ (down / s * 100f).ToString("F1") + " cm under the collarbones (torso " + (len / s * 100f).ToString("F0") + " cm), the chest's front "
 				+ (front / s * 100f).ToString("F1") + " cm out from the torso's line (" + (frontMeasured ? "measured: " + what : "NOT measured (" + what + "): a tenth of the torso taken") + "), the screen's face "
 				+ Plugin.PhoneForward.Value.ToString("F1") + " cm clear of it, the phone " + (BodyT * meshScale / s * 100f).ToString("F1") + " cm thick");
 		}
@@ -349,7 +383,7 @@ internal static class ChestPhone
 	/// <summary>Fingers' record: the drawn hand's knuckles from the wrist (m) and its scale against the fitted one.</summary>
 	internal static string HandSize(bool left) => (HandScale(left) * HoldHand).ToString("F3") + " m (x" + HandScale(left).ToString("F2") + " of the fitted hand)";
 
-	// the screen's spot: on the glass's middle, 0.8 mm out (the armband's lesson: 0.1 mm flickered), looking into it,
+	// the screen's spot: on the glass's middle, 0.8 mm out (0.1 mm flickered in depth, watch44), looking into it,
 	// its up the phone's top (-z)
 	private static void PlaceScreen()
 	{
@@ -528,7 +562,6 @@ internal static class ChestPhone
 			{
 				root.localScale = new Vector3(k, k, k);
 			}
-			frontKey = "";
 		}
 	}
 
