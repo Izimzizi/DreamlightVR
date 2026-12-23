@@ -595,8 +595,9 @@ internal static class GameControls
 			TapOrHold(1, Controls.Held(Hand.Off, Btn.Secondary), Layouts.El.Y, Layouts.El.Menu, now);
 		}
 		// a hand holding the backpack keeps its trigger (it lets the bag float)
-		Set(Layouts.El.LeftTrigger, Controls.Held(Hand.Off, Btn.Trigger) && !Backpack.OwnsHand(Hand.Off));
-		Set(Layouts.El.RightTrigger, Controls.Held(Hand.Main, Btn.Trigger) && !Backpack.OwnsHand(Hand.Main));
+		// (and the hand holding the phone while its camera is open: its shutter)
+		Set(Layouts.El.LeftTrigger, Controls.Held(Hand.Off, Btn.Trigger) && !Backpack.OwnsHand(Hand.Off) && !PhoneCamera.OwnsTrigger(Hand.Off));
+		Set(Layouts.El.RightTrigger, Controls.Held(Hand.Main, Btn.Trigger) && !Backpack.OwnsHand(Hand.Main) && !PhoneCamera.OwnsTrigger(Hand.Main));
 
 		// stick clicks: both together open the VR settings menu, main grip + main click switches the view
 		bool l3 = Controls.Held(Hand.Off, Btn.StickClick);

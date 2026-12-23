@@ -68,6 +68,26 @@ internal static class ChestPhone
 		return shown && screen != null && !screen.WasCollected ? screen : null;
 	}
 
+	/// <summary>PhoneCamera: a lens of the phone (world): the back camera (the model's camera bump, the phone's back
+	/// top corner, measured offline on acc_Shanks_Phone: x -1.5 to -4.0, z -5.8 to -8.3 cm) or the front one (the
+	/// glass's top middle, 0.75 cm in), its outward direction, the phone's top and its side (mesh +x).</summary>
+	internal static bool Lens(bool front, out Vector3 pos, out Vector3 dir, out Vector3 top, out Vector3 side)
+	{
+		pos = dir = top = side = default;
+		if (!shown || root == null || root.WasCollected)
+		{
+			return false;
+		}
+		pos = root.TransformPoint(front ? new Vector3(GlassCx, glassY + 0.0005f, -glassH * 0.5f + 0.0075f) : new Vector3(-0.0278f, backY - 0.0005f, -0.0704f));
+		dir = root.rotation * (front ? Vector3.up : Vector3.down);
+		top = root.rotation * Vector3.back;
+		side = root.rotation * Vector3.right;
+		return true;
+	}
+
+	/// <summary>PhoneCamera: the hand holding it.</summary>
+	internal static Hand Holder => holder;
+
 	/// <summary>The screen's corner radius as a share of its width.</summary>
 	internal static float CornerShare => Corner / GlassW;
 
@@ -83,6 +103,7 @@ internal static class ChestPhone
 			state = State.Chest;
 			Show(false);
 		}
+		PhoneCamera.Tick();
 	}
 
 	private static void Step()
@@ -90,7 +111,7 @@ internal static class ChestPhone
 		CameraTick();
 		VRRig rig = VRRig.I;
 		bool on = Plugin.ChestPhone.Value && VRRig.Ready && rig != null && rig.TrackingValid && Game.InWorld && !MenuTheater.Active && Game.FirstPerson
-			&& !InPhotoMenu && FullBody.Chest(out _, out _, out _);
+			&& (!InPhotoMenu || PhoneCamera.Busy) && FullBody.Chest(out _, out _, out _);
 		if (!on)
 		{
 			if (state == State.Held && shown)
@@ -210,6 +231,7 @@ internal static class ChestPhone
 	{
 		if (!shown || root == null || root.WasCollected)
 		{
+			PhoneCamera.AfterPose();
 			return;
 		}
 		try
@@ -217,29 +239,33 @@ internal static class ChestPhone
 			if (state == State.Held)
 			{
 				InHand();
-				return;
 			}
-			if (!ChestPose(out Vector3 p, out Quaternion r))
+			else if (ChestPose(out Vector3 p, out Quaternion r))
 			{
-				return;
+				AtChest(p, r);
 			}
-			if (state == State.Back)
-			{
-				float e = Mathf.Clamp01((Time.unscaledTime - backStart) / 0.18f);
-				p = Vector3.Lerp(backFrom, p, e * e);
-				r = Quaternion.Slerp(backRot, r, e);
-				if (e >= 1f)
-				{
-					state = State.Chest;
-				}
-			}
-			root.SetPositionAndRotation(p, r);
-			PlaceScreen();
 		}
 		catch (Exception ex)
 		{
 			Plugin.L.LogWarning("Phone: placing: " + ex.Message);
 		}
+		PhoneCamera.AfterPose();
+	}
+
+	private static void AtChest(Vector3 p, Quaternion r)
+	{
+		if (state == State.Back)
+		{
+			float e = Mathf.Clamp01((Time.unscaledTime - backStart) / 0.18f);
+			p = Vector3.Lerp(backFrom, p, e * e);
+			r = Quaternion.Slerp(backRot, r, e);
+			if (e >= 1f)
+			{
+				state = State.Chest;
+			}
+		}
+		root.SetPositionAndRotation(p, r);
+		PlaceScreen();
 	}
 
 	// upright in front of the chest: its top up the torso, its back outward (screen toward you), the screen's face
@@ -360,7 +386,11 @@ internal static class ChestPhone
 		bool inside = c == l;
 		float d = inside ? -Mathf.Min(Mathf.Min(l.y - backY, backY + BodyT - l.y), Mathf.Min(BodyW * 0.5f - Mathf.Abs(l.x), BodyH * 0.5f - Mathf.Abs(l.z))) : (l - c).magnitude;
 		string side = l.y >= backY + BodyT ? "over the screen" : l.y <= backY ? "behind the back" : Mathf.Abs(l.x) >= BodyW * 0.5f ? "at a long edge" : "at an end";
-		return (d * meshScale / VRRig.S * 100f).ToString("F1") + " cm (" + side + ")";
+		// (watch52) where exactly, in the phone model's own frame (cm: x across, y out of the screen, z along it with
+		// its top at -z), and whether it is over the glass itself
+		bool overGlass = l.y >= glassY && Mathf.Abs(l.x - glassC.x) < glassW * 0.5f && Mathf.Abs(l.z - glassC.z) < glassH * 0.5f;
+		float k = meshScale / VRRig.S * 100f;
+		return (d * k).ToString("F1") + " cm (" + side + (overGlass ? ", OVER THE GLASS" : "") + ", at " + (l.x * k).ToString("F1") + ", " + (l.y * k).ToString("F1") + ", " + (l.z * k).ToString("F1") + ")";
 	}
 
 	/// <summary>Fingers' record: the palm (the fist's middle) from the phone's back (cm, + away from it).</summary>
@@ -575,6 +605,11 @@ internal static class ChestPhone
 	/// again.</summary>
 	internal static void CameraIcon()
 	{
+		if (Plugin.PhoneCamera.Value && Held)
+		{
+			PhoneCamera.Open();
+			return;
+		}
 		if (cam != Cam.Idle)
 		{
 			Plugin.L.LogInfo("Phone camera: icon tapped, the camera is already on its way (" + cam + ")");
@@ -611,7 +646,7 @@ internal static class ChestPhone
 		if (photo != photoWas)
 		{
 			photoWas = photo;
-			if (cam == Cam.Idle)
+			if (cam == Cam.Idle && !PhoneCamera.Busy)
 			{
 				Plugin.L.LogInfo("Phone camera: the game's camera " + (photo ? "opened (not from the icon): the chest phone hidden" : "closed: the chest phone back"));
 			}

@@ -73,6 +73,8 @@ public partial class Plugin
 	internal static ConfigEntry<float> ArmbandAlong, ArmbandRound, ArmbandLift, ArmbandSize, ArmbandTilt, ArmbandSpin, ArmbandTrackerText, ArmbandEffectFit;
 	internal static ConfigEntry<float> WatchAlong, WatchOut, WatchRound, WatchRoll, WatchTilt, WatchSpin, WatchTwistFollow;
 	internal static ConfigEntry<bool> ChestPhone;
+	internal static ConfigEntry<bool> PhoneCamera, PhoneHologram;
+	internal static ConfigEntry<float> PhoneCameraFps, PhoneCameraFov, PhoneHologramSize;
 	internal static ConfigEntry<float> PhoneHeight, PhoneForward, PhoneSideways, PhoneTilt, PhoneSize, PhoneGripTip, PhoneGripLong, PhoneGripFace, PhoneGripAlong, PhoneGripPalm, PhoneGripUp;
 	internal static ConfigEntry<float> WatchSlideTravel, WatchTapTravel3, WatchTapDwell;
 	internal static ConfigEntry<bool> PointNearTouch, ShowTouchPoint;
@@ -406,6 +408,11 @@ public partial class Plugin
 		PhoneGripAlong = ui.Number("PhoneHoldAlong", 0f, "The held phone moved along your fingers, toward the fingertips (+) (cm).");
 		PhoneGripPalm = ui.Number("PhoneHoldPalm", 0f, "The held phone moved away from your palm (+) or into it (cm).");
 		PhoneGripUp = ui.Number("PhoneHoldUp", 0f, "The held phone moved up toward your thumb (+) or down in your hand (cm).");
+		PhoneCamera = ui.Flag("PhoneCamera", true, "The camera icon on the held phone opens the camera in the phone itself: its screen is the viewfinder, you stay in your own view, and the pictures still go the game's way (saved, photo tasks counted). Off: the game's own camera (its view, its menu).");
+		PhoneCameraFps = ui.Number("PhoneCameraFps", 30f, "The phone camera's viewfinder: pictures a second at most (it only draws while the camera is open).");
+		PhoneCameraFov = ui.Number("PhoneCameraFov", 60f, "The phone camera's lens: how much it sees, top to bottom of a wide picture (degrees).");
+		PhoneHologram = ui.Flag("PhoneHologram", false, "The phone camera's bigger view: the live picture as a hologram over the phone (also its button on the screen).");
+		PhoneHologramSize = ui.Number("PhoneHologramSize", 2.5f, "The phone camera's hologram: its size against the picture on the phone's screen.");
 		WatchTwistFollow = ui.Number("WatchTwistFollow", 100f, "How much of the forearm's twist the watch turns with (%: 0 = none, 100 = as the drawn forearm, up to 200 = more).");
 		WatchAlong = ui.Number("WatchAlong2", 1f, "The watch moved along the forearm (cm; + towards the hand).");
 		WatchOut = ui.Number("WatchOut", 0f, "The watch moved out from the forearm (cm; + away from the skin).");

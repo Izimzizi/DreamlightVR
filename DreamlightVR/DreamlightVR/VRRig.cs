@@ -276,7 +276,8 @@ internal class VRRig
 			t = PerfDiag.Now;
 			Eyes.Check();
 			FlatCamera.Silence(Game.GameCam);
-			Eyes.SetCullingMask(UiPass.EyeMask(this, FlatCamera.SceneMask()));
+			// (never the phone camera's selfie head)
+			Eyes.SetCullingMask(UiPass.EyeMask(this, FlatCamera.SceneMask()) & ~PhoneCamera.HiddenFromEyes);
 			MenuTheater.ApplyEyes(this);
 			PerfDiag.Named("pose: eye cameras", t);
 			t = PerfDiag.Now;

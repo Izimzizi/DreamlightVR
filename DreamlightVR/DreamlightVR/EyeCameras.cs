@@ -354,6 +354,9 @@ internal sealed class EyeCameras
 		lastOcclusion = occlusion;
 	}
 
+	/// <summary>PhoneCamera's lens: the game camera's URP settings, as the eyes take them.</summary>
+	internal static void CopyUrpTo(UniversalAdditionalCameraData from, UniversalAdditionalCameraData to, bool post) => CopyUrp(from, to, post, true);
+
 	private static void CopyUrp(UniversalAdditionalCameraData from, UniversalAdditionalCameraData to, bool post, bool full)
 	{
 		try

@@ -224,6 +224,11 @@ internal static partial class SettingsMenu
 		Slider("    held: along the fingers (cm)", Plugin.PhoneGripAlong, 0.1f, -6f, 6f, "0.0");
 		Slider("    held: away from the palm (cm)", Plugin.PhoneGripPalm, 0.1f, -4f, 4f, "0.0");
 		Slider("    held: up / down (cm)", Plugin.PhoneGripUp, 0.1f, -8f, 8f, "0.0");
+		Toggle("  the camera in the phone", Plugin.PhoneCamera, "The camera icon opens the camera in the phone: its screen is the viewfinder and you stay in your own view. Off: the game's own camera.");
+		Slider("    viewfinder pictures a second", Plugin.PhoneCameraFps, 5f, 5f, 30f, "0");
+		Slider("    lens: field of view (degrees)", Plugin.PhoneCameraFov, 2f, 30f, 90f, "0");
+		Toggle("    bigger view: a hologram over the phone", Plugin.PhoneHologram, "The live picture as a hologram over the phone (the button on its screen switches it too).");
+		Slider("    hologram size", Plugin.PhoneHologramSize, 0.1f, 1.5f, 4f, "0.0");
 		Heading("Touch");
 		Slider("  slide to turn the page (cm)", Plugin.WatchSlideTravel, 0.1f, 0.5f, 4f, "0.0");
 		Slider("  a slide may start this far outside (cm)", Plugin.WatchSwipeStart, 0.5f, 0f, 6f, "0.0");

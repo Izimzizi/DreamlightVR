@@ -1897,14 +1897,14 @@ internal static partial class Watch
 				// the drawn finger rests on the glass
 				TouchStop.Want(th, normal * depth * s);
 			}
-			if (!slid && (onPhone || (open && armApplied)) && Mathf.Abs(moved.y) >= Plugin.WatchSlideTravel.Value * 0.01f && Mathf.Abs(moved.y) > Mathf.Abs(moved.x))
+			if (!slid && !(onPhone && PhoneCamera.Active) && (onPhone || (open && armApplied)) && Mathf.Abs(moved.y) >= Plugin.WatchSlideTravel.Value * 0.01f && Mathf.Abs(moved.y) > Mathf.Abs(moved.x))
 			{
 				// up or down on the armband: through a page taller than its screen
 				slid = true;
 				TouchStop.Fired(th);
 				Scroll(moved.y > 0f ? 1 : -1);
 			}
-			else if (!slid && (open || onPhone) && Mathf.Abs(drag) >= Plugin.WatchSlideTravel.Value * 0.01f)
+			else if (!slid && !(onPhone && PhoneCamera.Active) && (open || onPhone) && Mathf.Abs(drag) >= Plugin.WatchSlideTravel.Value * 0.01f)
 			{
 				slid = true;
 				// towards the 9 o'clock side: the next page; back: the one before (round: quest, effects, wallet)
@@ -1927,6 +1927,12 @@ internal static partial class Watch
 	{
 		tapped = true;
 		TouchStop.Fired(TouchHand);
+		if (PhoneCamera.Active && TouchOnPhone)
+		{
+			// the phone camera's buttons
+			PhoneCamera.Tap(touchFrom * VRRig.S);
+			return;
+		}
 		if (CameraTap())
 		{
 			return;

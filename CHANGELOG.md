@@ -139,6 +139,16 @@ becomes that version's section, and the release notes on GitHub are taken from i
   again under new names ([UI] PhoneHold*). The status row, the page dots and the camera icon keep 5 mm from the
   glass's edge. A record of the game's camera while it is open (log lines "Phone camera rec:" and the pictures
   BepInEx/dreamlightvr_photo_check_N.png and dreamlightvr_photo_eye_N.png), for the camera in the phone itself.)
+  (watch52: **the camera in the phone** ([UI] PhoneCamera, on): the camera icon on the held phone no longer
+  switches your view. Its screen becomes the viewfinder of the phone's back camera, or of its front camera with
+  your whole character, head included; upright it takes a tall picture, turned on its side a wide one, saved
+  upright. Buttons on its screen: shutter, the other lens, the bigger view (a hologram over the phone with a gold
+  edge, [UI] PhoneHologram and its size) and close; the holding hand's trigger shoots too, with a flash on the
+  phone's screen and a buzz, and the picture stays on the screen 1.5 s. Each picture goes the game's own way, out of
+  sight: saved to the game's picture folder, and photo tasks count what the phone saw. That also mends what the
+  record showed: in VR the game's pictures were 2 x 1 pixels and photo tasks looked through a frame that small.
+  The viewfinder draws only while the camera is open, at most [UI] PhoneCameraFps (30) pictures a second; the lens's
+  field of view is [UI] PhoneCameraFov. Off: the game's own camera as before. The photo record is gone.)
 
 - **Items fly into the backpack** (`[UI] BackpackGainFlight`, on): an item you gain (picked up, harvested, fished,
   given, a reward) flies as its 3D model from your hand over your shoulder into the bag, with a light buzz; several
