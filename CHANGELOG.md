@@ -39,8 +39,8 @@ becomes that version's section, and the release notes on GitHub are taken from i
   front camera with your whole character, head included. Upright it takes a tall picture, on its side a wide one,
   always saved upright. Buttons on its screen: shutter, the other lens, the bigger view (a hologram over the phone,
   `[UI] PhoneHologram` and its size) and close; the holding hand's trigger shoots too, with a flash on the phone's
-  screen and a buzz. Each picture goes the game's own way, out of sight: saved to the game's picture folder, and
-  photo tasks count what the phone saw. The viewfinder draws only while the camera is open, at most
+  screen and a buzz. Each picture is taken through the game's own camera, out of sight; saving it from the phone and
+  the selfie's look (the character's eyes and skin) are still being worked on. The viewfinder draws only while the camera is open, at most
   `[UI] PhoneCameraFps` (30) pictures a second; `[UI] PhoneCameraFov` sets the lens. Off: the game's own camera.
 - **The tablet at your hip** (`[UI] Tablet`, on): grip at your left hip with the off hand to take it, let go and it
   flies back. Its home screen opens the game's menus (map, quests, duties, collection, events, shop, community,

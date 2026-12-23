@@ -20,11 +20,7 @@ internal static partial class FullBody
 	{
 		public SkinnedMeshRenderer Src, Dst;
 		public int Shapes;
-		// the material slots whose own property block was copied last frame (to clear it when the game's goes)
-		public bool[] SlotSet;
 	}
-
-	private static MaterialPropertyBlock selfieBlock;
 
 	private static GameObject selfieGo;
 	private static Transform selfieRoot;
@@ -76,7 +72,6 @@ internal static partial class FullBody
 				{
 					p.Dst.SetBlendShapeWeight(i, p.Src.GetBlendShapeWeight(i));
 				}
-				CopyBlocks(p);
 			}
 			SelfieShow(true);
 		}
@@ -88,105 +83,6 @@ internal static partial class FullBody
 				Plugin.L.LogWarning("Phone camera: the selfie head: " + ex.Message);
 			}
 			SelfieShow(false);
-		}
-	}
-
-	// The game draws the head's look from property blocks, not its materials (AvatarAppearance.headMPB on
-	// combinedHead: the eyes' colours _EyeColor, _EyeColor2, _EyeColor3 (SetEyeballColors), the face's makeup
-	// _MakeupTex / _MakeupMapsTex (UpdateMakeup, DisableMakeup) and its normal map _AvatarNormalTex
-	// (UpdateFaceNormalMap)), and some pieces per material slot (Renderer.SetPropertyBlock(block, index)). Up to
-	// watch55 the copy had none of them: black eyes, a plain face. Copied every frame, the renderer's own and each slot's.
-	private static void CopyBlocks(SelfiePiece p)
-	{
-		selfieBlock ??= new MaterialPropertyBlock();
-		p.Src.GetPropertyBlock(selfieBlock);
-		p.Dst.SetPropertyBlock(selfieBlock);
-		int n = p.SlotSet.Length;
-		for (int i = 0; i < n; i++)
-		{
-			p.Src.GetPropertyBlock(selfieBlock, i);
-			if (!selfieBlock.isEmpty)
-			{
-				p.Dst.SetPropertyBlock(selfieBlock, i);
-				p.SlotSet[i] = true;
-			}
-			else if (p.SlotSet[i])
-			{
-				p.Dst.SetPropertyBlock(null, i);
-				p.SlotSet[i] = false;
-			}
-		}
-	}
-
-	/// <summary>Logged once per selfie lens: what the game's head pieces carry and what the copies got (materials,
-	/// shaders, property blocks: the renderer's own and per slot, with the eye and face properties).</summary>
-	internal static void SelfieRecord()
-	{
-		try
-		{
-			if (selfiePieces.Count == 0)
-			{
-				Plugin.L.LogInfo("Phone camera: selfie look record: no head copy");
-				return;
-			}
-			var mpb = new MaterialPropertyBlock();
-			string Block(Renderer r, int slot)
-			{
-				if (slot < 0)
-				{
-					r.GetPropertyBlock(mpb);
-				}
-				else
-				{
-					r.GetPropertyBlock(mpb, slot);
-				}
-				if (mpb.isEmpty)
-				{
-					return "empty";
-				}
-				string s = "";
-				foreach (string c in new[] { "_EyeColor", "_EyeColor2", "_EyeColor3", "_Tint", "_ColorOne" })
-				{
-					if (mpb.HasColor(c))
-					{
-						Color v = mpb.GetColor(c);
-						s += " " + c + " (" + v.r.ToString("F2") + ", " + v.g.ToString("F2") + ", " + v.b.ToString("F2") + ")";
-					}
-				}
-				foreach (string t in new[] { "_MakeupTex", "_MakeupMapsTex", "_AvatarNormalTex", "_MainTex" })
-				{
-					if (mpb.HasTexture(t))
-					{
-						Texture tx = mpb.GetTexture(t);
-						s += " " + t + " " + (tx != null ? tx.name + " " + tx.width + "x" + tx.height : "none");
-					}
-				}
-				return s.Length > 0 ? s.Trim() : "set (none of the listed)";
-			}
-			string Side(Renderer r)
-			{
-				Il2CppReferenceArray<Material> ms = r.sharedMaterials;
-				string s = "layer " + r.gameObject.layer + ", rendering layers 0x" + r.renderingLayerMask.ToString("X") + ", block: " + Block(r, -1);
-				for (int i = 0; ms != null && i < ms.Length; i++)
-				{
-					Material m = ms[i];
-					s += "; slot " + i + " " + (m != null ? m.name + " (" + (m.shader != null ? m.shader.name : "-") + ", keywords " + string.Join(" ", m.shaderKeywords) + ")" : "none") + " block: " + Block(r, i);
-				}
-				return s;
-			}
-			foreach (SelfiePiece p in selfiePieces)
-			{
-				if (p.Src == null || p.Src.WasCollected || p.Dst == null || p.Dst.WasCollected)
-				{
-					continue;
-				}
-				Plugin.L.LogInfo("Phone camera: selfie look record: " + p.Src.name + ": the game's: " + Side(p.Src));
-				Plugin.L.LogInfo("Phone camera: selfie look record: " + p.Src.name + ": the copy's: " + Side(p.Dst));
-			}
-		}
-		catch (Exception ex)
-		{
-			Plugin.L.LogInfo("Phone camera: selfie look record failed: " + ex.Message);
 		}
 	}
 
@@ -303,11 +199,7 @@ internal static partial class FullBody
 			d.probeAnchor = r.probeAnchor != null ? r.probeAnchor : r.rootBone;
 			d.renderingLayerMask = r.renderingLayerMask;
 			d.forceRenderingOff = true;
-			selfiePieces.Add(new SelfiePiece
-			{
-				Src = r, Dst = d, Shapes = r.sharedMesh != null ? r.sharedMesh.blendShapeCount : 0,
-				SlotSet = new bool[r.sharedMaterials != null ? r.sharedMaterials.Length : 0],
-			});
+			selfiePieces.Add(new SelfiePiece { Src = r, Dst = d, Shapes = r.sharedMesh != null ? r.sharedMesh.blendShapeCount : 0 });
 			names.Add(r.name);
 		}
 		Plugin.L.LogInfo("Phone camera: the selfie head built on layer " + layer + ": " + string.Join(", ", names) + " (" + selfieBones.Count + " face and hair bones copied)");
