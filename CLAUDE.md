@@ -1,7 +1,6 @@
 # DreamlightVR: working notes
 
-A VR mod for Disney Dreamlight Valley, called DDV-VR until 0.2.0. Started as a fork of King-EJ's mod (decompiled
-0.1.26) and rewritten as our own code; MIT licence (`LICENSE`), copyright "Izimzizi and contributors" (no real
+A VR mod for Disney Dreamlight Valley (formerly DDV-VR), our own code; MIT licence (`LICENSE`), copyright "Izimzizi and contributors" (no real
 names). `LICENSES README.txt` (the third-party parts) ships in the release zip. **The user's open tasks are in `TODO.md`** (local only, git-ignored; never commit it). Bug
 reports and requests from others are GitHub issues.
 
@@ -49,7 +48,7 @@ Every install costs the user a headset session, so builds are few and each one a
   record that data first (log or file dump) and fix from it, the way `Test builds` above says. Never ship
   a guessed fix alongside, and never chain guess-and-test rounds: they waste the user's time and tokens.
 - Releases happen only when the user says so: build the zip, the user tests that exact zip, then a draft
-  GitHub release with it (CONTRIBUTING.md > Releasing). Versions are our own semver from 0.2.0, set only in
+  GitHub release with it (CONTRIBUTING.md > Releasing). Versions are our own semver, set only in
   `Plugin.Version`.
 
 ## Reading the game's code (set up, use it)
@@ -88,8 +87,8 @@ this PC. If the game updates, re-run the tools.
 - The OpenXR bridge is our own (`OwnXR.cs`, `OwnXRInput.cs`, `OwnXRTypes.cs`; the mod calls it through `XR.cs`),
   managed code against the official Khronos `openxr_loader.dll` (in the plugin folder; Apache 2.0). Main thread:
   xrWaitFrame, eyes and hands located at the exact XrTime. Render thread (`GL.IssuePluginEvent`): CopyResource
-  into the swapchains, xrBeginFrame / xrEndFrame with what each frame was drawn with. D3D11 only. King-EJ's closed
-  `OpenXR.dll` is gone. Struct layouts are by hand: an `XrPosef` (all floats) is 4-byte aligned.
+  into the swapchains, xrBeginFrame / xrEndFrame with what each frame was drawn with. D3D11 only.
+  Struct layouts are by hand: an `XrPosef` (all floats) is 4-byte aligned.
 - Input: `Controls` reads the VR controllers (+ Frame extras / `SteamPad`). `GameControls` is our own Rewired
   custom controller (made from the game's "Mobile controller" definition, source id 1) with one map per game
   context built from `Layouts` (Frame column + Quest/Index column); values are set in `ReInput.InputSourceUpdateEvent`.
