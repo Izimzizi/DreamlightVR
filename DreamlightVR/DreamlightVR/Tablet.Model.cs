@@ -376,7 +376,6 @@ internal static partial class Tablet
 		{
 			return;
 		}
-		// (also found by the armband: SharedBody)
 		Material want = SharedBody();
 		if (!ReferenceEquals(want, modelMatOn))
 		{
@@ -779,5 +778,20 @@ internal static partial class Tablet
 			mesh.RecalculateBounds();
 			return mesh;
 		}
+	}
+
+	/// <summary>The tablet's body material (the game's lit clothing shader once it is loaded, tried every 2 s until
+	/// then).</summary>
+	internal static Material SharedBody()
+	{
+		if (!modelLit && Time.unscaledTime >= litTryAt)
+		{
+			litTryAt = Time.unscaledTime + 2f;
+			if (LitShader() != null)
+			{
+				modelMat = null;
+			}
+		}
+		return BodyMaterial();
 	}
 }

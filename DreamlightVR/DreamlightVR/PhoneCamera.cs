@@ -111,6 +111,8 @@ internal static class PhoneCamera
 	private static readonly List<PhotoModeType> offered = new List<PhotoModeType>();
 	private static PhotoView view;
 	private static int viewFrame = -1;
+	private static PhotoModeType modePressedIn;
+	private static float modePressedAt;
 
 	// ---------- open / close ----------
 
@@ -805,7 +807,10 @@ internal static class PhoneCamera
 			return;
 		}
 		PhotoMenu menu = InPhotoMenu ? Menu() : null;
-		PhotoView v = view != null && !view.WasCollected && viewFrame >= Time.frameCount - 2 ? view : null;
+		// the game's photo screen: seen updating, or (once open) kept while the game says its photo menu is open; while
+		// it takes the picture it stops updating it for a moment (watch55: the route gave up there, "the game's
+		// camera closed", with the menu still open)
+		PhotoView v = view != null && !view.WasCollected && (viewFrame >= Time.frameCount - 2 || (route > Route.Opening && menu != null)) ? view : null;
 		switch (route)
 		{
 		case Route.Equip:
@@ -849,18 +854,27 @@ internal static class PhoneCamera
 				return;
 			}
 			PhotoModeType want = shotFront ? PhotoModeType.Selfie : PhotoModeType.Free;
-			if (v._mode != want && offered.Contains(want) && tries < 3)
+			// one press at a time: the next only once the game has moved on from the mode it was pressed in (watch55:
+			// presses on a clock left it in Avatar)
+			if (v._mode != want && offered.Contains(want) && tries < offered.Count + 1)
 			{
-				if (t >= tries * 0.6f)
+				if (tries == 0 || v._mode != modePressedIn || t - modePressedAt > 1.5f)
 				{
+					if (tries > 0 && v._mode == modePressedIn)
+					{
+						Plugin.L.LogInfo("Phone camera: the camera mode press didn't take after 1.5 s (still " + v._mode + "), pressed again");
+					}
 					tries++;
+					modePressedIn = v._mode;
+					modePressedAt = t;
 					menu.ActionCameraMode();
 				}
-				if (t < 2.5f)
+				if (t < 6f)
 				{
 					return;
 				}
 			}
+			Plugin.L.LogInfo("Phone camera: the game's camera mode " + v._mode + " after " + tries + " press(es), " + t.ToString("F2") + " s");
 			if (v._mode != want)
 			{
 				routeNote += " mode " + v._mode + " (wanted " + want + (offered.Contains(want) ? "" : ", not offered here") + ")";

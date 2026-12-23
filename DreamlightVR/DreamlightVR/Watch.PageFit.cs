@@ -9,7 +9,7 @@ using Object = UnityEngine.Object;
 
 namespace DreamlightVR;
 
-// The armband's tracker and effects pages are the game's own pieces, fitted to the slate's screen (watch47).
+// The phone's tracker and effects pages are the game's own pieces, fitted to the phone's screen (watch47).
 //
 // How the game sizes them (read from HudMenu.prefab, HudQuestObjective.prefab and BuffItem.prefab in the game's
 // assets, .decomp/ui/out3, and the game's code):
@@ -115,7 +115,7 @@ internal static partial class Watch
 	}
 
 	/// <summary>The tracker as the game draws it, scaled whole into the room and centred (never cut at a side); only
-	/// if that would bring its smallest text under [UI] ArmbandTrackerText mm does it stay at that size, its top first, sliding up or
+	/// if that would bring its smallest text under [UI] PhoneTrackerText mm does it stay at that size, its top first, sliding up or
 	/// down through the rest.</summary>
 	private static void FitWhole(RectTransform h, float roomW, float roomH, out bool above, out bool below)
 	{
@@ -127,7 +127,7 @@ internal static partial class Watch
 		}
 		float w = Mathf.Max(1f, b.width), ht = Mathf.Max(1f, b.height);
 		float sc = Mathf.Min(2f, Mathf.Min(roomW / w, roomH / ht));
-		float least = font < float.MaxValue ? Plugin.ArmbandTrackerText.Value / (font * 0.7f * mmPerPx) : 0f;
+		float least = font < float.MaxValue ? Plugin.PhoneTrackerText.Value / (font * 0.7f * mmPerPx) : 0f;
 		if (sc < least)
 		{
 			// never wider than the room: a long one slides up and down only
@@ -154,11 +154,11 @@ internal static partial class Watch
 		{
 			fitWholeKey = key;
 			fitLogAt = Time.unscaledTime + 2f;
-			if (w > ArmPageWidth)
+			if (w > ScreenPageWidth)
 			{
 				LogWidest(h);
 			}
-			Plugin.L.LogInfo("Armband page: tracker, the game's panel " + w.ToString("F0") + " x " + ht.ToString("F0") + " px, in the room " + roomW.ToString("F0") + " x " + roomH.ToString("F0")
+			Plugin.L.LogInfo("Page fit: tracker, the game's panel " + w.ToString("F0") + " x " + ht.ToString("F0") + " px, in the room " + roomW.ToString("F0") + " x " + roomH.ToString("F0")
 				+ " px: scaled " + sc.ToString("F2") + " (whole: " + Mathf.Min(roomW / w, roomH / ht).ToString("F2") + "), its smallest text " + (font < float.MaxValue ? font.ToString("F0") + " px, "
 				+ (font * 0.7f * sc * mmPerPx).ToString("F1") + " mm capitals" : "-") + (scrollMax > 0f ? ", " + scrollMax.ToString("F0") + " px more under it to slide to (taller than the screen; never wider)" : ", all of it inside the screen")
 				+ (w * sc > roomW + 1f ? ", WIDER than the screen by " + (w * sc - roomW).ToString("F0") + " px" : ""));
@@ -233,7 +233,7 @@ internal static partial class Watch
 			}
 			rects.Add(rr);
 		}
-		float fill = Mathf.Clamp(Plugin.ArmbandEffectFit.Value, 10f, 100f) / 100f;
+		float fill = Mathf.Clamp(Plugin.PhoneEffectFit.Value, 10f, 100f) / 100f;
 		fxIndex = Mathf.Clamp(fxIndex, 0, fxCount - 1);
 		UnityEngine.Rect b;
 		float sc;
@@ -296,14 +296,14 @@ internal static partial class Watch
 		below = OnPhone ? fxLast < fxCount - 1 : fxIndex < fxCount - 1;
 		fxCounter.text = fxLast > fxIndex ? (fxIndex + 1) + "-" + (fxLast + 1) + " / " + fxCount : (fxIndex + 1) + " / " + fxCount;
 		// left of the screen's rounded corner and the gold more mark (watch47's rig: "2 / 2" ran into the corner)
-		fxCounter.rectTransform.anchoredPosition = new Vector2(ArmPageWidth * 0.5f - 110f, dotsY);
+		fxCounter.rectTransform.anchoredPosition = new Vector2(ScreenPageWidth * 0.5f - 110f, dotsY);
 		string key = fxIndex + "/" + fxCount + "/" + (int)(sc * 20f) + "/" + (int)(b.width / 8f) + "x" + (int)(b.height / 8f);
 		if (key != fxKey && Time.unscaledTime >= fxLogAt)
 		{
 			fxKey = key;
 			fxLogAt = Time.unscaledTime + 2f;
 			TMP_Text td = item._titleAndDescription != null ? item._titleAndDescription._tmp : null;
-			Plugin.L.LogInfo("Armband page: effect " + (fxIndex + 1) + " of " + fxCount + " (" + (td != null ? td.GetParsedText().Replace("\n", " / ") : "?") + "), the game's entry "
+			Plugin.L.LogInfo("Page fit: effect " + (fxIndex + 1) + " of " + fxCount + " (" + (td != null ? td.GetParsedText().Replace("\n", " / ") : "?") + "), the game's entry "
 				+ b.width.ToString("F0") + " x " + b.height.ToString("F0") + " px in the room " + roomW.ToString("F0") + " x " + roomH.ToString("F0") + " px: scaled " + sc.ToString("F2")
 				+ ", its smallest text " + (font < float.MaxValue ? font.ToString("F0") + " px, " + (font * 0.7f * sc * mmPerPx).ToString("F1") + " mm capitals" : "-")
 				+ (b.width * sc > roomW + 1f || b.height * sc > roomH + 1f ? ", PAST the screen" : ", inside the screen"));
@@ -327,126 +327,6 @@ internal static partial class Watch
 		UnityEngine.Rect.MinMaxRect(Mathf.Min(a.xMin, b.xMin), Mathf.Min(a.yMin, b.yMin), Mathf.Max(a.xMax, b.xMax), Mathf.Max(a.yMax, b.yMax));
 
 	// ---- the test rig ----
-
-	/// <summary>The test rig: the armband screen's four corners in the world (false when it isn't shown).</summary>
-	internal static bool TestScreenCorners(out Vector3[] c)
-	{
-		c = null;
-		if (!armApplied || spot == null || spot.WasCollected || !Shown)
-		{
-			return false;
-		}
-		float sc = spot.lossyScale.x;
-		Vector3 r = spot.right * (faceHalfW * sc), u = spot.up * (faceHalfH * sc);
-		c = new[] { spot.position - r - u, spot.position + r - u, spot.position + r + u, spot.position - r + u };
-		return true;
-	}
-
-	// the texts the page shows now (the effect shown, the tracker, the wallet, or the empty line)
-	private static List<TMP_Text> PageTexts()
-	{
-		var r = new List<TMP_Text>();
-		Transform under = page == 1 ? (fxShown != null && !fxShown.WasCollected ? fxShown.transform : null) : page == 0 ? questHolder : walletHolder;
-		if (under != null && under.gameObject.activeInHierarchy)
-		{
-			foreach (TMP_Text t in under.GetComponentsInChildren<TMP_Text>(false))
-			{
-				if (t != null && t.enabled && !string.IsNullOrWhiteSpace(t.text) && t.color.a > 0.1f)
-				{
-					r.Add(t);
-				}
-			}
-		}
-		if (emptyText != null && emptyText.gameObject.activeInHierarchy)
-		{
-			r.Add(emptyText);
-		}
-		return r;
-	}
-
-	// a text's drawn letters inside the screen's room (or the effect's window)? false: some are cut at an edge
-	private static bool TextInside(TMP_Text t, out string where)
-	{
-		where = "";
-		RectTransform room = page == 1 && fxWindow != null && t.transform.IsChildOf(fxWindow) ? fxWindow : clipRoom;
-		t.ForceMeshUpdate();
-		Bounds tb = t.textBounds;
-		if (tb.size.x <= 0f)
-		{
-			return true;
-		}
-		UnityEngine.Rect rr = room.rect;
-		float x0 = float.MaxValue, x1 = float.MinValue, y0 = float.MaxValue, y1 = float.MinValue;
-		foreach (Vector3 c in new[] { tb.min, tb.max, new Vector3(tb.min.x, tb.max.y, 0f), new Vector3(tb.max.x, tb.min.y, 0f) })
-		{
-			Vector3 p = room.InverseTransformPoint(t.rectTransform.TransformPoint(c));
-			x0 = Mathf.Min(x0, p.x);
-			x1 = Mathf.Max(x1, p.x);
-			y0 = Mathf.Min(y0, p.y);
-			y1 = Mathf.Max(y1, p.y);
-		}
-		var cut = new List<string>();
-		if (x0 < rr.xMin - 1f)
-		{
-			cut.Add("left");
-		}
-		if (x1 > rr.xMax + 1f)
-		{
-			cut.Add("right");
-		}
-		if (y1 > rr.yMax + 1f)
-		{
-			cut.Add("top");
-		}
-		if (y0 < rr.yMin - 1f)
-		{
-			cut.Add("bottom");
-		}
-		where = string.Join(", ", cut);
-		return cut.Count == 0;
-	}
-
-	/// <summary>The test rig: each text the page shows, its capital height and whether any of it is cut at an edge.</summary>
-	internal static string TestPageText()
-	{
-		var sb = new StringBuilder("page " + page + (page == 1 ? " effect " + (fxIndex + 1) + " of " + fxCount : "") + ": ");
-		foreach (TMP_Text t in PageTexts())
-		{
-			bool ok = TextInside(t, out string where);
-			float mm = t.fontSize * t.rectTransform.lossyScale.y / VRRig.S * 1000f * 0.7f;
-			sb.Append(" | ").Append(t.name).Append(" \"").Append(t.GetParsedText().Replace("\n", " / ")).Append("\" ").Append(mm.ToString("F1")).Append(" mm")
-				.Append(t.isTextTruncated ? " (cut short with ...)" : "").Append(ok ? "" : " CUT at the " + where);
-		}
-		return sb.ToString();
-	}
-
-	/// <summary>The test rig's text check: the smallest and biggest capital height, and nothing cut.</summary>
-	private static void TestTextCheck(List<string> r)
-	{
-		float big = 0f, small = float.MaxValue;
-		int n = 0;
-		var cuts = new List<string>();
-		foreach (TMP_Text t in PageTexts())
-		{
-			float mm = t.fontSize * t.rectTransform.lossyScale.y / VRRig.S * 1000f * 0.7f;
-			big = Mathf.Max(big, mm);
-			small = Mathf.Min(small, mm);
-			n++;
-			if (!TextInside(t, out string where))
-			{
-				cuts.Add(t.name + " at the " + where);
-			}
-		}
-		if (n == 0)
-		{
-			r.Add("FAIL armband text: none shown on page " + page);
-			return;
-		}
-		r.Add((cuts.Count == 0 ? "PASS" : "FAIL") + " armband text inside the screen: " + n + " texts" + (cuts.Count == 0 ? ", none cut" : ", cut: " + string.Join("; ", cuts))
-			+ (page == 0 && scrollMax > 0f ? " (a slide shows more: " + scrollMax.ToString("F0") + " px)" : ""));
-		r.Add("INFO armband text height: capitals " + small.ToString("F1") + " mm the smallest, " + big.ToString("F1") + " mm the biggest" + (small < 3f ? " (the smallest under 3 mm)" : ""));
-		r.Add("INFO armband text drawn: " + TestPageText());
-	}
 
 	private static List<List<string>> dutySaved;
 	private static string dutyTitleSaved;
