@@ -139,7 +139,7 @@ internal static partial class Backpack
 				grabHooked = true;
 				VRRig.PoseUpdated += GrabPlace;
 			}
-			SortTasks();
+			SortObjects();
 			AnswerTick();
 			ShowLaterTick();
 			if (SettingsMenu.Open)

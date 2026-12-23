@@ -5,28 +5,26 @@ using System.IO;
 using System.Text;
 using Definitions.Items;
 using HarmonyLib;
-using Il2CppInterop.Runtime;
 using Mdl.Buildings;
 using Mdl.Navigation;
 using Mdl.Ui;
 using UnityEngine;
-using UnityEngine.Events;
 using UnityEngine.SceneManagement;
+using Display = Mdl.Buildings.Display;
 
 namespace DreamlightVR;
 
-// Record only, for picking things up and cooking by hand (docs/PICKUP_COOKING.md, section 3): what the game's floor
-// items, shelves and cooking stations are made of and what happens in which order, written to
+// Record only, for what docs/PICKUP_COOKING.md (section 3) still lists as open, written to
 // BepInEx/dreamlightvr_pickup_record.txt (new each game start, at most MaxBytes). It only reads: nothing in the game is
 // called that changes something, and the patches are postfixes on methods taking no structs. The one thing it loads is
-// item prefabs (never instantiated, released again): the floor items' own and, once, the cooking stations'
-// (PickupRecord.Survey.cs). [Diagnostics] PickupRecord; removed once its data is in.
+// the prefabs of items that could be a spoon (never instantiated, released again). [Diagnostics] PickupRecord; removed
+// once its data is in.
 //
-//  - PickupRecord.cs: the file, the patches, scenes, menus on top, the job queues.
-//  - PickupRecord.World.cs: floor items, the bag's gains and losses, interactions.
-//  - PickupRecord.Shops.cs: shelves (ShoppingStall) and store displays (Display), the buying panel.
-//  - PickupRecord.Cooking.cs: stations, the cooking menu, a cook from start to result.
-//  - PickupRecord.Survey.cs: hierarchies and prefab loads.
+//  - PickupRecord.cs: the file, the patches, menus on top, the job queues.
+//  - PickupRecord.World.cs: the bag's gains and losses, coins, interactions.
+//  - PickupRecord.Store.cs: a purchase at a store display (Scrooge's store).
+//  - PickupRecord.Cooking.cs: new kinds of stations and pots, a cook from start to result, the player at the stove.
+//  - PickupRecord.Spoons.cs: hierarchies and prefab loads, the item database searched for spoons.
 //
 // Cost: work that walks many objects is a job (an iterator) that runs for at most JobMs a frame; loads go one at a time.
 internal static partial class PickupRecord
@@ -39,7 +37,7 @@ internal static partial class PickupRecord
 	// the big blocks' parts of the file, so none of them takes the room of what comes later on the route
 	private static readonly Dictionary<string, int> Shares = new Dictionary<string, int>
 	{
-		{ "FLOOR", 500000 }, { "FLOORMODEL", 300000 }, { "SHOP", 500000 }, { "DISPLAY", 300000 }, { "STATIONTREE", 700000 }, { "SURVEYMODEL", 900000 }
+		{ "STOREMENU", 400000 }, { "POT", 500000 }, { "STATIONTREE", 700000 }, { "SPOON", 500000 }
 	};
 	private static readonly Dictionary<string, int> used = new Dictionary<string, int>();
 
@@ -52,11 +50,7 @@ internal static partial class PickupRecord
 	// prefab loads, one at a time; a load yields true while it waits for the game's loader
 	private static readonly List<(string Name, IEnumerator<bool> Run)> loads = new List<(string, IEnumerator<bool>)>();
 
-	private static UnityAction<Scene, LoadSceneMode> sceneLoaded;
-	private static UnityAction<Scene> sceneUnloaded;
-	private static float listStallsAt = -1f, listDisplaysAt = -1f, bagSnapshotAt = -1f;
-	private static float quickAt, halfAt, sceneChangedAt = -1000f, listAskedAt, listedAt = -1000f;
-	private static bool searchSlow;
+	private static float quickAt, halfAt;
 	private static string lastTop = "", lastMain = "";
 
 	public static void ApplyPatches(Harmony h)
@@ -75,24 +69,16 @@ internal static partial class PickupRecord
 			return;
 		}
 		on = true;
-		Plugin.L.LogInfo("Pickup record: floor items, shelves and cooking go to " + FilePath + " (record only)");
-		Post(h, typeof(PickUpAction), "CanQueueTask", nameof(CanQueuePost));
+		Plugin.L.LogInfo("Pickup record: store purchases, stoves and spoons go to " + FilePath + " (record only)");
 		Post(h, typeof(PlayerTask), "Execute", nameof(TaskPost));
-		Post(h, typeof(ShoppingStall), "OnShelfClicked", nameof(ShelfClickedPost));
-		Post(h, typeof(RemiShopMenu), "OnStallShelfInteraction", nameof(ShelfEventPost));
-		Post(h, typeof(RemiShopMenu), "OnStallShelfHover", nameof(ShelfHoverPost));
-		Post(h, typeof(GardeningStallMenu), "OnStallShelfInteraction", nameof(ShelfEventPost));
-		Post(h, typeof(GardeningStallMenu), "OnStallShelfHover", nameof(ShelfHoverPost));
+		Post(h, typeof(Assets.Scripts.Requests.Actions.BuyItem), "DoActionAsync", nameof(StoreBuyPost));
+		Post(h, typeof(Display), "OnSlotItemBought", nameof(StoreBoughtPost));
+		Post(h, typeof(CookingStall), "Start", nameof(StationPost));
 		Post(h, typeof(CookingStall), "OnIngredientsChanged", nameof(IngredientsPost));
+		Post(h, typeof(CookingStall), "RemoveAllIngredients", nameof(RemoveAllPost));
+		Post(h, typeof(CookingStall), "TryCookWithIngredients", nameof(TryCookPost));
 		Post(h, typeof(CookingMenu), "OnCookingStarted", nameof(CookStartedPost));
 		Post(h, typeof(CookingMenu), "OnCookingCancelled", nameof(CookCancelledPost));
-		Try("scene events", () =>
-		{
-			sceneLoaded = DelegateSupport.ConvertDelegate<UnityAction<Scene, LoadSceneMode>>(new Action<Scene, LoadSceneMode>((s, m) => SceneChange("loaded", s)));
-			sceneUnloaded = DelegateSupport.ConvertDelegate<UnityAction<Scene>>(new Action<Scene>(s => SceneChange("unloaded", s)));
-			SceneManager.add_sceneLoaded(sceneLoaded);
-			SceneManager.add_sceneUnloaded(sceneUnloaded);
-		});
 	}
 
 	private static void Post(Harmony h, Type t, string method, string post)
@@ -158,27 +144,11 @@ internal static partial class PickupRecord
 		if (now >= halfAt)
 		{
 			halfAt = now + 0.5f;
-			Try("floor items", FloorTick);
-			Try("shop panel", ShopTick);
+			Try("store menu", StoreTick);
+			Try("new stations", StationsTick);
 			Try("cooking menu", CookTick);
+			Try("spoons", SpoonTick);
 			Try("cook result", ResultTick);
-		}
-		if (bagSnapshotAt > 0f && now >= bagSnapshotAt)
-		{
-			bagSnapshotAt = -1f;
-			Try("bag snapshot", () => BagSnapshot("after a scene change"));
-		}
-		// (never both searches in one frame)
-		if (listStallsAt > 0f && now >= listStallsAt)
-		{
-			listStallsAt = -1f;
-			listedAt = now;
-			Try("stalls", ListStalls);
-		}
-		else if (listDisplaysAt > 0f && now >= listDisplaysAt)
-		{
-			listDisplaysAt = -1f;
-			Try("store displays", ListDisplays);
 		}
 		RunQueue(jobs, JobMs);
 		RunQueue(loads, JobMs);
@@ -284,37 +254,7 @@ internal static partial class PickupRecord
 		}
 	}
 
-	// ---- scenes and menus
-
-	private static void SceneChange(string what, Scene s)
-	{
-		if (!on || full)
-		{
-			return;
-		}
-		Try("scene change", () =>
-		{
-			sceneChangedAt = Time.unscaledTime;
-			var names = new List<string>();
-			for (int i = 0; i < SceneManager.sceneCount; i++)
-			{
-				names.Add(SceneManager.GetSceneAt(i).name);
-			}
-			Line("SCENE", what + " " + s.name + "; loaded now: " + string.Join(", ", names));
-			// once the game has streamed its scenes in (each load moves the search on, for at most 15 s); not again within
-			// 20 s, and only at interactions once a search has been slow
-			if (listStallsAt < 0f)
-			{
-				listAskedAt = sceneChangedAt;
-			}
-			if (!searchSlow && sceneChangedAt - listAskedAt < 15f)
-			{
-				listStallsAt = Mathf.Max(sceneChangedAt + 5f, listedAt + 20f);
-				listDisplaysAt = listStallsAt + 0.5f;
-			}
-			bagSnapshotAt = sceneChangedAt + 3f;
-		});
-	}
+	// ---- menus
 
 	// ScreenPlace reads the menus on top every frame; here only the changes are written
 	private static void MenuTop()
@@ -328,7 +268,7 @@ internal static partial class PickupRecord
 		string before = lastMain;
 		lastTop = top;
 		lastMain = main;
-		ShopMenuTop(top);
+		StoreMenuTop(top);
 		CookMenuTop(before, main);
 	}
 

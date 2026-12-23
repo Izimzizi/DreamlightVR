@@ -5,6 +5,7 @@ using Definitions;
 using Definitions.Items;
 using Definitions.Shops;
 using HarmonyLib;
+using Il2CppInterop.Runtime;
 using Mdl.Activities;
 using Mdl.Avatar;
 using Mdl.Buildings;
@@ -21,11 +22,11 @@ namespace DreamlightVR;
 // What the hands can take from the world ([UI] HandPickup; the taking itself: Backpack.Grab.cs): items lying on the
 // ground, and the goods on a ShoppingStall's shelves.
 //
-// Ground items are known from the game's own events: PlayerTaskCollider.Start runs once for every object the character
-// can do something with, so a postfix there gets them all (looked at a few a frame, off that call). Kept: those with an
-// ItemScript whose task is PickUpAction (a Flower hands its task out through Flower.GetTask). If a grip ever finds an
-// item by its collider that isn't in the list, that is logged and a slow search by colliders (twice a second, the way
-// the game itself finds what is near) runs from then on. Stalls come from ShoppingStall.OnEnable.
+// Ground items are known from the game's own event: GridScript.OnGridGameObjectAdded, raised for every object put on a
+// grid, a level's own at its load and dropped ones too (looked at a few a frame, off that call). Kept: those with an
+// ItemScript whose task (PlayerTaskCollider) is PickUpAction (a Flower hands its task out through Flower.GetTask). If a
+// grip ever finds an item by its collider that isn't in the list, that is logged and a slow search by colliders (twice
+// a second, the way the game itself finds what is near) runs from then on. Stalls come from ShoppingStall.Start.
 //
 // Whether an item may be taken is the game's answer: its task is on now, PlayerTaskDefinition.CanQueueTask (which asks
 // PickUpAction.CanQueueTask; no distance in either), and ItemExtensions.IsBackpackItem. AutomaticPickup drops are left
@@ -64,7 +65,8 @@ internal static partial class Backpack
 		public ItemState State;
 	}
 
-	private static readonly Queue<(PlayerTaskCollider C, float At, int Tries)> newTasks = new Queue<(PlayerTaskCollider, float, int)>();
+	private static readonly Queue<(GameObject O, float At, int Tries)> newObjects = new Queue<(GameObject, float, int)>();
+	private static Il2CppSystem.EventHandler<NewGridObjectEventArgs> objectAdded;
 	private static readonly Dictionary<int, Goods> ground = new Dictionary<int, Goods>();
 	private static readonly List<ShoppingStall> stalls = new List<ShoppingStall>();
 	private static readonly Dictionary<(IntPtr, int), Goods> shelfGoods = new Dictionary<(IntPtr, int), Goods>();
@@ -78,15 +80,31 @@ internal static partial class Backpack
 
 	public static void PatchGrab(Harmony h)
 	{
-		Post(h, typeof(PlayerTaskCollider), "Start", nameof(TaskColliderPost));
-		Post(h, typeof(ShoppingStall), "OnEnable", nameof(StallPost));
+		Post(h, typeof(ShoppingStall), "Start", nameof(StallPost));
+		try
+		{
+			objectAdded = DelegateSupport.ConvertDelegate<Il2CppSystem.EventHandler<NewGridObjectEventArgs>>(new Action<Il2CppSystem.Object, NewGridObjectEventArgs>(ObjectAdded));
+			GridScript.add_OnGridGameObjectAdded(objectAdded);
+		}
+		catch (Exception ex)
+		{
+			searching = true;
+			Plugin.L.LogWarning("Pickup: the game's event for new objects can't be listened to, a slow search by colliders runs instead: " + ex.Message);
+		}
 	}
 
-	private static void TaskColliderPost(PlayerTaskCollider __instance)
+	private static void ObjectAdded(Il2CppSystem.Object sender, NewGridObjectEventArgs e)
 	{
-		if (__instance != null)
+		try
 		{
-			newTasks.Enqueue((__instance, 0f, 0));
+			GameObject o = e?.gameObject;
+			if (o is not null)
+			{
+				newObjects.Enqueue((o, 0f, 0));
+			}
+		}
+		catch
+		{
 		}
 	}
 
@@ -101,22 +119,23 @@ internal static partial class Backpack
 	private static bool Gone(UnityEngine.Object o) => o is null || o.WasCollected || o == null;
 
 	// each frame: the new objects, half a millisecond of them at most
-	private static void SortTasks()
+	private static void SortObjects()
 	{
-		if (newTasks.Count == 0)
+		if (newObjects.Count == 0)
 		{
 			return;
 		}
 		long until = Stopwatch.GetTimestamp() + Stopwatch.Frequency / 2000;
 		float now = Time.unscaledTime;
-		for (int n = newTasks.Count; n > 0 && Stopwatch.GetTimestamp() < until; n--)
+		for (int n = newObjects.Count; n > 0 && Stopwatch.GetTimestamp() < until; n--)
 		{
-			(PlayerTaskCollider c, float at, int tries) = newTasks.Dequeue();
+			(GameObject o, float at, int tries) = newObjects.Dequeue();
 			if (now < at)
 			{
-				newTasks.Enqueue((c, at, tries));
+				newObjects.Enqueue((o, at, tries));
 				continue;
 			}
+			PlayerTaskCollider c = Gone(o) ? null : o.GetComponentInChildren<PlayerTaskCollider>(true);
 			if (Gone(c))
 			{
 				continue;
@@ -124,7 +143,7 @@ internal static partial class Backpack
 			// (just made: it gets its item later)
 			if (!Sort(c, out bool noItemYet) && noItemYet && tries < 5)
 			{
-				newTasks.Enqueue((c, now + 1f, tries + 1));
+				newObjects.Enqueue((o, now + 1f, tries + 1));
 			}
 		}
 	}

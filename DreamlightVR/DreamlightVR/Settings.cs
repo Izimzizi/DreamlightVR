@@ -228,7 +228,7 @@ public partial class Plugin
 		ToolGripDiag = diagnostics.Flag("ToolGripDiag", false,
 			"Test: show markers on a grabbed tool (white = its handle lines, red = where a hand holds / rests on it, blue = the hand's computed grip point, yellow = where the game's own hold puts the handle in the hand, green = the middle of the finger bones) and log the grip and finger distances (Grip diag: lines).");
 		PickupRecord = diagnostics.Flag("PickupRecord", true,
-			"Test build: write what floor items, shop shelves and cooking stations are made of to BepInEx\\dreamlightvr_pickup_record.txt while you play. It only reads and changes nothing in the game. Takes effect after a restart.");
+			"Test build: write purchases at Scrooge's store, cooking at stoves of new kinds and the items that could be a stirring spoon to BepInEx\\dreamlightvr_pickup_record.txt while you play. It only reads and changes nothing in the game. Takes effect after a restart.");
 
 		Section gestures = new Section(Config, "Gestures");
 		GesturesOn = gestures.Flag("Enabled", true,

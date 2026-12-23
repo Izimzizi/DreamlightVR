@@ -12,9 +12,7 @@ namespace DreamlightVR;
 // items' models (Backpack.Cloud.cs), read without being instantiated, and released. One at a time.
 internal static partial class PickupRecord
 {
-	private const float SlowLoad = 3f, SlowFrame = 0.05f;
-
-	private static bool surveyed;
+	private const float SlowLoad = 3f;
 
 	// one line per object: place, components, and what its mesh, material and collider are
 	private static void WriteNode(StringBuilder sb, Transform t, Transform root, int depth)
@@ -109,21 +107,66 @@ internal static partial class PickupRecord
 		}
 	}
 
-	// how the last load went
-	private static float loadTime;
-	private static int slowFrames;
-	private static bool loadTooSlow;
+	// ---- what could be the stirring spoon: asked of the item database once a session, in small steps
 
-	/// <summary>An item's prefab by its address: loaded, its hierarchy written, released.</summary>
-	private static IEnumerator<bool> LoadModel(int item, string tag)
+	private static readonly string[] SpoonWords = { "spoon", "ladle", "spatula", "whisk", "stir" };
+	private static float spoonAt = -1f;
+
+	// half a minute after the bag is there
+	private static void SpoonTick()
 	{
-		loadTooSlow = false;
-		slowFrames = 0;
-		loadTime = 0f;
-		string addr = Data(item)?.PrefabAddress;
+		if (spoonAt < 0f && bagKnown)
+		{
+			spoonAt = Time.unscaledTime + 30f;
+		}
+		if (spoonAt > 0f && Time.unscaledTime >= spoonAt && !Game.InMenu)
+		{
+			spoonAt = float.MaxValue;
+			loads.Add(("spoon search", FindSpoons()));
+		}
+	}
+
+	private static IEnumerator<bool> FindSpoons()
+	{
+		var found = new List<IItemData>();
+		int all = 0;
+		Il2CppSystem.Collections.IEnumerator e = ItemDatabase.Instance.AllItemsData.Cast<Il2CppSystem.Collections.IEnumerable>().GetEnumerator();
+		while (e.MoveNext())
+		{
+			all++;
+			IItemData d = e.Current?.TryCast<IItemData>();
+			string text = d != null ? (d.Name + "|" + d.PrefabAddress).ToLowerInvariant() : "";
+			if (Array.Exists(SpoonWords, w => text.Contains(w)))
+			{
+				found.Add(d);
+			}
+			// (a little a frame: it isn't in a hurry)
+			yield return all % 50 == 0;
+		}
+		Line("SPOONS", found.Count + " of " + all + " items have " + string.Join(", ", SpoonWords) + " in their name or prefab address");
+		foreach (IItemData d in found)
+		{
+			// (disposed here if this search is: the prefab is released)
+			using (IEnumerator<bool> load = LoadSpoon(d))
+			{
+				while (load.MoveNext())
+				{
+					yield return load.Current;
+				}
+			}
+			yield return true;
+		}
+		Line("SPOONS", "done");
+		Plugin.L.LogInfo("Pickup record: spoon search done, " + found.Count + " items");
+	}
+
+	private static IEnumerator<bool> LoadSpoon(IItemData d)
+	{
+		string addr = d.PrefabAddress;
+		string title = Name(d.ID) + ", type " + Get(() => Item.New(d.ID).Type) + " (" + Get(() => d.Cast<Il2CppSystem.Object>().GetIl2CppType().Name) + "), prefab " + (string.IsNullOrEmpty(addr) ? "none" : addr);
 		if (string.IsNullOrEmpty(addr))
 		{
-			Line(tag, Name(item) + ": ItemDatabase gives no prefab address");
+			Line("SPOON", title);
 			yield break;
 		}
 		float start = Time.unscaledTime;
@@ -132,106 +175,52 @@ internal static partial class PickupRecord
 		{
 			while (!h.IsDone)
 			{
-				loadTime = Time.unscaledTime - start;
-				if (loadTime > SlowLoad)
+				if (Time.unscaledTime - start > SlowLoad)
 				{
-					loadTooSlow = true;
-					Line(tag, Name(item) + ": " + addr + " not loaded after " + SlowLoad + " s, given up");
+					Line("SPOON", title + ": not loaded after " + SlowLoad + " s, given up");
 					yield break;
 				}
 				yield return true;
-				if (Time.unscaledDeltaTime > SlowFrame)
-				{
-					slowFrames++;
-				}
 			}
-			loadTime = Time.unscaledTime - start;
 			GameObject prefab = h.Status == AsyncOperationStatus.Succeeded ? h.Result : null;
 			if (prefab == null)
 			{
-				Line(tag, Name(item) + ": " + addr + " did not load (" + h.Status + ")");
+				Line("SPOON", title + ": did not load (" + h.Status + ")");
 				yield break;
 			}
 			var sb = new StringBuilder();
-			IEnumerator<bool> walk = Walk(sb, prefab.transform, tag == "FLOORMODEL" ? 40 : 300);
+			Try("spoon size", () =>
+			{
+				bool any = false;
+				Bounds b = default;
+				foreach (Renderer r in prefab.GetComponentsInChildren<Renderer>(true))
+				{
+					if (r == null || r.TryCast<ParticleSystemRenderer>() != null || r.name.Contains("Grass Mask"))
+					{
+						continue;
+					}
+					if (any)
+					{
+						b.Encapsulate(r.bounds);
+					}
+					else
+					{
+						b = r.bounds;
+						any = true;
+					}
+				}
+				sb.AppendLine("  size " + (any ? V(b.size) + ", centre from the root " + V(b.center - prefab.transform.position) : "no renderers"));
+			});
+			IEnumerator<bool> walk = Walk(sb, prefab.transform, 40);
 			while (walk.MoveNext())
 			{
 				yield return false;
 			}
-			Block(tag, Name(item) + ": " + addr + " loaded in " + loadTime.ToString("F2") + " s, " + slowFrames + " slow frames", sb);
+			Block("SPOON", title + ", loaded in " + (Time.unscaledTime - start).ToString("F2") + " s", sb);
 		}
 		finally
 		{
 			MdlAddressables.Release(h);
 		}
-	}
-
-	private static void StartSurvey()
-	{
-		if (surveyed)
-		{
-			return;
-		}
-		surveyed = true;
-		// (first in line once a running load is done)
-		loads.Insert(Math.Min(1, loads.Count), ("cooking station survey", Survey()));
-	}
-
-	// Every cooking station among the furniture, once a session, while the first cooking menu is open. It waits while a
-	// cook runs, and stops for good when the menu closes, a load takes over 3 s or loading has cost 3 slow frames.
-	private static IEnumerator<bool> Survey()
-	{
-		var ids = new List<int>();
-		int all = 0;
-		Il2CppSystem.Collections.IEnumerator e = ItemDatabase.Instance.GetAllByType(ItemType.Furniture).Cast<Il2CppSystem.Collections.IEnumerable>().GetEnumerator();
-		while (e.MoveNext())
-		{
-			all++;
-			FurnitureItemData d = e.Current?.TryCast<FurnitureItemData>();
-			if (d != null && d.InteractionsCase == FurnitureItemData.InteractionsOneofCase.CookingStation)
-			{
-				ids.Add(d.ID);
-			}
-			yield return false;
-		}
-		Line("SURVEY", ids.Count + " cooking stations among " + all + " furniture items");
-		int done = 0, slow = 0;
-		string stop = null;
-		foreach (int id in ids)
-		{
-			while (cookOpen && Time.unscaledTime - cookStartedAt < 20f)
-			{
-				yield return true;
-			}
-			if (!cookOpen)
-			{
-				stop = "the cooking menu closed";
-				break;
-			}
-			// (disposed here if this survey is: the prefab is released)
-			using (IEnumerator<bool> load = LoadModel(id, "SURVEYMODEL"))
-			{
-				while (load.MoveNext())
-				{
-					yield return load.Current;
-				}
-			}
-			done++;
-			slow += slowFrames;
-			if (loadTooSlow || slow >= 3 || ShareUsed("SURVEYMODEL"))
-			{
-				stop = ShareUsed("SURVEYMODEL") ? "its part of the file is used" : loadTooSlow ? "a load took over " + SlowLoad + " s" : "loading cost " + slow + " frames over " + (SlowFrame * 1000f).ToString("F0") + " ms";
-				break;
-			}
-			yield return true;
-		}
-		var left = new StringBuilder();
-		for (int i = done; i < ids.Count; i++)
-		{
-			left.AppendLine("  skipped " + Name(ids[i]) + ", " + Get(() => Data(ids[i])?.PrefabAddress));
-			yield return false;
-		}
-		Block("SURVEYEND", done + " of " + ids.Count + " written" + (stop != null ? ", stopped: " + stop : ""), left);
-		Plugin.L.LogInfo("Pickup record: cooking station survey: " + done + " of " + ids.Count + " written" + (stop != null ? ", stopped: " + stop : ""));
 	}
 }

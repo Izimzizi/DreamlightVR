@@ -12,15 +12,84 @@ using UnityEngine;
 
 namespace DreamlightVR;
 
-// The pickup record's cooking: what each station is made of, what its interaction does to the player, what may go in
-// the pot, and the order of a cook.
+// The pickup record's cooking: stations of a kind not recorded yet, pots other than the usual one, what the interaction
+// does to the player, and the order of a cook.
 internal static partial class PickupRecord
 {
 	private static readonly HashSet<string> stationsDone = new HashSet<string>();
+	// (recorded by build A: the campfire, Remy's realm kitchen, two stoves at home)
+	private static readonly HashSet<int> stationsKnown = new HashSet<int> { 40001036, 40001076, 40000188, 40000498 };
+	private static readonly List<(CookingStall S, float At)> newStations = new List<(CookingStall, float)>();
+
+	private static void StationPost(CookingStall __instance)
+	{
+		if (on && !full && __instance != null)
+		{
+			newStations.Add((__instance, Time.unscaledTime + 3f));
+		}
+	}
+
+	private static void StationsTick()
+	{
+		for (int i = newStations.Count - 1; i >= 0; i--)
+		{
+			(CookingStall s, float at) = newStations[i];
+			if (Time.unscaledTime < at)
+			{
+				continue;
+			}
+			newStations.RemoveAt(i);
+			if (s == null || s.WasCollected)
+			{
+				continue;
+			}
+			int item = s.ItemData != null ? s.ItemData.ID : 0;
+			if (!stationsKnown.Contains(item) && stationsDone.Add("seen:" + item))
+			{
+				jobs.Add(("cooking stall", WriteStation(s)));
+			}
+			string pot = s._cookingPot != null ? s._cookingPot.name : "none";
+			if (pot != "Pot01_High" && stationsDone.Add("pot:" + item + ":" + pot))
+			{
+				jobs.Add(("pot", WritePot(s, item)));
+			}
+		}
+	}
+
+	// a pot of another kind, for our spoon: its objects, with the soup's surface
+	private static IEnumerator<bool> WritePot(CookingStall s, int item)
+	{
+		Transform root = s.transform, pot = s._cookingPot;
+		var sb = new StringBuilder();
+		Spot(sb, "_cookingPot", pot, root);
+		Try("pot", () =>
+		{
+			var d = s.CookingDragAndDropSettings;
+			Spot(sb, "surface", d != null ? d.surface : null, root);
+			Spot(sb, "target", d != null ? d.target : null, root);
+			foreach (Transform t in root.GetComponentsInChildren<Transform>(true))
+			{
+				if (t.name == "_bone_soup")
+				{
+					Spot(sb, "soup" + (t.gameObject.activeInHierarchy ? "" : " (off)"), t, root);
+				}
+			}
+		});
+		yield return false;
+		if (pot != null)
+		{
+			IEnumerator<bool> walk = Walk(sb, pot, 200);
+			while (walk.MoveNext())
+			{
+				yield return false;
+			}
+		}
+		Block("POT", Name(item) + ": " + (pot != null ? pot.name : "no pot"), sb);
+	}
 
 	private static CookingMenu cookMenu;
 	private static CookingStall cookStall;
-	private static bool cookOpen, cookListed;
+	private static bool cookOpen;
 	private static float cookOpenAt, cookClosedAt = -1f;
 	private static string cookState = "", poseState = "", potState = "", potAnswer = "";
 	private static float potAskAt;
@@ -130,7 +199,6 @@ internal static partial class PickupRecord
 			cookMenu = ScreenPlace.TopMenuRef?.TryCast<CookingMenu>();
 			cookStall = null;
 			cookOpen = true;
-			cookListed = false;
 			cookOpenAt = Time.unscaledTime;
 			cookClosedAt = -1f;
 			cookState = poseState = potState = "";
@@ -176,19 +244,8 @@ internal static partial class PickupRecord
 			poseState = pose;
 			Line("POSE", "cooking menu open: " + pose + ", " + Where());
 		}
-		if (!cookListed && Time.unscaledTime > cookOpenAt + 1f)
-		{
-			cookListed = true;
-			Try("cooking menu bag", () => BagSnapshot("the cooking menu is open", s));
-			jobs.Add(("cooking menu lists", WriteCookLists(cookMenu, s)));
-			if (stallsDone.Add(s.GetInstanceID()))
-			{
-				jobs.Add(("cooking stall", WriteStation(s)));
-			}
-			StartSurvey();
-		}
 		CookingStation ui = cookMenu._mcCookingStation;
-		string inPot = "ingredients " + Get(() => Ingredients(s)) + "; SelectedRecipe " + Get(() => Name(s.SelectedRecipe.ItemID));
+		string inPot = "ingredients " + Get(() => Ingredients(s)) + "; previouslyMadeMeal " + Get(() => Name(s.previouslyMadeMeal.ItemID)) + "; SelectedRecipe " + Get(() => Name(s.SelectedRecipe.ItemID));
 		// (the game goes through its recipes for these two: asked on a change, else every 2 s)
 		if (inPot != potState || Time.unscaledTime >= potAskAt)
 		{
@@ -220,51 +277,6 @@ internal static partial class PickupRecord
 			names.Add(Name(list[i].ItemID));
 		}
 		return names.Count + " [" + string.Join(", ", names) + "]";
-	}
-
-	// what the station lets in: the menu's own lists, the pantry and the stall's answer for each
-	private static IEnumerator<bool> WriteCookLists(CookingMenu m, CookingStall s)
-	{
-		var sb = new StringBuilder();
-		CookingIngredientsContent c = m._mcIngredientsContent;
-		ListInventory pantry = BackpackContent.PlayerProfile?.Pantry;
-		sb.AppendLine("  station item " + Get(() => Name(s.ItemData?.ID ?? 0)) + ", " + Interaction(s.ItemData != null ? s.ItemData.ID : 0));
-		sb.AppendLine("  featureOverride " + Get(() => s.featureOverride?.Cast<Il2CppSystem.Object>().GetIl2CppType().FullName));
-		sb.AppendLine("  menu's ingredientState " + Get(() => c.ingredientState == null ? "null" : c.ingredientState.StateCase + " " + (c.ingredientState.StateCase == ItemState.StateOneofCase.SceneRestriction ? Name(c.ingredientState.SceneRestriction) : Clip(c.ingredientState.ToString(), 200)))
-			+ ", _showBackpackItems " + Get(() => c._showBackpackItems) + ", StartWithIngredientsTab setting " + Get(() => CookingMenu.Settings.StartWithIngredientsTab) + ", SkipCookingResult setting " + Get(() => CookingMenu.Settings.SkipCookingResult));
-		sb.AppendLine("  pantry: id " + Get(() => pantry.ID) + ", type " + Get(() => pantry.CompatibleItemType) + ", NumberOfItems " + Get(() => pantry.NumberOfItems) + ", kinds " + Get(() => pantry.Inventory.Count) + ", the menu's pantry is " + Get(() => c._pantry == null ? "null" : c._pantry.Pointer == pantry.Pointer ? "the same" : "another"));
-		yield return false;
-		var allowed = new HashSet<int>();
-		var list = c._allAllowedIngredients;
-		sb.AppendLine("  _allAllowedIngredients: " + (list != null ? list.Length.ToString() : "null"));
-		for (int i = 0; list != null && i < list.Length; i++)
-		{
-			IItemData d = list[i]?.TryCast<IItemData>();
-			if (d != null)
-			{
-				allowed.Add(d.ID);
-			}
-			yield return false;
-		}
-		list = c._allIngredientItems;
-		sb.AppendLine("  _allIngredientItems: " + (list != null ? list.Length.ToString() : "null") + "; each: allowed, in the pantry, the stall's GetItemAmount with the menu's state / without");
-		for (int i = 0; list != null && i < list.Length; i++)
-		{
-			IItemData d = list[i]?.TryCast<IItemData>();
-			if (d != null)
-			{
-				int id = d.ID;
-				bool known = allowed.Remove(id);
-				sb.AppendLine("    " + Name(id) + ": " + (known ? "allowed" : "not allowed") + ", pantry " + Get(() => pantry.GetItemAmount(Item.New(id))) + ", stall " + Get(() => s.GetItemAmount(Item.New(id), c.ingredientState)) + " / " + Get(() => s.GetItemAmount(Item.New(id), null)));
-			}
-			yield return false;
-		}
-		foreach (int id in allowed)
-		{
-			sb.AppendLine("    " + Name(id) + ": allowed, not among the menu's items");
-			yield return false;
-		}
-		Block("COOKLISTS", "what the station lets in", sb);
 	}
 
 	// ---- the player at a stall
@@ -300,11 +312,38 @@ internal static partial class PickupRecord
 		return string.Join(", ", MapNames(ids));
 	}
 
+	// how many of the character's renderers are on (ours aside)
+	private static object Drawn(PlayerAvatar p)
+	{
+		int all = 0, now = 0;
+		foreach (Renderer r in p.GetComponentsInChildren<Renderer>(true))
+		{
+			all++;
+			now += r.enabled && r.gameObject.activeInHierarchy ? 1 : 0;
+		}
+		return now + " of " + all;
+	}
+
+	private static object Anim(PlayerAvatar p)
+	{
+		Animator a = p.GetComponentInChildren<Animator>();
+		if (a == null)
+		{
+			return "no Animator";
+		}
+		var names = new List<string>();
+		foreach (AnimatorClipInfo c in a.GetCurrentAnimatorClipInfo(0))
+		{
+			names.Add(c.clip != null ? c.clip.name : "none");
+		}
+		return string.Join(" + ", names);
+	}
+
 	// what holds still while you stand there
 	private static string PoseText(Stall s)
 	{
 		PlayerAvatar p = Game.LocalPlayer;
-		return "MovementEnabled " + Get(() => p.MovementEnabled) + ", nav agent on " + Get(() => p.Agent.enabled) + ", walking context " + Get(() => GameControls.ContextOn("PlayerMovement")) + ", maps on: " + Get(MapsOn)
+		return "character drawn " + Get(() => Drawn(p)) + ", animation " + Get(() => Anim(p)) + ", MovementEnabled " + Get(() => p.MovementEnabled) + ", nav agent on " + Get(() => p.Agent.enabled) + ", walking context " + Get(() => GameControls.ContextOn("PlayerMovement")) + ", maps on: " + Get(MapsOn)
 			+ (s != null ? ", stall IsBusy " + Get(() => s.IsBusy) + ", employee " + Get(() => s.CurrentEmployee != null ? s.CurrentEmployee.name : "none") : "") + ", view " + Game.View;
 	}
 
@@ -331,6 +370,25 @@ internal static partial class PickupRecord
 			return;
 		}
 		Try("CookingStall.OnIngredientsChanged", () => Line("INGREDIENT", (add ? "added" : "removed") + ": " + Ingredients(__instance)));
+	}
+
+	private static void RemoveAllPost(CookingStall __instance, bool animate)
+	{
+		if (!on || full || __instance == null)
+		{
+			return;
+		}
+		Try("CookingStall.RemoveAllIngredients", () => Line("INGREDIENT", "RemoveAllIngredients(" + animate + "): " + Ingredients(__instance)));
+	}
+
+	// the game's own check just before a cook: with no coal too
+	private static void TryCookPost(CookingStall __instance, Meta.CookWithIngredients.Types.Response __result)
+	{
+		if (!on || full || __instance == null)
+		{
+			return;
+		}
+		Try("CookingStall.TryCookWithIngredients", () => Line("COOKTRY", "answer " + Get(() => __result?.Result) + ", " + Ingredients(__instance) + ", coal " + Get(Coal)));
 	}
 
 	private static void CookStartedPost(CookingMenu __instance)
