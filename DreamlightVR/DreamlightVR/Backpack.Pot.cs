@@ -382,6 +382,7 @@ internal static partial class Backpack
 		potCardKey = null;
 		potBackAt = -1f;
 		cookAt = -1f;
+		WalkReset();
 		MealHome();
 	}
 
@@ -446,6 +447,7 @@ internal static partial class Backpack
 	private static void PotTick()
 	{
 		SkipTick();
+		WalkTick();
 		if (pot == null && meal == null)
 		{
 			FreeLoads();
@@ -525,6 +527,11 @@ internal static partial class Backpack
 				return;
 			}
 			BackTick();
+			FarTick();
+			if (!PotActive)
+			{
+				return;
+			}
 			PotPart("spoon", SpoonTick);
 			if (potFlat)
 			{
@@ -1185,6 +1192,11 @@ internal static partial class Backpack
 	{
 		if (pot == null || potFlat || !PotActive || Gone(potRoot))
 		{
+			if (!Gone(noLabel) && noLabel.gameObject.activeSelf && state == State.Away)
+			{
+				// (why the cook ended)
+				NoTick();
+			}
 			return;
 		}
 		try

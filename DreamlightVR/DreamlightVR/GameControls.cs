@@ -705,7 +705,7 @@ internal static class GameControls
 
 	// First person: "forward" on the move stick is where you look (or where a hand points), turned into the game
 	// camera's frame
-	private static Vector2 TowardsView(Vector2 stick)
+	internal static Vector2 TowardsView(Vector2 stick)
 	{
 		VRRig rig = VRRig.I;
 		if (rig == null || !rig.TrackingValid || !Game.GameYawKnown || stick == Vector2.zero)

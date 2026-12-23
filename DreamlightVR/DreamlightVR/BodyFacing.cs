@@ -64,11 +64,12 @@ internal static class BodyFacing
 			}
 			VRRig rig = VRRig.I;
 			long tq = PerfDiag.Now;
-			bool on = Plugin.BodyFacesHead.Value && rig != null && rig.TrackingValid && Game.FirstPerson && Game.Driving && !Game.InMenu && !Backpack.PotActive && !Game.BuildMode && !Game.CutsceneOn && !HeldItem.PlayerBusy();
+			bool on = Plugin.BodyFacesHead.Value && rig != null && rig.TrackingValid && Game.FirstPerson && Game.Driving && !Game.InMenu && !Game.BuildMode && !Game.CutsceneOn && (Backpack.PotWalks || !Backpack.PotActive && !HeldItem.PlayerBusy());
 			PerfDiag.Named("tick: BodyFacing busy check", tq);
 			Quaternion want = bodyRest;
 			// standing still: the character itself turns to where you look, so the game highlights and uses
-			// what you look at (while walking it keeps the walking direction, or the walk would stop)
+			// what you look at (while walking it keeps the walking direction, or the walk would stop; at the pot the
+			// game doesn't turn it at all)
 			Vector3 moved = player.position - lastPos;
 			moved.y = 0f;
 			lastPos = player.position;
@@ -78,7 +79,7 @@ internal static class BodyFacing
 			{
 				Vector3 f = rig.Head.forward;
 				f.y = 0f;
-				if (f.sqrMagnitude > 0.01f && stillFor > 0.25f && Game.LocalPlayer != null)
+				if (f.sqrMagnitude > 0.01f && (stillFor > 0.25f || Backpack.PotWalks) && Game.LocalPlayer != null)
 				{
 					Quaternion face = Quaternion.LookRotation(f.normalized, Vector3.up);
 					if (Quaternion.Angle(player.rotation, face) > 3f)

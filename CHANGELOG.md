@@ -33,7 +33,9 @@ becomes that version's section, and the release notes on GitHub are taken from i
 - **Cook with your hands** (`[UI] HandCooking`, on; first person): at a stove the pot is the menu. A wooden crate beside
   it holds the ingredients the stove takes, from your backpack and your storage, up to three of each. They are loose:
   they roll, your hands push them, and one that falls out flies back (`[UI] PotCrateRoll` off: they lie still;
-  `[UI] PotCrateLook`: the game's wooden box or the mod's own crate). Take them from there or from the backpack and let go over the pot, or throw them in. What is in the pot shows above it: grip it to take it back
+  `[UI] PotCrateLook`: the game's wooden box or the mod's own crate). You walk and
+  turn as usual meanwhile (`[UI] PotWalk`); more than 2 m from the pot the cooking ends (`[UI] PotLeaveAt`). Take them
+  from the crate or from the backpack and let go over the pot, or throw them in. What is in the pot shows above it: grip it to take it back
   out. A card shows the meal and the coal. The spoon in the pot is a real one: lift it out, dip it in, and stir until
   the ring is full to cook. Then take the meal, or leave it and it flies into the backpack. A button by the pot shows
   the game's cooking menu for that visit (the cook book and Autofill are there).

@@ -252,6 +252,7 @@ The file reached 0.6 MB of its 4 MB. The recorder's slowest single calls took up
 | C2 | Build C's faults fixed; the crate of ingredients (section 7) | Section 7 |
 | C3 | The crate's ingredients roll and are pushed by the hands; faults found in C2's log (section 8) | Section 8 |
 | C4 | C3 showed no spoon and no crate at a stove visited before the bag was opened (section 9) | Section 8's route |
+| C5 | A crate of one size; walking while cooking, and an end when too far away (section 10) | Section 10 |
 | D | Cook book, cook again, fixes from the list | A few meals in a row |
 
 Every VR form here gets a setting that brings the flat menu back, and falls back to it by itself when it fails.
@@ -466,3 +467,38 @@ first time. In C3's session the stove came first (both visits before the hook), 
   the built crate, then left out; the bag still works.
 - If nothing is put in its place within a second, the flat menu comes by itself.
 - 2.5 s after the pot appears the log has a `Cooking: shown:` line: where each part is and whether a camera draws it.
+
+## 10. Build C5 as built
+
+**What build C4's test showed** (2026-12-23): everything is in its place, the loose ingredients felt good. 16 bodies, all as
+hulls; 0.26 ms a frame on average while something moves (one frame of 33 ms, cause not known), no errors. The crate's size
+followed its contents and the ingredients' size slider (0.45, then 0.56 m), which made no sense for loose things.
+
+**The crate**: always `PotCrateWide` wide inside (0.45 m) and as deep as the game's box is for that width (0.24 m). It is
+filled with one of every kind, then a second and a third while there is room to about the rim. If one of each doesn't
+fit, they are made smaller by just that much (logged). At most 45 kinds; more are in the flat menu only.
+`PotCrateSize` is gone.
+
+**What holds you at a stove** (the game's code)
+
+- `InteractWithStallAction.ExecuteAction` takes `PlayerNavigation.OverrideAllScope` and `OverrideControlMaps`.
+  `BeginTemporaryOverrideAll` counts up and sets the walking agent's speed to 0 once.
+- While it counts, `PlayerNavigation.Update` skips the control scheme, so nobody calls `ControlSchemesUtil.MoveWithAxes`.
+  That call is the walking: it turns it on (`PlayerAvatar.PrepareMovement`), sets the agent's speed, and turns it off
+  again (`ChangeMovementEnabled(false)`) when the stick is let go. Nothing else holds the character.
+- The cook request (`CookWithIngredients.Request`) has the station, the ingredients and the bag, no place. The meal's spot is the
+  stove's. `Stall.ResetInteraction` teleports the stove's cook (the employee), not you.
+- So at the pot we make that call from the stick (`Backpack.Pot.Walk.cs`), with the game's own speed and walls.
+
+**Built**: `PotWalk` (on): walk and turn at the pot, not during the cook itself or a pop-up. `PotLeaveAt` (2.0 m, 1.2 to 4):
+your head farther from the pot than that ends it through the menu's own exit, with a notice. Pot, spoon and crate stay.
+
+**Test route** (unproven parts in bold)
+
+1. Stove, press A: the crate has a normal size. Take some out, use one kind up: **its size stays**.
+2. Settings: "crate: size, width inside". Is 0.45 m right?
+3. **Walk with the stick to the crate, round the stove, turn.** Take something there and carry it to the pot.
+4. Stop and stir: **the meal comes as before**. Walk with the meal waiting beside the stove.
+5. Put one thing in the pot, **walk away: at 2 m a notice comes and the cooking ends**. You walk on normally.
+6. Go back and start again: **the pot is empty, nothing is lost**.
+7. "walk while cooking" off: you stand still, as before.
