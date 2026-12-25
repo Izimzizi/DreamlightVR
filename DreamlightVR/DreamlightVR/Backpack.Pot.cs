@@ -21,7 +21,7 @@ namespace DreamlightVR;
 //    AddIngredientImmediately, with the splash of its own drop path); the rest of a stack goes back to its slot.
 //    What can't go in is refused as everything else is.
 //  - what this stove offers lies in a crate beside the pot (Backpack.Pot.Crate.cs).
-//  - what is in the pot shows above it in the backpack's slots; gripped there, it comes out again (the flat menu's own
+//  - what is in the pot floats in it (Backpack.Pot.Float.cs), or shows above it in the backpack's slots; gripped there, it comes out again (the flat menu's own
 //    remove button) into your hand; let go, it flies to the crate.
 //  - a card by the pot: the meal and its stars as the flat menu shows them (only for a recipe you know), and the coal.
 //  - a spoon stands in the pot: gripped and stirred round, a ring fills; full, the cook starts as the flat menu's
@@ -49,7 +49,7 @@ internal static partial class Backpack
 	private sealed class PotDrop
 	{
 		public Transform T;
-		public Vector3 From, Velocity;
+		public Vector3 From, Velocity, Scale;
 		public float At, Time;
 		public int Id, Slot;
 		public Item Item;
@@ -60,6 +60,12 @@ internal static partial class Backpack
 	{
 		public Transform T, Model;
 		public int Id;
+		// floating (Backpack.Pot.Float.cs), real metres from the soup's middle: where, how fast, how far round it reaches
+		public Vector2 P, V;
+		public float Y, Vy, Yaw, R, High = 0.05f, SunkAt, FromAt;
+		public Quaternion Lies = Quaternion.identity, From = Quaternion.identity;
+		// no model: its name
+		public bool Named;
 	}
 
 	private static CookingMenu pot;
@@ -275,6 +281,11 @@ internal static partial class Backpack
 				{
 					return;
 				}
+				if (name == "floating")
+				{
+					FloatFail();
+					return;
+				}
 				potBroken.Add(name);
 				if (name == "crate")
 				{
@@ -363,6 +374,9 @@ internal static partial class Backpack
 		}
 		potDrops.Clear();
 		potSpots.Clear();
+		FloatReset();
+		potForm = -2;
+		soupKnown = floatBroken = false;
 		potRing = null;
 		potCardBody = null;
 		Destroy(potRoot);
@@ -479,6 +493,8 @@ internal static partial class Backpack
 				Shown(potRoot, false);
 				Shown(potCard, false);
 				Shown(spoon, false);
+				Shown(floatRoot, false);
+				FloatRings(false);
 				Shown(crateRoot, false);
 				Shown(crateNote, false);
 				CrateDrop();
@@ -513,6 +529,7 @@ internal static partial class Backpack
 			Shown(potRoot, true);
 			Shown(potCard, !potBroken.Contains("card"));
 			Shown(spoon, true);
+			Shown(floatRoot, true);
 			Shown(crateRoot, true);
 			Shown(crateNote, true);
 			DropsTick();
@@ -616,14 +633,42 @@ internal static partial class Backpack
 				potIn.Add(list[i].ItemID);
 			}
 			CountOut();
-			BuildSlots();
+			potRebuild = true;
 			Plugin.L.LogInfo("Cooking: in the pot: " + (n == 0 ? "nothing" : string.Join(", ", potIn.Select(NameOf))));
 			potCardAt = 0f;
 			CrateCount(true);
 		}
+		int form = PotForm();
+		if (form != potForm)
+		{
+			potForm = form;
+			foreach (PotSpot s in potSpots)
+			{
+				Destroy(s.T);
+			}
+			potSpots.Clear();
+			FloatReset();
+			potRebuild = true;
+		}
+		if (potRebuild && form >= 0)
+		{
+			potRebuild = false;
+			if (form == 1)
+			{
+				PotPart("floating", FloatSync);
+			}
+			else
+			{
+				BuildSlots();
+			}
+		}
+		if (form == 1)
+		{
+			PotPart("floating", FloatLoad);
+		}
 		foreach (PotSpot s in potSpots)
 		{
-			if (s.Id != 0 && s.Model == null)
+			if (form == 0 && s.Id != 0 && s.Model == null)
 			{
 				GameObject prefab = PotPrefab(PrefabOf(s.Id), out bool ready);
 				if (ready)
@@ -891,13 +936,27 @@ internal static partial class Backpack
 			{
 				// its own flight, drawn onto the pot's middle by the time it lands
 				Vector3 end = d.From + d.Velocity * d.Time + Vector3.down * (0.5f * 9.81f * d.Time * d.Time);
-				d.T.position = d.From + d.Velocity * t + Vector3.down * (0.5f * 9.81f * t * t) + (PotCentre - end) * (f * f);
+				d.T.position = d.From + d.Velocity * t + Vector3.down * (0.5f * 9.81f * t * t) + ((Floats ? FloatLand(end) : PotCentre) - end) * (f * f);
+				if (Floats)
+				{
+					// (as large as it floats by the time it is in)
+					if (d.Scale == Vector3.zero)
+					{
+						d.Scale = d.T.localScale;
+					}
+					float size = (d.Slot >= 0 ? Plugin.BackpackItemSize.Value : crateItemSize) * d.Scale.x;
+					d.T.localScale = d.Scale * Mathf.Lerp(1f, floatSize * VRRig.S / Mathf.Max(1e-4f, size), f);
+				}
 			}
 			if (f < 1f)
 			{
 				continue;
 			}
 			potDrops.RemoveAt(i);
+			if (Floats && !Gone(d.T))
+			{
+				floatFell.Add((d.Id, d.T.position, d.T.rotation));
+			}
 			Destroy(d.T);
 			AddNow(d);
 		}
@@ -977,8 +1036,21 @@ internal static partial class Backpack
 			return 0;
 		}
 		float best = Plugin.BackpackItemSize.Value * s;
+		if (Floats)
+		{
+			spot = FloatAt(p, out best);
+			if (spot != null && !Gone(spoon) && SpoonFrom(p) < Mathf.Min(best, 0.08f * s))
+			{
+				// (the spoon's handle is nearer)
+				spot = null;
+			}
+		}
 		foreach (PotSpot x in potSpots)
 		{
+			if (Floats)
+			{
+				break;
+			}
 			float d = x.Id != 0 && !Gone(x.T) ? (x.T.position - p).magnitude : float.MaxValue;
 			if (d < best)
 			{
@@ -990,15 +1062,18 @@ internal static partial class Backpack
 		{
 			return 1;
 		}
-		if (!Gone(spoon))
+		if (!Gone(spoon) && SpoonFrom(p) < 0.08f * s)
 		{
-			float along = Mathf.Clamp(Vector3.Dot(p - spoon.position, spoonAxis), spoonLength * 0.35f * s, spoonLength * s);
-			if ((spoon.position + spoonAxis * along - p).magnitude < 0.08f * s)
-			{
-				return 2;
-			}
+			return 2;
 		}
 		return CrateAt(h) != null ? 4 : 0;
+	}
+
+	// how far from the part of the spoon that is taken (above its bowl)
+	private static float SpoonFrom(Vector3 p)
+	{
+		float s = VRRig.S, along = Mathf.Clamp(Vector3.Dot(p - spoon.position, spoonAxis), spoonLength * 0.35f * s, spoonLength * s);
+		return (spoon.position + spoonAxis * along - p).magnitude;
 	}
 
 	/// <summary>That hand is at something of the stove's, or stirs: its grip is the pot's.</summary>
@@ -1068,7 +1143,19 @@ internal static partial class Backpack
 		}
 		else if (slot >= 0)
 		{
-			HoldFromStove(h, slot, spot.Id, spot.Model);
+			Transform look = spot.Model;
+			if (Floats)
+			{
+				GameObject prefab = PotPrefab(PrefabOf(spot.Id), out _);
+				look = prefab != null ? ItemModel(prefab, spot.T, Plugin.BackpackItemSize.Value, "out of the pot: " + spot.Id) : look;
+			}
+			HoldFromStove(h, slot, spot.Id, look);
+		}
+		if (Floats)
+		{
+			// (this very one, not another of its kind)
+			potSpots.Remove(spot);
+			Destroy(spot.T);
 		}
 		Controls.Haptic(h, 0.3f, 0.03f);
 	}
@@ -1221,6 +1308,7 @@ internal static partial class Backpack
 			});
 			potPlaced++;
 			PotPart("spoon", SpoonPlace);
+			PotPart("floating", FloatFrame);
 			PotPart("crate", CratePlace);
 			NoTick();
 		}

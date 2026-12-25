@@ -64,9 +64,9 @@ public partial class Plugin
 	internal static ConfigEntry<bool> ControllerHints, WatchTimer, Tablet, HandPickup;
 	internal static ConfigEntry<float> PickupNearReach, PickupFarRange, PickupCone, PickupPullTime, PickupStowZone, PickupFlyBack, PickupHoldSide, PickupHoldUp, PickupHoldForward, PickupRing, PickupAmountGrowth;
 	internal static ConfigEntry<bool> HandCooking;
-	internal static ConfigEntry<float> PotZone, PotStirTurns, PotSpoonSize, PotSpoonLean, PotSlotsUp, PotCardSide, PotCardUp, PotMealDelay, PotCrateSide, PotCrateForward, PotCrateUp, PotCrateWide, PotCrateThick, PotLeaveAt, PotCrateItem, PotCrateEach, PotCratePush, PotCrateDamp, PotCrateSpeed;
+	internal static ConfigEntry<float> PotZone, PotStirTurns, PotSpoonSize, PotSpoonLean, PotSlotsUp, PotItemSize, PotItemDeep, PotCardSide, PotCardUp, PotMealDelay, PotCrateSide, PotCrateForward, PotCrateUp, PotCrateWide, PotCrateThick, PotLeaveAt, PotCrateItem, PotCrateEach, PotCratePush, PotCrateDamp, PotCrateSpeed;
 	internal static ConfigEntry<bool> PotCrateRoll, PotCrateFree, PotWalk;
-	internal static ConfigEntry<string> PotCrateLook;
+	internal static ConfigEntry<string> PotItems, PotCrateLook;
 	internal static ConfigEntry<float> TabletWidth, TabletTilt3, TabletGripPalm2, TabletGripAlong2, TabletGripHeight, TabletGripTurn2, WatchSwipeStart, TabletButtonPictures, TabletGrabBelow, TabletGrabLeft, TabletGrabForward, TabletGrabSize;
 	internal static ConfigEntry<bool> ShowTabletZone, TabletBar, TabletAtHip;
 	internal static ConfigEntry<string> FlatHudInPlay;
@@ -452,6 +452,9 @@ public partial class Plugin
 		PotStirTurns = ui.Number("PotStirTurns", 2f, "Test: how many times round the pot the spoon goes to start the cook.");
 		PotSpoonSize = ui.Number("PotSpoonSize", 0.38f, "Test: the spoon's length (metres).");
 		PotSpoonLean = ui.Number("PotSpoonLean", 20f, "Test: how far the spoon leans in the pot (degrees).");
+		PotItems = ui.Choice("PotItems", "InPot", "The ingredients in the pot: InPot = they float in it, AbovePot = in slots over it.", "InPot", "AbovePot");
+		PotItemSize = ui.Number("PotItemSize", 0.1f, "Test: how large an ingredient floating in the pot is (its longest side, metres; never so large that five don't fit).");
+		PotItemDeep = ui.Number("PotItemDeep", 0.45f, "Test: how much of a floating ingredient is under the soup (0 to 1).");
 		PotSlotsUp = ui.Number("PotSlotsUp", 0.42f, "Test: how high above the pot its ingredients show (metres).");
 		PotCardSide = ui.Number("PotCardSide", 0.34f, "Test: how far to the left of the pot the meal's card is, and to the right the button for the flat menu (metres).");
 		PotCardUp = ui.Number("PotCardUp", 0.12f, "Test: how high above the pot both are (metres).");

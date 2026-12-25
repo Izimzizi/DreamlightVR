@@ -154,6 +154,13 @@ internal static partial class Backpack
 			potFarSince = now;
 			potFarAt = now + 0.3f;
 		}
+		// (the character itself is that far: no slip of the headset's tracking, which the wait is for. Running, that wait
+		// was another metre)
+		if (potFarAt - potFarSince < 0.5f && Game.LocalPlayer != null && !Game.LocalPlayer.WasCollected
+			&& Flat(Game.LocalPlayer.transform.position - PotCentre) > (most - 0.2f) * VRRig.S)
+		{
+			potFarAt = now;
+		}
 		if (now < potFarAt)
 		{
 			return;

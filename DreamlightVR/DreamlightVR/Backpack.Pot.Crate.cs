@@ -57,7 +57,7 @@ internal static partial class Backpack
 		public Quaternion Turn;
 		public Vector3 From;
 		public Quaternion FromTurn;
-		public float At, BackAt = -1f;
+		public float At, BackAt = -1f, Grow = 1f;
 		// let go while the VR settings were open: not into the pot
 		public bool Paused;
 	}
@@ -812,6 +812,11 @@ internal static partial class Backpack
 		var g = new CrateHold { Of = c, H = h, T = t, At = Time.unscaledTime, From = t.position };
 		g.Turn = Quaternion.Inverse(HandT(h).rotation) * t.rotation;
 		g.Hold = FindHold(t, t.Find("Model"), Quaternion.Inverse(t.rotation) * PalmOut(h, out _));
+		if (where == "pot" && Floats)
+		{
+			g.Grow = floatSize / crateItemSize;
+			t.localScale *= g.Grow;
+		}
 		crateHeld[(int)h] = g;
 		cratePointed[(int)h] = null;
 		CrateCount();
@@ -935,6 +940,7 @@ internal static partial class Backpack
 			}
 			Quaternion turn = HandT(g.H).rotation * g.Turn;
 			float t = Mathf.Clamp01((Time.unscaledTime - g.At) / Mathf.Max(0.05f, Plugin.PickupPullTime.Value));
+			g.T.localScale = Vector3.one * (s * Mathf.Lerp(g.Grow, 1f, t));
 			g.T.SetPositionAndRotation(Vector3.Lerp(g.From, FistSpot(g.H) - turn * g.Hold.At * s, t * t * (3f - 2f * t)), turn);
 		}
 		for (int i = crateBack.Count - 1; i >= 0; i--)

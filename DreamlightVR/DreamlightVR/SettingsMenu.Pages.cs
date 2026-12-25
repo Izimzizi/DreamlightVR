@@ -191,7 +191,10 @@ internal static partial class SettingsMenu
 		Slider("  spoon: turns to cook", Plugin.PotStirTurns, 0.5f, 0.5f, 6f, "0.0");
 		Slider("  spoon: length (m)", Plugin.PotSpoonSize, 0.02f, 0.2f, 0.7f, "0.00");
 		Slider("  spoon: lean (degrees)", Plugin.PotSpoonLean, 5f, 0f, 50f, "0");
-		Slider("  ingredients: above the pot (m)", Plugin.PotSlotsUp, 0.02f, 0.1f, 0.8f, "0.00");
+		Options("  pot: ingredients", Plugin.PotItems, "InPot: they float in the pot. AbovePot: in slots over it.");
+		Slider("  pot: ingredient size (m)", Plugin.PotItemSize, 0.01f, 0.04f, 0.25f, "0.00");
+		Slider("  pot: under the soup (part)", Plugin.PotItemDeep, 0.05f, 0f, 1f, "0.00");
+		Slider("  slots: above the pot (m)", Plugin.PotSlotsUp, 0.02f, 0.1f, 0.8f, "0.00");
 		Slider("  card: beside the pot (m)", Plugin.PotCardSide, 0.02f, 0.1f, 0.7f, "0.00");
 		Slider("  card: above the pot (m)", Plugin.PotCardUp, 0.02f, -0.2f, 0.6f, "0.00");
 		Slider("  meal: into the bag after (s)", Plugin.PotMealDelay, 0.5f, 1f, 15f, "0.0");

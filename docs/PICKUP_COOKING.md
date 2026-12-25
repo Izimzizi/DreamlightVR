@@ -254,6 +254,7 @@ The file reached 0.6 MB of its 4 MB. The recorder's slowest single calls took up
 | C4 | C3 showed no spoon and no crate at a stove visited before the bag was opened (section 9) | Section 8's route |
 | C5 | A crate of one size; walking while cooking, and an end when too far away (section 10) | Section 10 |
 | C6 | Thinner boards and a plank box; the crate finds a free spot; the legs walk (section 11) | Section 11 |
+| C7 | The ingredients float in the pot instead of slots above it (section 12) | Section 12 |
 | D | Cook book, cook again, fixes from the list | A few meals in a row |
 
 Every VR form here gets a setting that brings the flat menu back, and falls back to it by itself when it fails.
@@ -545,3 +546,38 @@ that count one higher while the stick walks you, and turns the character the way
 6. Furniture on both sides of a stove: **it finds what is free**.
 7. A campfire or stove in the valley: **the same**.
 8. Cook a meal and walk off: legs and walking are normal afterwards.
+
+## 12. Build C7 as built
+
+**What build C6's test showed** (2026-12-25): crate fine, legs walk. The corner stove is untested: furniture can't be moved
+in VR yet (building mode needs a rework). Only the home stove was used, its set crate spot always free. The grid, the colliders
+and the walkable ground agree there.
+
+**Ingredients in the pot** (`Backpack.Pot.Float.cs`, `PotItems`: InPot, or AbovePot for the slots)
+
+- The soup: the drop target `Pot_Top2` is a flat disc on the standard pot (0.46 m wide in the world, material
+  `VFX_Cooking_PotTop`, its bounds have no height, so its place is the level). The Mulan stations have it as an empty
+  object and a mesh `MulanCookingStation01_liquid` beside it. Found by that name, or `soup`, if it is flat, drawn and near.
+  Pots with the soup in one mesh with the pot (alchemy pot, pirate station) keep the slots; the log says so.
+- Opening = 0.92 of the soup's half width. An item is at most 0.74 of that long, so five discs fit side by side.
+- `PotItemSize` 0.10 m, `PotItemDeep` 0.45 (the part under the soup). Laid with the thinnest side up.
+- Moved by our own code, not physics: discs that keep off each other, the wall and the spoon; a swirl that follows the spoon; a
+  spring up and down. First error: fixed places. Second: the slots for that visit.
+- Dropped in, it shrinks or grows to its size there, dips and comes up. Cooking, all sink; a refused cook brings them back up.
+- The hand takes what is nearest: an item's surface or the spoon's handle (from 13 cm above its bowl).
+
+**Ending by distance** came at 2.3 to 3.2 m instead of 2.0: 0.3 s of waiting (against a slip of the headset's tracking) at a
+run of 3.6 m/s is another metre. The wait is now only for the headset alone; is the character itself that far, it ends at once.
+
+**Test route** (unproven parts in bold)
+
+1. Home stove: no slots above the pot. Drop an apple in: **it dips, comes up and floats, its lower part under the soup**.
+2. Throw one in, add one from the bag, up to five: **all five fit and keep apart**.
+3. Hand near one: thin ring. Grip: **you hold that one**, the card changes. Let go over the pot: back in. Beside: to the crate.
+4. **Take the spoon with items around it, and an item that lies against the spoon**.
+5. Stir slowly, the other way, then stop: **they go round with the spoon and calm down**.
+6. Sliders "pot: ingredient size" and "pot: under the soup".
+7. Stir until it cooks: **they sink**, the meal comes. Take it by hand.
+8. Items in, then run away: **it ends at about 2 m**.
+9. "pot: ingredients" AbovePot: the slots are back.
+10. Remy's or another kind of stove: **it floats there too, or shows the slots**.
