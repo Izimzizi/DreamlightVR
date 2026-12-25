@@ -251,6 +251,7 @@ internal static partial class Backpack
 	private static void Changed(string what, int id, int amount)
 	{
 		cloudDirty = true;
+		BookCounts(0.4f);
 		if (eventsLogged++ < 30)
 		{
 			Plugin.L.LogInfo("Backpack: inventory event: " + what + (id != 0 ? " (item " + id + " x " + amount + ")" : ""));

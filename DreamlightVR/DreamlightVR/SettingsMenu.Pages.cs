@@ -198,6 +198,13 @@ internal static partial class SettingsMenu
 		Slider("  card: beside the pot (m)", Plugin.PotCardSide, 0.02f, 0.1f, 0.7f, "0.00");
 		Slider("  card: above the pot (m)", Plugin.PotCardUp, 0.02f, -0.2f, 0.6f, "0.00");
 		Slider("  meal: into the bag after (s)", Plugin.PotMealDelay, 0.5f, 1f, 15f, "0.0");
+		Toggle("  cook book at the stove", Plugin.PotBook, "Tap a recipe: its ingredients are marked. Hold it: the pot is filled.");
+		Slider("  book: width (m)", Plugin.PotBookSize, 0.05f, 0.3f, 1f, "0.00");
+		Slider("  book: to the side (m)", Plugin.PotBookSide, 0.05f, 0.3f, 1.2f, "0.00");
+		Slider("  book: in front of you (m)", Plugin.PotBookForward, 0.05f, -0.5f, 1.2f, "0.00");
+		Slider("  book: higher by (m)", Plugin.PotBookUp, 0.02f, -0.5f, 0.6f, "0.00");
+		Slider("  book: leans towards you (degrees)", Plugin.PotBookTilt, 5f, 0f, 80f, "0");
+		Toggle("  cook again button", Plugin.PotAgain, "After a meal: puts the same ingredients in again.");
 		Toggle("  walk while cooking", Plugin.PotWalk, "On: the stick walks and turns you at the stove too. Off: you stand still there.");
 		Slider("  cooking ends this far away (m)", Plugin.PotLeaveAt, 0.1f, 1.2f, 4f, "0.0");
 		Toggle("  crate: finds a free spot", Plugin.PotCrateFree, "On: it stands elsewhere when the place set below is in a wall or in furniture. Off: always at the place set.");

@@ -64,8 +64,8 @@ public partial class Plugin
 	internal static ConfigEntry<bool> ControllerHints, WatchTimer, Tablet, HandPickup;
 	internal static ConfigEntry<float> PickupNearReach, PickupFarRange, PickupCone, PickupPullTime, PickupStowZone, PickupFlyBack, PickupHoldSide, PickupHoldUp, PickupHoldForward, PickupRing, PickupAmountGrowth;
 	internal static ConfigEntry<bool> HandCooking;
-	internal static ConfigEntry<float> PotZone, PotStirTurns, PotSpoonSize, PotSpoonLean, PotSlotsUp, PotItemSize, PotItemDeep, PotCardSide, PotCardUp, PotMealDelay, PotCrateSide, PotCrateForward, PotCrateUp, PotCrateWide, PotCrateThick, PotLeaveAt, PotCrateItem, PotCrateEach, PotCratePush, PotCrateDamp, PotCrateSpeed;
-	internal static ConfigEntry<bool> PotCrateRoll, PotCrateFree, PotWalk;
+	internal static ConfigEntry<float> PotZone, PotStirTurns, PotSpoonSize, PotSpoonLean, PotSlotsUp, PotItemSize, PotItemDeep, PotCardSide, PotCardUp, PotMealDelay, PotCrateSide, PotCrateForward, PotCrateUp, PotCrateWide, PotCrateThick, PotLeaveAt, PotCrateItem, PotCrateEach, PotCratePush, PotCrateDamp, PotCrateSpeed, PotBookSize, PotBookSide, PotBookForward, PotBookUp, PotBookTilt;
+	internal static ConfigEntry<bool> PotCrateRoll, PotCrateFree, PotWalk, PotBook, PotAgain;
 	internal static ConfigEntry<string> PotItems, PotCrateLook;
 	internal static ConfigEntry<float> TabletWidth, TabletTilt3, TabletGripPalm2, TabletGripAlong2, TabletGripHeight, TabletGripTurn2, WatchSwipeStart, TabletButtonPictures, TabletGrabBelow, TabletGrabLeft, TabletGrabForward, TabletGrabSize;
 	internal static ConfigEntry<bool> ShowTabletZone, TabletBar, TabletAtHip;
@@ -465,6 +465,13 @@ public partial class Plugin
 		PotCrateWide = ui.Number("PotCrateWide", 0.45f, "Test: how wide the crate is inside (metres); always that size, whatever lies in it.");
 		PotCrateThick = ui.Number("PotCrateThick", 0.02f, "Test: how thick the boards of the game's boxes are at most (metres; 0.08: as the game has them).");
 		PotCrateFree = ui.Flag("PotCrateFree", true, "The crate looks for a free place when the one set is in a wall or in furniture: the other side, then closer to you. Off: always where PotCrateSide and PotCrateForward say.");
+		PotBook = ui.Flag("PotBook", true, "The cook book at the stove while you cook with your hands: tap a recipe to have its ingredients marked, hold it to fill the pot. Off: no book.");
+		PotAgain = ui.Flag("PotAgain", true, "After a meal cooked with your hands a button by the pot puts the same ingredients in again, while you have them.");
+		PotBookSize = ui.Number("PotBookSize", 0.55f, "Test: how wide the open cook book is (metres).");
+		PotBookSide = ui.Number("PotBookSide", 0.6f, "Test: how far to the side of the way to the pot the cook book stands, away from the crate (metres).");
+		PotBookForward = ui.Number("PotBookForward", 0.35f, "Test: how far in front of where you stand the cook book is (metres).");
+		PotBookUp = ui.Number("PotBookUp", 0.1f, "Test: how high the cook book is above the soup (metres).");
+		PotBookTilt = ui.Number("PotBookTilt", 40f, "Test: how far the cook book leans towards you (degrees; 0: lying flat).");
 		PotWalk = ui.Flag("PotWalk", true, "Walk and turn as usual while you cook with your hands. Off: you stand still at the stove, as in the flat game.");
 		PotLeaveAt = ui.Number("PotLeaveAt", 2f, "Cooking with your hands ends when you are this far from the pot (metres, 1.2 to 4).");
 		PotCrateItem = ui.Number("PotCrateItem", 0.11f, "Test: how large the ingredients in the crate are (their longest side, metres).");

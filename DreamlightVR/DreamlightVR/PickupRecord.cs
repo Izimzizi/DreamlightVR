@@ -36,7 +36,7 @@ internal static partial class PickupRecord
 	// the big blocks' parts of the file, so none of them takes the room of what comes later on the route
 	private static readonly Dictionary<string, int> Shares = new Dictionary<string, int>
 	{
-		{ "STOREMENU", 400000 }, { "POT", 500000 }, { "STATIONTREE", 700000 }
+		{ "STOREMENU", 400000 }, { "DISPLAY", 600000 }, { "POT", 500000 }, { "STATIONTREE", 700000 }
 	};
 	private static readonly Dictionary<string, int> used = new Dictionary<string, int>();
 

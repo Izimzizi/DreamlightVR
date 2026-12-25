@@ -27,6 +27,8 @@ namespace DreamlightVR;
 //  - a spoon stands in the pot: gripped and stirred round, a ring fills; full, the cook starts as the flat menu's
 //    button starts it.
 //  - the meal lies where the game puts it (EndFlowMealPosition): take it, or it flies into the bag by itself.
+//  - a cook book stands on the other side (Backpack.Pot.Book.cs); it, or a "Cook again" button after a meal, fills the
+//    pot for you (Backpack.Pot.Fill.cs).
 // The way back: a button by the pot shows the flat menu for this visit; any error here does the same.
 // What the game does was read from its code (docs/PICKUP_COOKING.md, section 2).
 internal static partial class Backpack
@@ -295,6 +297,19 @@ internal static partial class Backpack
 				{
 					Shown(potCard, false);
 				}
+				else if (name == "book")
+				{
+					BookClear();
+				}
+				else if (name == "fill")
+				{
+					fillIds.Clear();
+				}
+				else if (name == "again")
+				{
+					againIds = null;
+					Shown(againButton, false);
+				}
 				else
 				{
 					// (without the spoon or the button nothing can be cooked by hand)
@@ -317,7 +332,7 @@ internal static partial class Backpack
 			return;
 		}
 		potSaidAt = -1f;
-		Plugin.L.LogInfo("Cooking: shown: " + PartSays("spoon", spoon) + "; " + PartSays("card", potCard) + "; " + PartSays("button", potButton) + "; " + PartSays("crate", crateBoards) + "; " + PartSays("first ingredient", crateBodies.Count > 0 ? crateBodies[0].T : null) + "; you at " + VRRig.I.Head.position.ToString("F2") + ", scale " + VRRig.S.ToString("F2"));
+		Plugin.L.LogInfo("Cooking: shown: " + PartSays("spoon", spoon) + "; " + PartSays("card", potCard) + "; " + PartSays("button", potButton) + "; " + PartSays("crate", crateBoards) + "; " + PartSays("cook book", bookRoot) + "; " + PartSays("first ingredient", crateBodies.Count > 0 ? crateBodies[0].T : null) + "; you at " + VRRig.I.Head.position.ToString("F2") + ", scale " + VRRig.S.ToString("F2"));
 	}
 
 	private static string PartSays(string name, Transform t)
@@ -392,6 +407,9 @@ internal static partial class Backpack
 		potAllowed = null;
 		potOffer.Clear();
 		CrateClear();
+		BookClear();
+		FillReset();
+		PicturesFree();
 		potBroken.Clear();
 		potCardKey = null;
 		potBackAt = -1f;
@@ -498,6 +516,7 @@ internal static partial class Backpack
 				Shown(crateRoot, false);
 				Shown(crateNote, false);
 				CrateDrop();
+				BookHide();
 				spoonHand = -1;
 				cookLeft |= Cooking;
 				return;
@@ -561,6 +580,9 @@ internal static partial class Backpack
 			PotGrips();
 			PotPart("crate", CrateTick);
 			PotPart("button", ButtonTick);
+			PotPart("book", BookTick);
+			PotPart("fill", FillTick);
+			PotPart("again", AgainTick);
 			if (!potFlat)
 			{
 				PotSays();
@@ -637,6 +659,12 @@ internal static partial class Backpack
 			Plugin.L.LogInfo("Cooking: in the pot: " + (n == 0 ? "nothing" : string.Join(", ", potIn.Select(NameOf))));
 			potCardAt = 0f;
 			CrateCount(true);
+			markDirty = true;
+			if (n == 0)
+			{
+				// (the game has taken what was cooked a moment later)
+				BookCounts(1.1f);
+			}
 		}
 		int form = PotForm();
 		if (form != potForm)
@@ -1109,12 +1137,13 @@ internal static partial class Backpack
 		}
 	}
 
-	private static void TakeOutOfPot(Hand h, PotSpot spot)
+	// the flat menu's own button for one in the pot; true: it is out
+	private static bool TakeOut(int id)
 	{
 		SelectedIngredientItem button = null;
 		foreach (SelectedIngredientItem x in pot._mcCookingStation._selectedIngredientsContent.GetComponentsInChildren<SelectedIngredientItem>(true))
 		{
-			if (x != null && x.Item.ItemID == spot.Id)
+			if (x != null && x.Item.ItemID == id)
 			{
 				button = x;
 				break;
@@ -1123,8 +1152,13 @@ internal static partial class Backpack
 		int before = potStall.selectedIngredients.Count;
 		button?.OnRemoveClickHandler();
 		bool out1 = potStall.selectedIngredients.Count < before;
-		Plugin.L.LogInfo("Cooking: take " + NameOf(spot.Id) + " out: " + (button == null ? "the flat menu has no button for it" : out1 ? "out" : "the game kept it"));
-		if (!out1)
+		Plugin.L.LogInfo("Cooking: take " + NameOf(id) + " out: " + (button == null ? "the flat menu has no button for it" : out1 ? "out" : "the game kept it"));
+		return out1;
+	}
+
+	private static void TakeOutOfPot(Hand h, PotSpot spot)
+	{
+		if (!TakeOut(spot.Id))
 		{
 			PotNo(h, "Can't be taken out");
 			return;
@@ -1204,7 +1238,8 @@ internal static partial class Backpack
 			icon = raw.texture;
 			uv = raw.uvRect;
 		}
-		string key = name + "|" + stars + "|" + cost + "|" + have + "|" + (icon != null) + "|" + UiLook.CardOpacity + "|" + (starIcon != null);
+		string mark = MarkSays();
+		string key = name + "|" + mark + "|" + stars + "|" + cost + "|" + have + "|" + (icon != null) + "|" + UiLook.CardOpacity + "|" + (starIcon != null);
 		if (key == potCardKey)
 		{
 			return;
@@ -1236,6 +1271,10 @@ internal static partial class Backpack
 		{
 			string coalName = icon != null ? "" : " " + NameOf(c.CombustibleItemID);
 			y = ValuesRow(new List<(Texture tex, Rect uv, string text, Color color)> { (icon, uv, cost + coalName + " of " + have, have >= cost ? UiLook.Ink : UiLook.Notify) }, y, body);
+		}
+		if (mark != "")
+		{
+			y = UiLook.Block(body, mark, 0.055f, UiLook.GoldLight, false, inner, y - 0.003f);
 		}
 		y = UiLook.Block(body, potIn.Count == 0 ? "Drop ingredients from the crate or your backpack into the pot" : "Stir with the spoon to cook", 0.055f, UiLook.DescInk, false, inner, y - 0.003f);
 		UiLook.Finish(body, faceTop, y);
@@ -1310,6 +1349,8 @@ internal static partial class Backpack
 			PotPart("spoon", SpoonPlace);
 			PotPart("floating", FloatFrame);
 			PotPart("crate", CratePlace);
+			PotPart("book", BookPlace);
+			PotPart("again", AgainPlace);
 			NoTick();
 		}
 		catch (Exception ex)

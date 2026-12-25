@@ -216,6 +216,11 @@ internal static partial class Backpack
 		cookMeal = m != null ? m.ID : 0;
 		cookName = m != null ? Localized(m.DisplayName) : "";
 		cookPrefab = m?.PrefabAddress;
+		cookIcon = m?.IconAddress;
+		cookIds = new System.Collections.Generic.List<int>(potIn);
+		markOf = null;
+		markPlan = null;
+		BookPageDirty();
 		cookStars = m != null ? m.StarRating : 0;
 		cookKnown = KnowsRecipe(r);
 		cookHad = CountInBag(cookMeal);
@@ -328,6 +333,7 @@ internal static partial class Backpack
 			cookAt = -1f;
 			skipBackAt = Time.unscaledTime + 1.5f;
 			potCardAt = 0f;
+			AgainCooked();
 			Plugin.L.LogInfo("Cooking: cooked " + n + " x " + NameOf(cookMeal) + ", " + since.ToString("F2") + " s after the start" + (cookKnown ? "" : ", a new recipe: the game's own scene and pop-up"));
 			// (one still waiting from the cook before goes into the bag)
 			MealHome();

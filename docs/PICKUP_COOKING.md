@@ -55,10 +55,10 @@ it came from.
 - Result: the game puts the meal in the bag the moment cooking ends. The meal appears on the station as a 3D
   object; taken, it is a normal held bag item; left alone, it flies into the bag after a few seconds. Stars and
   "new recipe" come as a notice. The game's camera scene is skipped, except for a new recipe.
-- Cook book **(decided, not built yet)**: a recipe book on the station, opened to a page of known recipes. Tap a recipe = its
-  ingredients get a marker in the bag and are added by hand. Hold a recipe = the pot is filled by the game's own
-  Autofill.
-- Cook again **(decided, not built yet)**: after a meal a prompt on the pot refills the same ingredients if you still have them.
+- Cook book **(decided)**: a recipe book on the station, opened to a page of known recipes. Tap a recipe = its
+  ingredients get a marker in the crate and the bag and are added by hand. Hold a recipe = the pot is filled as the
+  game's Autofill would.
+- Cook again **(decided)**: after a meal a prompt on the pot refills the same ingredients if you still have them.
 - Crafting and the other stations follow this model later **(decided)**.
 - Every VR form here has a setting that brings the flat menu back, and falls back to it by itself when it fails.
 
@@ -130,6 +130,14 @@ Read in `.decomp/`. Everything here is proven from the code unless it is in the 
   `SetIngredients`, `RefreshCookingButton`) and `CookingHistoryContent`.
 - Five at most: the number is in `CookingIngredientsContent.AddIngredientTask`. `SelectedIngredientItem.
   OnRemoveClickHandler` takes one out. `Cookbook.IsRecipeUnlocked` says whether a recipe is known.
+- Recipes: `RecipesListContent.UpdateInfo` fills `_allRecipes` (`RecipeInfo`: known, favourite, visible, asked for by a
+  quest, an order or as a gift). The filters are those flags, "can cook" and the meal types (`MealTypeTagItemData`). A
+  recipe's `Ingredient` is one item, any of a kind, or a list; `IsIngredientValid` answers for an item. The realm stove
+  narrows the ingredients, not the recipes.
+- Autofill (`CookingStation.OnAutofillClickTask`) empties the pot, takes for each ingredient the valid items you have
+  most of first, then by sell price, tries combinations until the game answers with that recipe, and adds them. It works
+  on the flat page: the recipe selected there, its canvases and animations. `CookWithIngredients.ChooseRecipe` is the
+  answer to "what do these make".
 - A full bag: the call goes through `InventoryFullInterceptor`, which opens `InventoryFullMenu`, takes its answer and
   sends the same call again. The meal comes after that.
 - The game's "skip cooking result" setting has no effect on a new recipe: its scene and pop-up always show.
@@ -330,7 +338,7 @@ HandPickup`, on by default. First person only, and not while mounted or in a men
   form. Without the spoon or the button, or if nothing is put in its place within a second, the flat menu comes. The
   "Flat menu" button and `HandCooking` off bring it too.
 - Left out: eating or using items at a stove (the game is busy with the cooking). A throw beside the pot returns to the bag
-  or the crate instead of dropping on the ground. Autofill is in the flat menu.
+  or the crate instead of dropping on the ground.
 
 ### What is in the pot
 
@@ -370,6 +378,32 @@ HandPickup`, on by default. First person only, and not while mounted or in a men
   Medium or High there (the stove's own cells don't count), or no floor between you and it. Order: the spot set, the
   other side, closer on each side, behind you; if none is free, the least taken. The `Crate: record` log lines compare
   that with the colliders and the walkable ground.
+
+### The cook book
+
+`Backpack.Pot.Book.cs`; `PotBook`, on.
+
+- The model is the game's open storybook, mesh `Book_opened_low` of item 31500324 (0.596 x 0.094 x 0.380 m, pages up), on
+  a built stand; without it a built book. `PotBookSize`, `PotBookSide`, `PotBookForward`, `PotBookUp`, `PotBookTilt`.
+- It stands on the side of the pot away from where the crate went, by the same check of the furniture grid
+  (`PotCrateFree`), and never where it would overlap the crate.
+- Eight known recipes a spread, those you can cook first, then by name. An ingredient you have none of is faint. Unknown
+  recipes are left out. The recipes on show are also asked of `ChooseRecipe`, as a mixture may make another dish.
+- One finger, by the touch rules of the watch (`TouchStop.cs`), only with an empty hand: tap marks, slide or the corner
+  buttons turn the page, 0.6 s held fills the pot. A hand at the book doesn't point into the crate behind it.
+- Marks: a gold ring on one of each ingredient still to go in, in the crate and the open bag; the pot's card lists them.
+- Failing, only the book goes; the flat menu's book is behind the "Flat menu" button.
+
+### Filling the pot, and cook again
+
+`Backpack.Pot.Fill.cs`; `PotAgain`, on.
+
+- Our own choice of items, by Autofill's rules (of equal amounts the cheapest), as Autofill itself needs the flat page.
+  What is in the pot and fits stays; what doesn't belong flies back to the crate first. Something missing: a "no" that
+  names it, and nothing goes in.
+- The items fly from the crate 0.22 s apart and go in as dropped ones do.
+- "Cook again" remembers what was in the pot at the start of the cook. It shows under the card once the meal is taken or
+  has flown into the bag, while you have all of it, until something else goes in.
 
 ### Walking at the pot
 

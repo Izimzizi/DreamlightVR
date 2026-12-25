@@ -680,7 +680,7 @@ internal static partial class Backpack
 			}
 		}
 
-		public void Make(string name, Transform parent, Vector3 at, Material mat)
+		public void Make(string name, Transform parent, Vector3 at, Material mat, List<Mesh> mine = null)
 		{
 			GameObject g = new GameObject(name);
 			g.layer = 0;
@@ -697,7 +697,7 @@ internal static partial class Backpack
 			m.triangles = t.ToArray();
 			m.RecalculateTangents();
 			m.RecalculateBounds();
-			crateMeshes.Add(m);
+			(mine ?? crateMeshes).Add(m);
 			g.AddComponent<MeshFilter>().sharedMesh = m;
 			g.AddComponent<MeshRenderer>().sharedMaterial = mat;
 		}
@@ -732,7 +732,7 @@ internal static partial class Backpack
 		{
 			return at;
 		}
-		if (UsesHand(h) || state != State.Away && NearBag(h) || Gestures.OverShoulder(h, 0f))
+		if (BookHas(h) || UsesHand(h) || state != State.Away && NearBag(h) || Gestures.OverShoulder(h, 0f))
 		{
 			return null;
 		}
