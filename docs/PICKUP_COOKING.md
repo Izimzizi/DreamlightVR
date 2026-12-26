@@ -262,7 +262,8 @@ logs since, and from the game's exported models. What isn't proven says "inferen
 
 - The character is drawn as usual while the menu is open and hidden only during the result scene.
 - The hidden menu doesn't react to B by itself; calling its exit works.
-- Spoon: item 31201214 (`RLM_AliceIP_Alic_010_Spoons`) is one spoon, 0.38 m long, one mesh, its bowl at -z.
+- Spoon: item 31201214 (`RLM_AliceIP_Alic_010_Spoons`) is one spoon, 0.38 m long, one mesh, its bowl at -z, the hollow
+  open to +y, deepest 8.5 cm from the tip.
 - The middle of an item's box is often empty: 5.1 cm to the nearest surface for soil, 5.2 for soft wood, 3.3 for a daisy.
 - Something drawn in the UI picture isn't covered by the soup (inference: the soup isn't in the world's saved depth).
 
@@ -352,9 +353,17 @@ HandPickup`, on by default. First person only, and not while mounted or in a men
   level and the opening (0.92 of its half width). A pot without one keeps the slots; the log says so.
 - An item is `PotItemSize` large, at most 0.74 of the opening's half width: then five discs fit side by side.
   `PotItemDeep` is the part under the soup. It lies with its thinnest side up.
-- Moved by our own code, not physics, as five discs need no more: they keep off each other, the wall and the spoon; a swirl
-  follows the spoon; a spring moves them up and down. First error: fixed places. Second: the slots for that visit.
+- Moved by our own code, not physics, as five discs need no more: they keep off each other, the wall and the spoon; a
+  spring moves them up and down. First error: fixed places. Second: the slots for that visit.
 - Dropped in, one changes to its size there, dips and comes up. Cooking, all sink; a refused cook brings them back up.
+- Stirring (`PotStir.cs`, plain numbers): once the spoon has gone round by about 40 degrees within 0.8 s, all glide out to the wall in
+  0.6 s, evenly spread with the spoon in a gap of its own, and go round with it. Out of the soup or slower than 30 degrees a second for 0.4 s, or
+  the spoon let go: it has stopped, they roll out and are back at their places in 1 to 1.3 s, and the stirring counts from 0 again.
+  Poking or creeping round only pushes them aside. Nothing else shows how far the stirring is.
+- The spoon takes them out (`Backpack.Pot.Scoop.cs`; rules in `ScoopRule`): its bowl comes up through the soup with the hollow at least
+  25 degrees up from sideways, and the nearest within `PotScoopWithin` lies in it. In the pot up to 10 cm over the soup; beyond, it is
+  taken out as by a hand. Tipped 50 degrees from its most level, it falls: into the crate, the pot, or it flies back. The
+  other hand can take it. The spoon let go: back into the pot. Only what has a place in the crate is scooped.
 - The hand takes what is nearest: an item's surface or the spoon's handle (from 13 cm above its bowl).
 
 ### The crate
@@ -402,8 +411,9 @@ outside the game); `PotCloudAmount` (0: none), `PotCloudParts`, `PotCloudBright`
   picture that is read back: corners untouched, middle covered, else it isn't used; with neither there is no cloud. Vertex colours are linear. Queue 3000, no depth written.
 - Puffs are turned to the eyes' place, never by the head's turn, and drawn back to front; two change places only once they are
   4 cm apart in distance, so nothing flickers.
-- From the spot where the game stands you, at your eye height and 0.2 m to each side, a puff that would be in front of the
-  pages, the tabs or the crate's opening is moved down or outward. None is near the pot.
+- A puff is a flat picture turned to you, so it counts as a ball. Every ball is under the plane of the book's cover and under the
+  crate's rim: from no side does one stand before the pages or the crate's opening. What reaches into the crate is cut away along
+  the middle of its boards, each frame (`CloudShape.Draw`). None is near the pot.
 - Light: what the sky and the sun give white paper there, never below 0.4. Lamps don't count.
 - It grows and shrinks in 0.5 s. The crate goes only up and down (8 mm), the book also turns by 1 degree. A hand near one stops it where
   it is. The rolling ingredients don't notice: their physics is in the crate's own space. Failing, both float without one.

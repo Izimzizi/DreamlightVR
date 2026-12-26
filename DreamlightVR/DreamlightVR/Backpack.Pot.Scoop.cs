@@ -1,0 +1,234 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace DreamlightVR;
+
+// The spoon takes something out of the pot: its bowl comes up from under the soup, roughly level, and what floats nearest lies
+// in it (ScoopRule, PotStir.cs). Up to 10 cm over the soup it is still in the pot, dipped back in it floats again. Beyond that
+// it is out, as if a hand had taken it out: the other hand takes it off the spoon, or the spoon is tipped over the crate, the
+// pot, or anywhere (it flies back). Let go of the spoon and it goes back into the pot.
+//
+// Only what has a place in the crate is scooped (that is where it goes). A part of the pot of its own: failing, the spoon only
+// stirs.
+internal static partial class Backpack
+{
+	// read from the spoon's mesh, in its lengths: the bowl's deepest place from its tip, and how far under its middle that is
+	private const float BowlAt = 0.22f, BowlDeep = 0.058f;
+
+	private static readonly ScoopRule scoop = new ScoopRule();
+	// in the pot: one of potSpots; out of it: a stand-in, so that the hand finds it and the ring goes round it
+	private static PotSpot scoopSpot;
+	private static CrateHold scoopHold;
+	private static Quaternion scoopTurn;
+	// the way the bowl's hollow faces, in the spoon's space
+	private static Vector3 spoonHollow = Vector3.forward;
+	// smaller in the pot than in the crate: they grow once they have landed
+	private static readonly List<(Transform T, float From, float At)> scoopGrows = new List<(Transform, float, float)>();
+
+	private static void ScoopTick()
+	{
+		float s = VRRig.S;
+		if (scoop.Loaded && (scoopSpot == null || Gone(scoopSpot.T) || !scoop.Away && !potSpots.Contains(scoopSpot) || scoop.Away && (!CrateReady || Gone(crateRoot))))
+		{
+			ScoopForget();
+		}
+		if (!Floats || spoonHand < 0 || Gone(spoon) || Cooking)
+		{
+			ScoopBack();
+			return;
+		}
+		Hand h = (Hand)spoonHand;
+		SpoonInHand(h, out Vector3 tip, out Quaternion turn);
+		Vector3 bowl = tip + turn * (Vector3.up * BowlAt - spoonHollow * BowlDeep) * (spoonLength * s), off = (bowl - soupAt) / s;
+		float level = (turn * spoonHollow).y;
+		switch (scoop.Tick(Flat(off) < soupWide * 1.1f, off.y, level, potStir.Round, Time.unscaledTime))
+		{
+			case ScoopRule.Event.Catch:
+				ScoopCatch(h, off, level, turn);
+				break;
+			case ScoopRule.Event.Left:
+				ScoopOut(h);
+				break;
+			case ScoopRule.Event.Dipped:
+			case ScoopRule.Event.Tipped:
+				if (!scoop.Away)
+				{
+					ScoopFloat();
+					break;
+				}
+				CrateHold g = scoopHold;
+				Vector3 slide = turn * spoonHollow;
+				slide.y = 0f;
+				ScoopLost();
+				CrateLeave(h, g, slide * 0.25f);
+				break;
+		}
+	}
+
+	private static void ScoopCatch(Hand h, Vector3 at, float level, Quaternion turn)
+	{
+		if (!CrateReady)
+		{
+			return;
+		}
+		PotSpot best = null;
+		float near = Mathf.Clamp(Plugin.PotScoopWithin.Value, 0.01f, 0.3f);
+		foreach (PotSpot x in potSpots)
+		{
+			float d = (x.P - new Vector2(at.x, at.z)).magnitude;
+			if (d < near && !Gone(x.T) && crate.Exists(c => c.Id == x.Id))
+			{
+				near = d;
+				best = x;
+			}
+		}
+		if (best == null)
+		{
+			return;
+		}
+		scoop.Got(level);
+		scoopSpot = best;
+		scoopTurn = Quaternion.Inverse(turn) * best.T.rotation;
+		Controls.Haptic(h, 0.35f, 0.03f);
+		Plugin.L.LogInfo("Cooking: the spoon lifts " + NameOf(best.Id) + ", " + near.ToString("F2") + " m beside its bowl, level " + level.ToString("F2"));
+	}
+
+	// still in the pot: it floats again, from where it is
+	private static void ScoopFloat()
+	{
+		PotSpot x = scoopSpot;
+		ScoopLost();
+		if (x == null || Gone(x.T))
+		{
+			return;
+		}
+		Vector3 off = (x.T.position - soupAt) / VRRig.S;
+		x.P = Vector2.ClampMagnitude(new Vector2(off.x, off.z), Mathf.Max(0f, soupWide - x.R));
+		x.V = Vector2.zero;
+		x.Y = off.y;
+		x.Vy = 0f;
+		x.From = x.T.rotation;
+		x.FromAt = Time.unscaledTime;
+	}
+
+	// out of the pot, as TakeOutOfPot does for a hand
+	private static void ScoopOut(Hand h)
+	{
+		PotSpot x = scoopSpot;
+		CrateItem home = crate.Find(c => c.Id == x.Id);
+		if (home == null || !TakeOut(x.Id))
+		{
+			PotNo(h, "Can't be taken out");
+			ScoopFloat();
+			return;
+		}
+		int k = potCame.FindIndex(c => c.Id == x.Id);
+		if (k >= 0)
+		{
+			potCame.RemoveAt(k);
+		}
+		potSpots.Remove(x);
+		CrateBody b = CrateNew(home, Vector3.zero, Quaternion.identity);
+		if (b == null)
+		{
+			// (it is out all the same: one more to take from the crate)
+			Destroy(x.T);
+			ScoopLost();
+			CrateCount();
+			return;
+		}
+		crateBodies.Remove(b);
+		b.T.SetParent(null, true);
+		b.T.SetPositionAndRotation(x.T.position, x.T.rotation);
+		float small = floatSize / crateItemSize;
+		b.T.localScale = Vector3.one * (VRRig.S * small);
+		b.T.gameObject.SetActive(true);
+		scoopHold = new CrateHold { Of = home, H = h, T = b.T, Small = small };
+		scoopSpot = new PotSpot { Id = x.Id, T = b.T, R = x.R, High = x.High };
+		Destroy(x.T);
+		CrateCount();
+	}
+
+	// the other hand takes it off the spoon
+	private static void ScoopTake(Hand h)
+	{
+		CrateHold g = scoopHold;
+		ScoopLost();
+		g.H = h;
+		g.At = Time.unscaledTime;
+		g.From = g.T.position;
+		g.Turn = Quaternion.Inverse(HandT(h).rotation) * g.T.rotation;
+		g.Hold = FindHold(g.T, g.T.Find("Model"), Quaternion.Inverse(g.T.rotation) * PalmOut(h, out _));
+		g.Grow = g.Small;
+		g.Small = 1f;
+		crateHeld[(int)h] = g;
+		cratePointed[(int)h] = null;
+		CrateCount();
+		Controls.Haptic(h, 0.3f, 0.03f);
+		Plugin.L.LogInfo("Cooking: took " + NameOf(g.Of.Id) + " off the spoon with the " + (h == Hand.Main ? "main" : "off") + " hand");
+	}
+
+	// the spoon is let go: back into the pot
+	private static void ScoopBack()
+	{
+		if (!scoop.Loaded)
+		{
+			scoop.Empty();
+			return;
+		}
+		if (!scoop.Away)
+		{
+			ScoopFloat();
+			return;
+		}
+		CrateHold g = scoopHold;
+		ScoopLost();
+		CrateLeave(g.H, g, Vector3.up * 1.5f, true);
+	}
+
+	// nothing on the spoon any more; what was there is the caller's
+	private static void ScoopLost()
+	{
+		scoop.Empty();
+		scoopSpot = null;
+		scoopHold = null;
+	}
+
+	// gone at once
+	private static void ScoopForget()
+	{
+		Destroy(scoopHold?.T);
+		bool some = scoopHold != null;
+		ScoopLost();
+		if (some)
+		{
+			CrateCount();
+		}
+	}
+
+	// just before drawing, once the spoon is at its place: it rides in the bowl, a little behind
+	private static void ScoopPlace()
+	{
+		for (int i = scoopGrows.Count - 1; i >= 0; i--)
+		{
+			var (t, from, at) = scoopGrows[i];
+			float e = Mathf.Clamp01((Time.unscaledTime - at) / 0.25f);
+			if (!Gone(t) && t.parent == crateRoot)
+			{
+				t.localScale = Vector3.one * Mathf.Lerp(from, 1f, e);
+			}
+			if (e >= 1f || Gone(t) || t.parent != crateRoot)
+			{
+				scoopGrows.RemoveAt(i);
+			}
+		}
+		if (!scoop.Loaded || scoopSpot == null || Gone(scoopSpot.T) || Gone(spoon))
+		{
+			return;
+		}
+		float s = VRRig.S, k = 1f - Mathf.Exp(-30f * Mathf.Min(Time.unscaledDeltaTime, 0.05f));
+		Vector3 to = spoon.position + spoon.rotation * (Vector3.up * (BowlAt * spoonLength) + spoonHollow * (scoopSpot.High * 0.45f - BowlDeep * spoonLength)) * s;
+		scoopSpot.T.SetPositionAndRotation(Vector3.Lerp(scoopSpot.T.position, to, k), Quaternion.Slerp(scoopSpot.T.rotation, spoon.rotation * scoopTurn, k));
+		scoopSpot.T.localScale = Vector3.one * (scoopHold != null ? s * scoopHold.Small : s);
+	}
+}

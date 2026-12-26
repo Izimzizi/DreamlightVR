@@ -31,36 +31,28 @@ internal sealed class CloudShape
 		// how much larger its parts are than the least (1), and so how few
 		public float Part;
 		public int Seed;
-		// the pot's axis, and where your eyes may be
+		// the pot's axis
 		public bool HasPot;
 		public float PotX, PotZ;
-		public Vector3[] Eyes;
-		// what must stay free to see
-		public Vector3[] Free;
-		// a box standing on the underside that you look into: half as wide and deep, how high (0: none)
+		// a box standing on the underside, open above: half as wide and deep, how high, its boards (height 0: none). None of the
+		// cloud shows inside it. Else the thing is flat, and none of the cloud comes up through its underside's plane
 		public Vector3 Box;
+		public float Board;
 
 		public bool Near(Plan o)
 		{
-			bool same = Seed == o.Seed && HasPot == o.HasPot && Eyes?.Length == o.Eyes?.Length && Free?.Length == o.Free?.Length
+			return Seed == o.Seed && HasPot == o.HasPot
 				&& Close(Wide, o.Wide, 0.004f) && Close(Deep, o.Deep, 0.004f) && Close(Lift, o.Lift, 0.004f) && Close(Lean, o.Lean, 0.01f) && Close(Much, o.Much, 0.001f) && Close(Part, o.Part, 0.001f)
 				&& Close(PotX, o.PotX, 0.03f) && Close(PotZ, o.PotZ, 0.03f);
-			for (int i = 0; same && Eyes != null && i < Eyes.Length; i++)
-			{
-				same = Close(Eyes[i].x, o.Eyes[i].x, 0.05f) && Close(Eyes[i].y, o.Eyes[i].y, 0.05f) && Close(Eyes[i].z, o.Eyes[i].z, 0.05f);
-			}
-			return same;
 		}
 
 		private static bool Close(float a, float b, float by) => MathF.Abs(a - b) <= by;
 	}
 
 	public const int Tile = 256, Side = 2 * Tile;
-	private const float Tau = 2f * MathF.PI, Grown = 1.32f, Apart = 0.04f;
+	private const float Tau = 2f * MathF.PI, Grown = 1.32f, Apart = 0.04f, Seen = 0.93f;
 
 	public readonly Puff[] Puffs;
-	/// <summary>How many puffs had to give way to the view, and how many still are in it.</summary>
-	public readonly int Moved, InView;
 	// back to front, and how far each is
 	public readonly int[] Order;
 	private readonly float[] far;
@@ -158,11 +150,10 @@ internal sealed class CloudShape
 				p.Y -= o.Front * Smooth(b * 0.3f, b, p.Z);
 			}
 			p.Z = -p.Z;
-			PotFree(ref p, o);
-			if (Hides(p, o))
+			for (int k = 0; k < 4; k++)
 			{
-				Moved++;
-				InView += GiveWay(ref p, o) ? 0 : 1;
+				PotFree(ref p, o);
+				Below(ref p, o);
 			}
 			p.ToX = p.X;
 			p.ToY = p.Y;
@@ -174,20 +165,6 @@ internal sealed class CloudShape
 		{
 			Order[i] = i;
 		}
-	}
-
-	/// <summary>Points all over a flat area that must stay free to see: x0 to x1, z0 to z1, `up` over the underside, leaning.</summary>
-	public static Vector3[] FreeOn(float x0, float x1, float z0, float z1, float up, float lean)
-	{
-		const int nx = 11, nz = 7;
-		var l = new Vector3[nx * nz];
-		float s = MathF.Sin(lean), c = MathF.Cos(lean);
-		for (int i = 0; i < l.Length; i++)
-		{
-			float x = Mix(x0, x1, i % nx / (nx - 1f)), z = Mix(z0, z1, i / nx / (nz - 1f));
-			l[i] = new Vector3(x, z * s + up * c, z * c - up * s);
-		}
-		return l;
 	}
 
 	// the pot stays free: straight away from it
@@ -205,80 +182,22 @@ internal sealed class CloudShape
 		}
 	}
 
-	// it is between an eye and something that must stay free (as it is drawn: flat, turned to the eye)
-	private static bool Hides(in Puff p, in Plan o)
+	// Seen from wherever: a puff is a flat picture turned to the eye, so it is taken as a ball. Wholly under the thing's plane
+	// it is never before what lies on it; wholly under the box's rim it is never before the box's opening
+	private static void Below(ref Puff p, in Plan o)
 	{
-		if (o.Eyes == null || o.Free == null)
+		float ball = p.Size * Grown * Seen + 0.008f;
+		if (o.Box.y > 0f)
 		{
-			return false;
+			p.Y = MathF.Min(p.Y, o.Box.y - ball);
+			return;
 		}
-		float reach = p.Size * Grown * 0.93f + 0.02f;
-		reach *= reach;
-		foreach (Vector3 e in o.Eyes)
+		float s = MathF.Sin(o.Lean), c = MathF.Cos(o.Lean), over = p.Y * c - p.Z * s + ball;
+		if (over > 0f)
 		{
-			float cx = p.X - e.x, cy = p.Y - e.y, cz = p.Z - e.z, cc = cx * cx + cy * cy + cz * cz;
-			foreach (Vector3 f in o.Free)
-			{
-				float fx = f.x - e.x, fy = f.y - e.y, fz = f.z - e.z, t = fx * cx + fy * cy + fz * cz;
-				if (t <= cc)
-				{
-					// (the thing itself is in front of it)
-					continue;
-				}
-				t = cc / t;
-				float qx = fx * t - cx, qy = fy * t - cy, qz = fz * t - cz;
-				if (qx * qx + qy * qy + qz * qz < reach)
-				{
-					return true;
-				}
-				if (o.Box.y <= 0f)
-				{
-					continue;
-				}
-				// the same way further on, down to the bottom of the box: is it in there over what lies in it?
-				float gx = fx, gy = -e.y + 0.03f, gz = fz;
-				t = gx * cx + gy * cy + gz * cz;
-				if (t <= cc)
-				{
-					continue;
-				}
-				t = cc / t;
-				qx = gx * t;
-				qy = gy * t;
-				qz = gz * t;
-				if (MathF.Abs(e.x + qx) < o.Box.x && MathF.Abs(e.z + qz) < o.Box.z && e.y + qy > 0f && e.y + qy < o.Box.y
-					&& (qx - cx) * (qx - cx) + (qy - cy) * (qy - cy) + (qz - cz) * (qz - cz) < reach)
-				{
-					return true;
-				}
-			}
+			p.Y -= over * c;
+			p.Z += over * s;
 		}
-		return false;
-	}
-
-	// the shortest way out of the view: down, outward, or both
-	private static bool GiveWay(ref Puff p, in Plan o)
-	{
-		float d = MathF.Sqrt(p.X * p.X + p.Z * p.Z), ox = d > 1e-3f ? p.X / d : 0f, oz = d > 1e-3f ? p.Z / d : -1f;
-		for (int i = 1; i <= 30; i++)
-		{
-			float by = i * 0.01f;
-			for (int way = 0; way < 3; way++)
-			{
-				float down = way == 0 ? 1f : way == 1 ? 0.75f : 0f, side = way == 0 ? 0f : way == 1 ? 0.65f : 1f;
-				Puff q = p;
-				q.Y -= by * down;
-				q.X += ox * by * side;
-				q.Z += oz * by * side;
-				PotFree(ref q, o);
-				if (!Hides(q, o))
-				{
-					p = q;
-					return true;
-				}
-			}
-		}
-		return false;
 	}
 
 	/// <summary>The same cloud made anew (another size, your eyes elsewhere): its puffs glide to their new places.</summary>
@@ -365,6 +284,104 @@ internal sealed class CloudShape
 			near[i] = n;
 		}
 		return faded;
+	}
+
+	// ---- what is drawn of them: all but what is inside the box
+
+	/// <summary>Room for this many corners and three times as many triangle corners (Draw).</summary>
+	public int Room(in Plan o) => Puffs.Length * (o.Box.y > 0f ? 24 : 4);
+
+	private readonly float[] poly = new float[16 * 5], inner = new float[16 * 5], outer = new float[16 * 5];
+
+	/// <summary>The puffs back to front out of their corners (four each, by puff): places v, picture uv and colour c for up to `room`
+	/// corners, tri for three times as many. What is inside the box is cut away along the middle of its boards. Returns how many
+	/// corners are used; the rest of tri draws nothing.</summary>
+	public unsafe int Draw(float* corners, Color[] tint, float[] near, in Plan o, float* v, float* uv, Color* c, int* tri, int room)
+	{
+		int used = 0, tris = 0, most = room * 3;
+		float bx = o.Box.x - o.Board * 0.5f, bz = o.Box.z - o.Board * 0.5f, by = o.Board * 0.5f;
+		void Give(float[] from, int n, Color col)
+		{
+			if (n < 3 || used + n > room || tris + (n - 2) * 3 > most)
+			{
+				return;
+			}
+			for (int k = 0; k < n; k++)
+			{
+				int at = (used + k) * 3, to = (used + k) * 2;
+				v[at] = from[k * 5];
+				v[at + 1] = from[k * 5 + 1];
+				v[at + 2] = from[k * 5 + 2];
+				uv[to] = from[k * 5 + 3];
+				uv[to + 1] = from[k * 5 + 4];
+				c[used + k] = col;
+			}
+			for (int k = 2; k < n; k++)
+			{
+				tri[tris++] = used;
+				tri[tris++] = used + k - 1;
+				tri[tris++] = used + k;
+			}
+			used += n;
+		}
+		foreach (int i in Order)
+		{
+			Color col = tint[i];
+			col.a *= near[i];
+			Where(Puffs[i], out float u0, out float u1, out float v0, out float v1);
+			float loX = float.MaxValue, loZ = float.MaxValue, hiX = float.MinValue, hiY = float.MinValue, hiZ = float.MinValue;
+			for (int k = 0; k < 4; k++)
+			{
+				float x = corners[i * 12 + k * 3], y = corners[i * 12 + k * 3 + 1], z = corners[i * 12 + k * 3 + 2];
+				poly[k * 5] = x;
+				poly[k * 5 + 1] = y;
+				poly[k * 5 + 2] = z;
+				poly[k * 5 + 3] = k == 0 || k == 3 ? u0 : u1;
+				poly[k * 5 + 4] = k < 2 ? v0 : v1;
+				loX = MathF.Min(loX, x);
+				loZ = MathF.Min(loZ, z);
+				hiX = MathF.Max(hiX, x);
+				hiY = MathF.Max(hiY, y);
+				hiZ = MathF.Max(hiZ, z);
+			}
+			if (o.Box.y <= 0f || loX >= bx || hiX <= -bx || loZ >= bz || hiZ <= -bz || hiY <= by)
+			{
+				Give(poly, 4, col);
+				continue;
+			}
+			int left = 4;
+			for (int side = 0; side < 5 && left >= 3; side++)
+			{
+				// (how far outside of this side)
+				float Off(int k) => side == 0 ? poly[k * 5] - bx : side == 1 ? -poly[k * 5] - bx : side == 2 ? poly[k * 5 + 2] - bz : side == 3 ? -poly[k * 5 + 2] - bz : by - poly[k * 5 + 1];
+				int ins = 0, outs = 0;
+				for (int k = 0; k < left; k++)
+				{
+					int next = (k + 1) % left;
+					float a = Off(k), b = Off(next);
+					Array.Copy(poly, k * 5, a > 0f ? outer : inner, (a > 0f ? outs++ : ins++) * 5, 5);
+					if (a > 0f == b > 0f)
+					{
+						continue;
+					}
+					float t = a / (a - b);
+					for (int q = 0; q < 5; q++)
+					{
+						inner[ins * 5 + q] = outer[outs * 5 + q] = Mix(poly[k * 5 + q], poly[next * 5 + q], t);
+					}
+					ins++;
+					outs++;
+				}
+				Give(outer, outs, col);
+				Array.Copy(inner, poly, ins * 5);
+				left = ins;
+			}
+		}
+		while (tris < most)
+		{
+			tri[tris++] = 0;
+		}
+		return used;
 	}
 
 	/// <summary>A puff's corners in the picture: left, right, bottom, top.</summary>

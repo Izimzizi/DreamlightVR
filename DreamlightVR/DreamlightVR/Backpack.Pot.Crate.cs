@@ -58,7 +58,8 @@ internal static partial class Backpack
 		public Quaternion Turn;
 		public Vector3 From;
 		public Quaternion FromTurn;
-		public float At, BackAt = -1f, Grow = 1f;
+		// Small: off the spoon, as large as it floated; it grows in the crate
+		public float At, BackAt = -1f, Grow = 1f, Small = 1f;
 		// let go while the VR settings were open: not into the pot
 		public bool Paused;
 	}
@@ -132,7 +133,7 @@ internal static partial class Backpack
 			crateMadeAt = Time.unscaledTime;
 			crateLookAt = 0f;
 		}
-		if (crateStep != CrateStep.Want && !crateAs.Equals(CrateAsked) && crateHeld[0] == null && crateHeld[1] == null && crateBack.Count == 0)
+		if (crateStep != CrateStep.Want && !crateAs.Equals(CrateAsked) && crateHeld[0] == null && crateHeld[1] == null && scoopHold == null && crateBack.Count == 0)
 		{
 			CrateForget();
 		}
@@ -418,6 +419,7 @@ internal static partial class Backpack
 		{
 			n -= c != null && c.Of.Id == id ? 1 : 0;
 		}
+		n -= scoopHold != null && scoopHold.Of.Id == id ? 1 : 0;
 		foreach (CrateHold c in crateBack)
 		{
 			n -= c.Of.Id == id ? 1 : 0;
@@ -871,11 +873,17 @@ internal static partial class Backpack
 	private static void CrateLetGo(Hand h, CrateHold g)
 	{
 		crateHeld[(int)h] = null;
+		CrateLeave(h, g, HandVelocity(h));
+	}
+
+	// out of a hand or off the spoon, at that speed (real metres): into the pot (inPot: from wherever it is), the crate, or back
+	private static void CrateLeave(Hand h, CrateHold g, Vector3 v, bool inPot = false)
+	{
 		CrateCount();
 		RollHandOff(h);
-		Vector3 v = HandVelocity(h);
 		string how = "back to the crate";
-		if (!g.Paused && !Gone(g.T) && PotCatches(g.T.position, v, out float time))
+		float time = 0.45f;
+		if (!g.Paused && !Gone(g.T) && (inPot || PotCatches(g.T.position, v, out time)))
 		{
 			bool room = potIn.Count + potDrops.Count < PotMost;
 			// (the last one may have gone in from the bag meanwhile)
@@ -921,7 +929,11 @@ internal static partial class Backpack
 			return;
 		}
 		g.T.SetParent(crateRoot, true);
-		g.T.localScale = Vector3.one;
+		g.T.localScale = Vector3.one * g.Small;
+		if (g.Small != 1f)
+		{
+			scoopGrows.Add((g.T, g.Small, Time.unscaledTime));
+		}
 		var body = new CrateBody { Of = g.Of, T = g.T };
 		crateBodies.Add(body);
 		if (crateAs.Roll)
@@ -1005,10 +1017,12 @@ internal static partial class Backpack
 			// rolling: to just over the rim, from where it falls in
 			Vector3 to = crateAs.Roll ? new Vector3(g.Of.Home.x, crateItemSize * 0.6f, g.Of.Home.z) : g.Of.Home;
 			float e = t * t * (3f - 2f * t);
+			g.T.localScale = Vector3.one * (s * Mathf.Lerp(g.Small, 1f, e));
 			g.T.SetPositionAndRotation(Vector3.Lerp(g.From, crateRoot.TransformPoint(to), e) + Vector3.up * (Mathf.Sin(t * Mathf.PI) * 0.08f * s), Quaternion.Slerp(g.FromTurn, crateRoot.rotation * g.Of.Lies, e));
 			if (t >= 1f)
 			{
 				crateBack.RemoveAt(i);
+				g.Small = 1f;
 				CrateLand(g, Vector3.zero);
 			}
 		}
@@ -1048,6 +1062,7 @@ internal static partial class Backpack
 	// what is in a hand or flying: gone at once (a pop-up of the game, the end)
 	private static void CrateDrop()
 	{
+		ScoopForget();
 		for (int i = 0; i < 2; i++)
 		{
 			Destroy(crateHeld[i]?.T);

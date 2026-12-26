@@ -15,7 +15,8 @@ namespace DreamlightVR;
 //
 //  - Drawn with the tool wheel cloud's shader and our picture: it fades softly where something solid is right behind. Else with
 //    a plain one, which cuts there. Each draws one test puff first and is only used when that is right.
-//  - No puff is between you, where the game stands you, and the pages, the tabs or the crate's opening; none is at the pot.
+//  - From wherever you look: none of it comes up through the book's cover, stands before its pages or is inside the crate (cut
+//    away along the middle of its boards); none is at the pot.
 //  - As bright as white paper is at that place (never below CloudGlow: it is a magic cloud), times [UI] PotCloudBright.
 //  - [UI] PotCloudAmount: how far out and how thick it is (0: none); PotCloudParts: how few and large its
 //    parts are, the whole as large as before. [UI] PotHover: how much both bob (0: still). A hand near
@@ -36,10 +37,13 @@ internal static partial class Backpack
 		public Task<CloudShape> Making;
 		public CloudShape.Plan Asked;
 		public Il2CppStructArray<Vector3> V;
+		public Il2CppStructArray<Vector2> Uv;
 		public Il2CppStructArray<Color> C;
 		public Il2CppStructArray<int> Tri;
 		public Color[] Tint;
-		public float[] Near;
+		public int Used;
+		// four corners of each puff, and its fading right before the eye
+		public float[] Quads, Near;
 		// grown 0 to 1, the height it grows from, over the underside of its thing
 		public float Grown, Middle;
 	}
@@ -122,24 +126,24 @@ internal static partial class Backpack
 		if (crateOn)
 		{
 			// (it grows out from under it: from its middle it would show among what lies in it)
+			float board = 0.02f;
 			Vector3 lo = Vector3.positiveInfinity, hi = Vector3.negativeInfinity;
 			foreach (CrateBox b in crateBoxes)
 			{
 				var half = new Vector3(b.W * 0.5f + b.Wall, 0f, b.D * 0.5f + b.Wall);
 				lo = Vector3.Min(lo, b.Rim - Vector3.up * (b.Deep + CrateUnder(b)) - half);
 				hi = Vector3.Max(hi, b.Rim + half);
+				board = Mathf.Min(board, Mathf.Min(b.Wall, CrateUnder(b)));
 			}
 			Vector3 size = hi - lo;
-			var o = new CloudShape.Plan { Wide = size.x + 0.01f, Deep = size.z + 0.01f, Lift = Mathf.Min(0.17f, size.y * 0.65f), Much = much, Part = part, Box = new Vector3(size.x * 0.5f, size.y, size.z * 0.5f), Seed = 5 };
-			CloudFrame(ref crateCloud, crateRoot, new Vector3((lo.x + hi.x) * 0.5f, lo.y, (lo.z + hi.z) * 0.5f), -0.1f, o,
-				new Vector4(-size.x * 0.5f, size.x * 0.5f, -size.z * 0.5f, size.z * 0.5f), size.y);
+			var o = new CloudShape.Plan { Wide = size.x + 0.01f, Deep = size.z + 0.01f, Lift = Mathf.Min(0.17f, size.y * 0.65f), Much = much, Part = part, Box = new Vector3(size.x * 0.5f, size.y, size.z * 0.5f), Board = board, Seed = 5 };
+			CloudFrame(ref crateCloud, crateRoot, new Vector3((lo.x + hi.x) * 0.5f, lo.y, (lo.z + hi.z) * 0.5f), -0.1f, o);
 		}
 		if (bookOn)
 		{
 			float k = BookScale, lean = Mathf.Clamp(Plugin.PotBookTilt.Value, 0f, 85f) * Mathf.Deg2Rad, x = BookShape.Wide * 0.5f * k, z = BookShape.High * 0.5f * k;
 			var o = new CloudShape.Plan { Wide = 2f * x + 0.02f, Deep = Mathf.Max(0.05f, 2f * z * Mathf.Cos(lean)), Lift = 0.09f, Front = 0.07f, Lean = lean, Much = much, Part = part, Seed = 8 };
-			// (a little more than the pages: their edges are where a hand takes them)
-			CloudFrame(ref bookCloud, book.Root, Vector3.zero, 0f, o, new Vector4(-x - 0.025f, x + BookShape.TabOut * k + 0.015f, -z - 0.02f, z + 0.01f), 0.024f * k);
+			CloudFrame(ref bookCloud, book.Root, Vector3.zero, 0f, o);
 		}
 		double ms = w.Elapsed.TotalMilliseconds;
 		cloudMs += ms;
@@ -167,10 +171,9 @@ internal static partial class Backpack
 			+ " frames; light " + cloudLight.ToString("F2") + "; " + (cloudWay == 0 ? "the game's soft shader" : "the plain shader") + ", depth picture " + (depth == null ? "none" : depth.name + " " + depth.width + "x" + depth.height));
 	}
 
-	private static string CloudSays(Cushion c) => c?.Shape == null ? "none" : c.Shape.Puffs.Length + " puffs (" + c.Shape.Moved + " moved out of the view, " + c.Shape.InView + " still in it)";
+	private static string CloudSays(Cushion c) => c?.Shape == null ? "none" : c.Shape.Puffs.Length + " puffs, " + c.Used + " corners of " + c.V.Length;
 
-	// free: the flat area over the thing that must stay free to see (x from, to, z from, to), `up` over its underside
-	private static void CloudFrame(ref Cushion c, Transform under, Vector3 at, float middle, CloudShape.Plan o, Vector4 free, float up)
+	private static void CloudFrame(ref Cushion c, Transform under, Vector3 at, float middle, CloudShape.Plan o)
 	{
 		if (c == null || Gone(c.T))
 		{
@@ -180,7 +183,7 @@ internal static partial class Backpack
 		}
 		c.T.localPosition = at;
 		c.Middle = middle;
-		if (CloudPlan(c, o, free, up) is CloudShape other)
+		if (CloudPlan(c, o) is CloudShape other)
 		{
 			// (another number of parts: this one shrinks away while that one grows)
 			var next = new Cushion { T = new GameObject("VR_Cloud").transform, Shape = other, Plan = c.Plan, Middle = middle };
@@ -198,9 +201,9 @@ internal static partial class Backpack
 		CloudDraw(c);
 	}
 
-	// made on another thread; made anew when its thing or your place has changed, its puffs then glide
+	// made on another thread; made anew when its thing has changed, its puffs then glide
 	// (returned instead of taken over when it has another number of puffs)
-	private static CloudShape CloudPlan(Cushion c, CloudShape.Plan o, Vector4 free, float up)
+	private static CloudShape CloudPlan(Cushion c, CloudShape.Plan o)
 	{
 		if (c.Making != null)
 		{
@@ -223,15 +226,10 @@ internal static partial class Backpack
 		o.HasPot = true;
 		o.PotX = pot.x;
 		o.PotZ = pot.z;
-		// your eyes over the spot where the game stands you, and a little to each side
-		var eye = new Vector3(crateFrom.x, VRRig.I.Head.position.y, crateFrom.z);
-		Vector3 side = Vector3.Cross(Vector3.up, crateWay) * (0.2f * VRRig.S);
-		o.Eyes = new[] { c.T.InverseTransformPoint(eye), c.T.InverseTransformPoint(eye - side), c.T.InverseTransformPoint(eye + side) };
 		if (c.Shape != null && o.Near(c.Plan))
 		{
 			return null;
 		}
-		o.Free = CloudShape.FreeOn(free.x, free.y, free.z, free.w, up, o.Lean);
 		c.Asked = o;
 		c.Making = Task.Run(() => new CloudShape(o));
 		return null;
@@ -246,29 +244,23 @@ internal static partial class Backpack
 		{
 			c.M = new Mesh { name = "VR_Cloud" };
 			c.M.MarkDynamic();
-			c.V = new Il2CppStructArray<Vector3>(n * 4);
-			c.C = new Il2CppStructArray<Color>(n * 4);
-			c.Tri = new Il2CppStructArray<int>(n * 6);
+			int room = c.Shape.Room(c.Plan);
+			c.V = new Il2CppStructArray<Vector3>(room);
+			c.Uv = new Il2CppStructArray<Vector2>(room);
+			c.C = new Il2CppStructArray<Color>(room);
+			c.Tri = new Il2CppStructArray<int>(room * 3);
+			c.Quads = new float[n * 12];
 			c.Tint = new Color[n];
 			c.Near = new float[n];
 			c.M.vertices = c.V;
-			var normals = new Vector3[n * 4];
+			var normals = new Vector3[room];
 			Array.Fill(normals, Vector3.back);
 			c.M.normals = normals;
 		}
-		var uv = new Vector2[n * 4];
 		for (int i = 0; i < n; i++)
 		{
 			c.Tint[i] = CloudShape.Tint(puffs[i]);
-			CloudShape.Where(puffs[i], out float u0, out float u1, out float v0, out float v1);
-			uv[i * 4] = new Vector2(u0, v0);
-			uv[i * 4 + 1] = new Vector2(u1, v0);
-			uv[i * 4 + 2] = new Vector2(u1, v1);
-			uv[i * 4 + 3] = new Vector2(u0, v1);
 		}
-		c.M.uv = uv;
-		CloudColours(c);
-		CloudOrder(c);
 		if (first)
 		{
 			c.T.gameObject.AddComponent<MeshFilter>().sharedMesh = c.M;
@@ -281,50 +273,23 @@ internal static partial class Backpack
 		}
 	}
 
-	private static unsafe void CloudColours(Cushion c)
-	{
-		Color* p = (Color*)(c.C.Pointer + 4 * IntPtr.Size);
-		for (int i = 0; i < c.Tint.Length; i++, p += 4)
-		{
-			Color t = c.Tint[i];
-			t.a *= c.Near[i];
-			p[0] = p[1] = p[2] = p[3] = t;
-		}
-		c.M.colors = c.C;
-	}
-
-	private static unsafe void CloudOrder(Cushion c)
-	{
-		int* p = (int*)(c.Tri.Pointer + 4 * IntPtr.Size);
-		foreach (int i in c.Shape.Order)
-		{
-			int v = i * 4;
-			*p++ = v;
-			*p++ = v + 1;
-			*p++ = v + 2;
-			*p++ = v;
-			*p++ = v + 2;
-			*p++ = v + 3;
-		}
-		c.M.triangles = c.Tri;
-		// (setting them measures the mesh anew, as it was a frame ago)
-		c.M.bounds = new Bounds(Vector3.zero, Vector3.one * 3f);
-	}
-
 	private static unsafe void CloudDraw(Cushion c)
 	{
 		Vector3 eye = c.T.InverseTransformPoint(VRRig.I.Head.position);
 		float g = c.Grown * c.Grown * (3f - 2f * c.Grown);
-		bool faded = c.Shape.Corners((float*)(c.V.Pointer + 4 * IntPtr.Size), c.Near, Time.unscaledTime, Mathf.Min(0.05f, Time.unscaledDeltaTime), eye.x, eye.y, eye.z, c.Middle, g);
+		const int head = 4;
+		fixed (float* q = c.Quads)
+		{
+			c.Shape.Corners(q, c.Near, Time.unscaledTime, Mathf.Min(0.05f, Time.unscaledDeltaTime), eye.x, eye.y, eye.z, c.Middle, g);
+			c.Shape.Sort(eye.x, eye.y, eye.z);
+			c.Used = c.Shape.Draw(q, c.Tint, c.Near, c.Plan, (float*)(c.V.Pointer + head * IntPtr.Size), (float*)(c.Uv.Pointer + head * IntPtr.Size), (Color*)(c.C.Pointer + head * IntPtr.Size), (int*)(c.Tri.Pointer + head * IntPtr.Size), c.V.Length);
+		}
 		c.M.vertices = c.V;
-		if (faded)
-		{
-			CloudColours(c);
-		}
-		if (c.Shape.Sort(eye.x, eye.y, eye.z))
-		{
-			CloudOrder(c);
-		}
+		c.M.uv = c.Uv;
+		c.M.colors = c.C;
+		c.M.triangles = c.Tri;
+		// (setting them measures the mesh anew, unused corners too)
+		c.M.bounds = new Bounds(Vector3.zero, Vector3.one * 3f);
 	}
 
 	// ---- its material

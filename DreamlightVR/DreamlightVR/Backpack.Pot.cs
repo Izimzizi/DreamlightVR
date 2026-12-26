@@ -58,13 +58,12 @@ internal static partial class Backpack
 		public Hand H;
 	}
 
-	private sealed class PotSpot
+	private sealed class PotSpot : PotStir.Bit
 	{
 		public Transform T, Model;
 		public int Id;
-		// floating (Backpack.Pot.Float.cs), real metres from the soup's middle: where, how fast, how far round it reaches
-		public Vector2 P, V;
-		public float Y, Vy, Yaw, R, High = 0.05f, SunkAt, FromAt;
+		// floating (Backpack.Pot.Float.cs; where, how fast and how far round it reaches: PotStir.Bit)
+		public float Y, Vy, High = 0.05f, SunkAt, FromAt;
 		public Quaternion Lies = Quaternion.identity, From = Quaternion.identity;
 		// no model: its name
 		public bool Named;
@@ -80,8 +79,7 @@ internal static partial class Backpack
 	private static readonly List<Canvas> potHidden = new List<Canvas>();
 	private static float potHideAt;
 
-	private static Transform potRoot, potRow, potRingT, potCard;
-	private static MeshRenderer[] potRing;
+	private static Transform potRoot, potRow, potCard;
 	private static readonly List<PotSpot> potSpots = new List<PotSpot>();
 	private static readonly List<PotDrop> potDrops = new List<PotDrop>();
 	private static readonly Dictionary<string, PotLoad> potLoads = new Dictionary<string, PotLoad>();
@@ -310,6 +308,10 @@ internal static partial class Backpack
 				{
 					fillIds.Clear();
 				}
+				else if (name == "scoop")
+				{
+					ScoopForget();
+				}
 				else if (name == "again")
 				{
 					AgainOver();
@@ -396,12 +398,11 @@ internal static partial class Backpack
 		FloatReset();
 		potForm = -2;
 		soupKnown = floatBroken = false;
-		potRing = null;
 		CardClear();
 		Destroy(potRoot);
 		Destroy(potCard);
 		Destroy(spoon);
-		potRoot = potRow = potRingT = potCard = spoon = null;
+		potRoot = potRow = potCard = spoon = null;
 		spoonBuilt = false;
 		spoonHand = -1;
 		spoonSweep = 0f;
@@ -563,6 +564,7 @@ internal static partial class Backpack
 			if (SettingsMenu.Open)
 			{
 				spoonHand = -1;
+				PotPart("scoop", ScoopBack);
 				foreach (CrateHold g in crateHeld)
 				{
 					if (g != null)
@@ -584,6 +586,7 @@ internal static partial class Backpack
 			{
 				return;
 			}
+			PotPart("scoop", ScoopTick);
 			PotGrips();
 			PotPart("crate", CrateTick);
 			PotPart("book", BookTick);
@@ -613,12 +616,10 @@ internal static partial class Backpack
 
 	private static void MakePot()
 	{
-		potRing = null;
 		CardClear();
 		Destroy(potCard);
 		potRoot = NewPart("VR_Pot", null);
 		potRow = NewPart("Slots", potRoot);
-		potRingT = NewPart("Ring", potRoot);
 		potCard = NewPart("VR_PotCard", null);
 		potIn.Clear();
 		potIn.Add(-1);
@@ -1048,7 +1049,7 @@ internal static partial class Backpack
 	private static int PotAt(Hand h, out PotSpot spot)
 	{
 		spot = null;
-		if (!PotFree(h))
+		if (!PotFree(h) || Stirs(h))
 		{
 			return 0;
 		}
@@ -1066,7 +1067,7 @@ internal static partial class Backpack
 		if (Floats)
 		{
 			spot = FloatAt(p, out best);
-			if (spot != null && !Gone(spoon) && SpoonFrom(p) < Mathf.Min(best, 0.08f * s))
+			if (spot != null && spoonHand < 0 && !Gone(spoon) && SpoonFrom(p) < Mathf.Min(best, 0.08f * s))
 			{
 				// (the spoon's handle is nearer)
 				spot = null;
@@ -1161,6 +1162,15 @@ internal static partial class Backpack
 
 	private static void TakeOutOfPot(Hand h, PotSpot spot)
 	{
+		if (spot == scoopSpot)
+		{
+			if (scoop.Away)
+			{
+				ScoopTake(h);
+				return;
+			}
+			ScoopLost();
+		}
 		if (!TakeOut(spot.Id))
 		{
 			PotNo(h, "Can't be taken out");
@@ -1285,10 +1295,10 @@ internal static partial class Backpack
 			potRoot.SetPositionAndRotation(PotCentre, Quaternion.LookRotation(potWay, Vector3.up));
 			potRoot.localScale = Vector3.one * s;
 			potRow.localPosition = Vector3.up * Plugin.PotSlotsUp.Value;
-			potRingT.localPosition = Vector3.up * 0.1f;
 			PotPart("card", CardPlace);
 			potPlaced++;
 			PotPart("spoon", SpoonPlace);
+			PotPart("scoop", ScoopPlace);
 			PotPart("floating", FloatFrame);
 			PotPart("crate", CratePlace);
 			PotPart("book", BookPlace);

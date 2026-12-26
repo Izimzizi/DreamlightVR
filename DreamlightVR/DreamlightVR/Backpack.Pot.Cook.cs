@@ -29,7 +29,6 @@ internal static partial class Backpack
 		if (spoonHand < 0)
 		{
 			spoonSweep = Mathf.MoveTowards(spoonSweep, 0f, Time.unscaledDeltaTime * 720f);
-			DotRing(ref potRing, potRingT, SweepPart(), 0.14f);
 			return;
 		}
 		Hand h = (Hand)spoonHand;
@@ -46,6 +45,8 @@ internal static partial class Backpack
 		var d = potStall.CookingDragAndDropSettings;
 		// stirring: the bowl inside the pot's opening and in the soup, going round
 		bool dips = Flat(at - c) < d.inRadius * 1.2f && at.y < c.y + 0.02f * VRRig.S && at.y > c.y - 0.4f * VRRig.S;
+		// (not with something lying on it)
+		dips &= !scoop.Loaded;
 		if (dips != spoonIn)
 		{
 			spoonIn = dips;
@@ -54,7 +55,6 @@ internal static partial class Backpack
 		}
 		if (!dips || Cooking)
 		{
-			DotRing(ref potRing, potRingT, SweepPart(), 0.14f);
 			return;
 		}
 		// (over the very middle the angle means nothing)
@@ -66,7 +66,6 @@ internal static partial class Backpack
 			spoonTick = spoonSweep;
 			Controls.Haptic(h, 0.15f + 0.35f * SweepPart(), 0.02f);
 		}
-		DotRing(ref potRing, potRingT, SweepPart(), 0.14f);
 		if (SweepPart() >= 1f)
 		{
 			// (it stays in the hand)
@@ -97,9 +96,12 @@ internal static partial class Backpack
 			Vector3 handle = m.InverseTransformDirection(mesh.GetChild(0).TransformDirection(Vector3.forward));
 			m.localRotation = Quaternion.FromToRotation(handle, Vector3.up);
 			m.localPosition = Vector3.up * (size * 0.5f);
+			// (its hollow is open towards the mesh's +y)
+			spoonHollow = m.localRotation * m.InverseTransformDirection(mesh.GetChild(0).TransformDirection(Vector3.up));
 		}
 		else
 		{
+			spoonHollow = Vector3.forward;
 			Material wood = Util.MakeUnlitMaterial(new Color(0.55f, 0.36f, 0.2f), 2450);
 			WoodPart(PrimitiveType.Cylinder, new Vector3(0f, size * 0.55f, 0f), new Vector3(0.014f, size * 0.45f, 0.014f), wood);
 			WoodPart(PrimitiveType.Sphere, new Vector3(0f, 0.03f, 0f), new Vector3(0.05f, 0.07f, 0.018f), wood);
@@ -143,6 +145,8 @@ internal static partial class Backpack
 			Vector3 round = Quaternion.Euler(0f, spoonAngle, 0f) * Vector3.forward;
 			bowl = PotCentre + round * (potStall.CookingDragAndDropSettings.inRadius * 0.45f) + Vector3.down * (0.06f * VRRig.S);
 			turn = Quaternion.AngleAxis(Plugin.PotSpoonLean.Value, Vector3.Cross(Vector3.up, round));
+			// (its hollow inwards: with the handle lowered it faces up)
+			turn *= Quaternion.AngleAxis(Vector3.SignedAngle(spoonHollow, Vector3.ProjectOnPlane(Quaternion.Inverse(turn) * -round, Vector3.up), Vector3.up), Vector3.up);
 		}
 		if (spoonMoveAt >= 0f)
 		{

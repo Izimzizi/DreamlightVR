@@ -152,6 +152,10 @@ internal static partial class Backpack
 					Less(c.Of.Id, 1);
 				}
 			}
+			if (scoopHold != null)
+			{
+				Less(scoopHold.Of.Id, 1);
+			}
 			foreach (Held hd in held)
 			{
 				if (hd != null)
