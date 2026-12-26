@@ -394,8 +394,10 @@ outside the game); `PotCloudAmount` (0: none), `PotCloudBright`, `PotHover` (0: 
 - Its look is that effect's: pinks, violets and blues in soft patches (the puffs' own colours); the picture, painted once
   on another thread, holds only light and shade.
 - Its material is a copy of the effect's (`VFX/ase_vfx_unlit`) with `_ALPHASOFTPARTICLESONOFF_ON`: alpha times the distance to the
-  solid thing behind over `_SoftParticles_Intensity`. The shader takes its alpha from the picture's brightness (`_AlphaMap`). Without
-  it: Sprites/Default, which cuts. Vertex colours are linear. Queue 3000, no depth written.
+  solid thing behind over `_SoftParticles_Intensity`. The shader takes its alpha from the picture's brightness (`_AlphaMap`). The
+  effect's sparkles have the same shader with an adding blend (`_Src` 1), so the blend and all else is set by us. The other
+  way (`PotCloudDraw` Plain, or when the first fails): Sprites/Default, which cuts. Each way first draws one puff on a small
+  picture that is read back: corners untouched, middle covered, else it isn't used; with neither there is no cloud. Vertex colours are linear. Queue 3000, no depth written.
 - Puffs are turned to the eyes' place, never by the head's turn, and drawn back to front; two change places only once they are
   4 cm apart in distance, so nothing flickers.
 - From the spot where the game stands you, at your eye height and 0.2 m to each side, a puff that would be in front of the

@@ -66,7 +66,7 @@ public partial class Plugin
 	internal static ConfigEntry<bool> HandCooking;
 	internal static ConfigEntry<float> PotZone, PotStirTurns, PotSpoonSize, PotSpoonLean, PotSlotsUp, PotItemSize, PotItemDeep, PotCardHigh, PotCardSway, PotCloudAmount, PotCloudBright, PotHover, PotMealDelay, PotCrateSide, PotCrateForward, PotCrateUp, PotCrateWide, PotCrateThick, PotLeaveAt, PotCrateItem, PotCrateEach, PotCratePush, PotCrateDamp, PotCrateSpeed, PotBookSize, PotBookSide, PotBookForward, PotBookUp, PotBookTilt, PotBookGlow, PotBookPer;
 	internal static ConfigEntry<bool> PotCrateRoll, PotCrateFree, PotWalk, PotBook, PotAgain;
-	internal static ConfigEntry<string> PotItems, PotCrateLook;
+	internal static ConfigEntry<string> PotItems, PotCrateLook, PotCloudDraw;
 	internal static ConfigEntry<float> TabletWidth, TabletTilt3, TabletGripPalm2, TabletGripAlong2, TabletGripHeight, TabletGripTurn2, WatchSwipeStart, TabletButtonPictures, TabletGrabBelow, TabletGrabLeft, TabletGrabForward, TabletGrabSize;
 	internal static ConfigEntry<bool> ShowTabletZone, TabletBar, TabletAtHip;
 	internal static ConfigEntry<string> FlatHudInPlay;
@@ -460,6 +460,7 @@ public partial class Plugin
 		PotCardSway = ui.Number("PotCardSway", 1f, "How much the pot's card sways in the air (0: it hangs still, 2: twice as much).");
 		PotCloudAmount = ui.Number("PotCloudAmount", 1f, "How far out and how thick the clouds are that the crate and the cook book float on at the stove (0: none, 2: twice as much).");
 		PotCloudBright = ui.Number("PotCloudBright", 1f, "How bright those clouds are (1: as white paper is there).");
+		PotCloudDraw = ui.Choice("PotCloudDraw", "Soft", "Test: how those clouds are drawn: Soft = they fade where they touch something, Plain = they are cut there.", "Soft", "Plain");
 		PotHover = ui.Number("PotHover", 1f, "How much the crate and the cook book bob in the air (0: they hold still, 2: twice as much).");
 		PotMealDelay = ui.Number("PotMealDelay", 5f, "How long a cooked meal waits by the stove before it flies into the backpack (seconds).");
 		PotCrateSide = ui.Number("PotCrateSide", 0.45f, "How far to the left of the way to the pot the crate of ingredients is (metres; under 0: to the right).");

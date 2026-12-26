@@ -13,8 +13,8 @@ namespace DreamlightVR;
 // (CloudShape.cs: its puffs, their picture and their colours, after the tool wheel's cloud). A cloud is one mesh under its
 // thing: it turns and bobs with it, and its puffs drift. Nothing in it comes or goes while it is there.
 //
-//  - Its material is a copy of the tool wheel cloud's, with our picture: that shader fades softly where something solid is
-//    right behind. Without it a plain one, which cuts.
+//  - Drawn with the tool wheel cloud's shader and our picture: it fades softly where something solid is right behind. Else with
+//    a plain one, which cuts there. Each draws one test puff first and is only used when that is right.
 //  - No puff is between you, where the game stands you, and the pages, the tabs or the crate's opening; none is at the pot.
 //  - As bright as white paper is at that place (never below CloudGlow: it is a magic cloud), times [UI] PotCloudBright.
 //  - [UI] PotCloudAmount: how far out and how thick it is (0: none). [UI] PotHover: how much both bob (0: still). A hand near
@@ -46,8 +46,12 @@ internal static partial class Backpack
 	private static Cushion crateCloud, bookCloud;
 	private static readonly List<Cushion> cloudsLeaving = new List<Cushion>();
 	private static Task<byte[]> cloudPicture;
+	private static Texture2D cloudLit, cloudForm;
+	// drawn with: 0 the game's shader, 1 the plain one; those made and found good, those that aren't
+	private static readonly Material[] cloudMats = new Material[2];
+	private static readonly bool[] cloudBad = new bool[2];
 	private static Material cloudMat;
-	private static bool cloudOwn;
+	private static int cloudWay;
 	private static float cloudSaidAt, cloudLightAt, cloudLight = -1f;
 	private static int cloudFrames;
 	private static double cloudMs, cloudMost;
@@ -159,7 +163,7 @@ internal static partial class Backpack
 		// (without the depth picture nothing fades near something solid)
 		Texture depth = Shader.GetGlobalTexture("_CameraDepthTexture");
 		Plugin.L.LogInfo("Clouds: crate " + CloudSays(crateCloud) + ", book " + CloudSays(bookCloud) + "; " + (cloudMs / cloudFrames).ToString("F3") + " ms a frame, most " + cloudMost.ToString("F2") + ", over " + cloudFrames
-			+ " frames; light " + cloudLight.ToString("F2") + "; " + (cloudOwn ? "the game's soft shader" : "the plain shader") + ", depth picture " + (depth == null ? "none" : depth.name + " " + depth.width + "x" + depth.height));
+			+ " frames; light " + cloudLight.ToString("F2") + "; " + (cloudWay == 0 ? "the game's soft shader" : "the plain shader") + ", depth picture " + (depth == null ? "none" : depth.name + " " + depth.width + "x" + depth.height));
 	}
 
 	private static string CloudSays(Cushion c) => c?.Shape == null ? "none" : c.Shape.Puffs.Length + " puffs (" + c.Shape.Moved + " moved out of the view, " + c.Shape.InView + " still in it)";
@@ -181,6 +185,11 @@ internal static partial class Backpack
 			return;
 		}
 		c.Grown = Mathf.MoveTowards(c.Grown, 1f, Time.unscaledDeltaTime / CloudGrow);
+		MeshRenderer r = c.T.GetComponent<MeshRenderer>();
+		if (r.sharedMaterial != cloudMat)
+		{
+			r.sharedMaterial = cloudMat;
+		}
 		CloudDraw(c);
 	}
 
@@ -312,50 +321,60 @@ internal static partial class Backpack
 	// false: its picture is still being painted (on another thread)
 	private static bool CloudMaterial()
 	{
-		if (!Gone(cloudMat))
+		int way = Plugin.PotCloudDraw.Value == "Plain" ? 1 : 0;
+		way = cloudBad[way] ? 1 - way : way;
+		if (way == cloudWay && !Gone(cloudMat))
 		{
 			return true;
 		}
-		cloudPicture ??= Task.Run(CloudShape.Picture);
-		if (!cloudPicture.IsCompleted)
+		if (Gone(cloudLit) || Gone(cloudForm))
 		{
-			return false;
+			cloudPicture ??= Task.Run(CloudShape.Picture);
+			if (!cloudPicture.IsCompleted)
+			{
+				return false;
+			}
+			CloudTextures(cloudPicture.GetAwaiter().GetResult());
+			cloudPicture = null;
 		}
-		byte[] px = cloudPicture.GetAwaiter().GetResult();
-		var colour = new Color32[px.Length / 4];
-		var shape = new Color32[colour.Length];
-		for (int i = 0; i < colour.Length; i++)
+		for (int i = 0; i < 2; i++, way = 1 - way)
+		{
+			if (cloudBad[way])
+			{
+				continue;
+			}
+			Material m = cloudMats[way];
+			if (Gone(m))
+			{
+				m = way == 0 ? CloudGameMaterial() : CloudPlainMaterial();
+				if (m == null || !CloudTest(m, way))
+				{
+					cloudBad[way] = true;
+					continue;
+				}
+				m.name = "VR_Cloud";
+				m.hideFlags |= HideFlags.DontUnloadUnusedAsset;
+				cloudMats[way] = m;
+			}
+			cloudMat = m;
+			cloudWay = way;
+			return true;
+		}
+		throw new InvalidOperationException("no way to draw a cloud is good here");
+	}
+
+	private static void CloudTextures(byte[] px)
+	{
+		var light = new Color32[px.Length / 4];
+		var form = new Color32[light.Length];
+		for (int i = 0; i < light.Length; i++)
 		{
 			byte a = px[i * 4 + 3];
-			colour[i] = new Color32(px[i * 4], px[i * 4 + 1], px[i * 4 + 2], a);
-			shape[i] = new Color32(a, a, a, a);
+			light[i] = new Color32(px[i * 4], px[i * 4 + 1], px[i * 4 + 2], a);
+			form[i] = new Color32(a, a, a, a);
 		}
-		Texture2D light = CloudTexture("VR_CloudLight", colour, false);
-		Material m = CloudGameMaterial();
-		cloudOwn = m != null;
-		if (cloudOwn)
-		{
-			m.shaderKeywords = new[] { "_ALBEDOONOFF_ON", "_ALPHAONOFF_ON", "_ALPHASOFTPARTICLESONOFF_ON" };
-			m.SetTexture("_AlbedoMap", light);
-			m.SetTexture("_AlphaMap", CloudTexture("VR_CloudShape", shape, true));
-			foreach (string one in new[] { "_AlbedoIntensity", "_AlphaIntensity", "_Intensity", "_Opacity" })
-			{
-				m.SetFloat(one, 1f);
-			}
-			m.SetFloat("_SoftParticles_Intensity", CloudSoft * VRRig.S);
-			m.renderQueue = 3000;
-		}
-		else
-		{
-			m = Util.MakeUnlitMaterial(Color.white, 3000) ?? throw new InvalidOperationException("no shader for a cloud");
-			m.mainTexture = light;
-		}
-		m.name = "VR_Cloud";
-		m.hideFlags |= HideFlags.DontUnloadUnusedAsset;
-		cloudMat = m;
-		cloudPicture = null;
-		cloudLight = -1f;
-		return true;
+		cloudLit = CloudTexture("VR_CloudLight", light, false);
+		cloudForm = CloudTexture("VR_CloudShape", form, true);
 	}
 
 	private static Texture2D CloudTexture(string name, Color32[] px, bool linear)
@@ -367,23 +386,125 @@ internal static partial class Backpack
 		return t;
 	}
 
-	// a copy of what the tool wheel cloud's puffs are drawn with
+	// The shader the tool wheel cloud's puffs have. Its sparkles have the same one but add their light, so everything that
+	// matters is set here, whichever of them it is copied from.
 	private static Material CloudGameMaterial()
 	{
 		GameObject fx = WheelCloud();
+		Material from = null;
 		if (fx != null)
 		{
 			foreach (ParticleSystemRenderer r in fx.GetComponentsInChildren<ParticleSystemRenderer>(true))
 			{
 				Material m = r.sharedMaterial;
-				if (m != null && m.shader != null && m.shader.name == "VFX/ase_vfx_unlit" && m.HasProperty("_SoftParticles_Intensity"))
+				if (m != null && m.shader != null && m.shader.name == "VFX/ase_vfx_unlit" && m.HasProperty("_SoftParticles_Intensity") && (from == null || r.name.Contains("smoke")))
 				{
-					return new Material(m);
+					from = m;
 				}
 			}
 		}
-		Plugin.L.LogInfo("Clouds: the tool wheel cloud's material isn't there: the plain one, without the soft edge at solid things");
-		return null;
+		if (from == null)
+		{
+			Plugin.L.LogInfo("Clouds: the tool wheel cloud's material isn't there");
+			return null;
+		}
+		var own = new Material(from);
+		own.shaderKeywords = new[] { "_ALBEDOONOFF_ON", "_ALPHAONOFF_ON", "_ALPHASOFTPARTICLESONOFF_ON" };
+		own.SetTexture("_AlbedoMap", cloudLit);
+		own.SetTexture("_AlphaMap", cloudForm);
+		foreach (string map in new[] { "_AlbedoMap", "_AlphaMap" })
+		{
+			own.SetTextureScale(map, Vector2.one);
+			own.SetTextureOffset(map, Vector2.zero);
+		}
+		foreach (string one in new[] { "_AlbedoIntensity", "_AlphaIntensity", "_Intensity", "_Opacity" })
+		{
+			own.SetFloat(one, 1f);
+		}
+		foreach (string none in new[] { "_AlbedoRotationSpeed", "_AlbedoRotationOffset", "_AlphaRotationSpeed", "_AlphaRotationOffset", "_AlphaClipThreshhold", "_ZWrite", "_CullingMode" })
+		{
+			own.SetFloat(none, 0f);
+		}
+		own.SetVector("_AlbedoSpeed", Vector4.zero);
+		own.SetVector("_AlphaSpeed", Vector4.zero);
+		own.SetColor("_AlbedoTint", Color.white);
+		own.SetFloat("_Src", (float)BlendMode.SrcAlpha);
+		own.SetFloat("_Dst", (float)BlendMode.OneMinusSrcAlpha);
+		own.SetFloat("_ZTest", (float)CompareFunction.LessEqual);
+		own.SetFloat("_SoftParticles_Intensity", CloudSoft * VRRig.S);
+		own.renderQueue = 3000;
+		Plugin.L.LogInfo("Clouds: material from " + from.name + " (its blend " + from.GetFloat("_Src") + "/" + from.GetFloat("_Dst") + "), now " + own.GetFloat("_Src") + "/" + own.GetFloat("_Dst") + ", "
+			+ string.Join(" ", own.shaderKeywords) + ", pictures " + own.GetTexture("_AlbedoMap")?.name + " " + own.GetTexture("_AlphaMap")?.name);
+		return own;
+	}
+
+	private static Material CloudPlainMaterial()
+	{
+		Material m = Util.MakeUnlitMaterial(Color.white, 3000);
+		if (m != null)
+		{
+			m.mainTexture = cloudLit;
+		}
+		return m;
+	}
+
+	// one puff drawn with it on a small green picture and read back: the corners must stay as they were, the middle must not
+	private static bool CloudTest(Material m, int way)
+	{
+		const int n = 32;
+		var back = new Color(0.2f, 0.5f, 0.2f, 1f);
+		RenderTexture rt = RenderTexture.GetTemporary(n, n, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear), was = RenderTexture.active;
+		var t = new Texture2D(n, n, TextureFormat.RGBA32, false, true);
+		var cmd = new CommandBuffer { name = "DreamlightVR cloud" };
+		var quad = new Mesh();
+		try
+		{
+			quad.vertices = new[] { new Vector3(0f, 0f, 0f), new Vector3(1f, 0f, 0f), new Vector3(1f, 1f, 0f), new Vector3(0f, 1f, 0f) };
+			quad.normals = new[] { Vector3.back, Vector3.back, Vector3.back, Vector3.back };
+			quad.uv = new[] { new Vector2(0f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0.5f), new Vector2(0f, 0.5f) };
+			quad.colors = new[] { Color.white, Color.white, Color.white, Color.white };
+			quad.triangles = new[] { 0, 1, 2, 0, 2, 3 };
+			if (way == 0)
+			{
+				// (nothing solid is behind it here)
+				m.SetFloat("_SoftParticles_Intensity", 1e-5f);
+			}
+			cmd.SetRenderTarget(new RenderTargetIdentifier(rt));
+			cmd.ClearRenderTarget(false, true, back);
+			cmd.SetViewProjectionMatrices(Matrix4x4.identity, Matrix4x4.Ortho(0f, 1f, 0f, 1f, -1f, 1f));
+			cmd.DrawMesh(quad, Matrix4x4.identity, m, 0, 0);
+			Graphics.ExecuteCommandBuffer(cmd);
+			RenderTexture.active = rt;
+			t.ReadPixels(new Rect(0, 0, n, n), 0, 0, false);
+			Color middle = t.GetPixel(n / 2, n / 2);
+			bool good = middle.r > 0.35f && middle.b > 0.45f;
+			string corners = "";
+			foreach (int i in new[] { 0, 1, 2, 3 })
+			{
+				Color c = t.GetPixel((i & 1) * (n - 1), (i >> 1) * (n - 1));
+				good &= Mathf.Abs(c.r - back.r) < 0.03f && Mathf.Abs(c.g - back.g) < 0.03f && Mathf.Abs(c.b - back.b) < 0.03f;
+				corners += " " + c.ToString("F2");
+			}
+			Plugin.L.LogInfo("Clouds: a test puff with " + (way == 0 ? "the game's soft shader" : "the plain shader") + (good ? " is right" : " is WRONG: not used") + "; middle " + middle.ToString("F2") + ", corners" + corners + " on " + back.ToString("F2"));
+			return good;
+		}
+		catch (Exception ex)
+		{
+			Warn("the test puff", ex);
+			return false;
+		}
+		finally
+		{
+			if (way == 0)
+			{
+				m.SetFloat("_SoftParticles_Intensity", CloudSoft * VRRig.S);
+			}
+			RenderTexture.active = was;
+			cmd.Release();
+			RenderTexture.ReleaseTemporary(rt);
+			Object.Destroy(t);
+			Object.Destroy(quad);
+		}
 	}
 
 	// what falls on white paper lying there: the sun or moon and the sky, looked at twice a second
@@ -395,7 +516,7 @@ internal static partial class Backpack
 			CloudLight();
 		}
 		float b = cloudLight * Mathf.Clamp(Plugin.PotCloudBright.Value, 0.2f, 2f);
-		if (cloudOwn)
+		if (cloudWay == 0)
 		{
 			cloudMat.SetFloat("_Intensity", b);
 		}
