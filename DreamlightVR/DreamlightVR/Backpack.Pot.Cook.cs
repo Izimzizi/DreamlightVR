@@ -218,9 +218,7 @@ internal static partial class Backpack
 		cookPrefab = m?.PrefabAddress;
 		cookIcon = m?.IconAddress;
 		cookIds = new System.Collections.Generic.List<int>(potIn);
-		markOf = null;
-		markPlan = null;
-		BookPageDirty();
+		markDirty = true;
 		cookStars = m != null ? m.StarRating : 0;
 		cookKnown = KnowsRecipe(r);
 		cookHad = CountInBag(cookMeal);

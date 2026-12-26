@@ -384,7 +384,7 @@ internal static partial class Tablet
 		}
 	}
 
-	private static Shader LitShader()
+	internal static Shader LitShader()
 	{
 		Shader sh = Shader.Find("PBR/PBR Clothing");
 		Material src = Watch.ModelMaterial;

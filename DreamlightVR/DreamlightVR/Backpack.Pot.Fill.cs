@@ -4,12 +4,11 @@ using System.Linq;
 using Definitions.Items;
 using Mdl.Ui;
 using Meta;
-using TMPro;
 using UnityEngine;
 
 namespace DreamlightVR;
 
-// Cooking with your hands: the pot filled for you, by a held recipe (Backpack.Pot.Book.cs) or by the "Cook again" button.
+// Cooking with your hands: the pot filled for you, by the button on a recipe's page (Backpack.Pot.Book.cs) or by "Cook again" on the pot's card (Backpack.Pot.Card.cs).
 //
 // The game's own Autofill (Mdl.Ui.CookingStation.OnAutofillClickTask) works on its flat page: it switches the page's
 // canvas off and on, needs the recipe selected there, and adds through the page's own list. So the same is done here with
@@ -31,7 +30,7 @@ internal static partial class Backpack
 		public RecipeItemData Data;
 		public int Id, Stars, Type;
 		public string Name, Icon;
-		public bool Favorite, Quest, Gift, Order, Can;
+		public bool Favorite, Quest, Gift, Order, Can, Asked;
 		public List<Need> Needs;
 	}
 
@@ -41,6 +40,9 @@ internal static partial class Backpack
 		// to put in; in the pot but not of it; not to be had
 		public readonly List<int> Add = new List<int>(), Extra = new List<int>();
 		public readonly List<string> Missing = new List<string>();
+		// for each ingredient of the recipe: the item for it (0 none), and whether it is in the pot
+		public int[] Use;
+		public bool[] In;
 		// all there, but they would cook into something else
 		public bool Other;
 		public bool Can => Missing.Count == 0 && !Other;
@@ -64,8 +66,6 @@ internal static partial class Backpack
 	private static string cookIcon, againName, againIcon;
 	private static bool againEmpty, againShown;
 	private static float againLookAt;
-	private static Transform againButton;
-	private static readonly bool[] againArmed = new bool[2];
 
 	private static void FillReset()
 	{
@@ -76,8 +76,6 @@ internal static partial class Backpack
 		potHaveKnown = false;
 		cookIds = againIds = null;
 		againEmpty = againShown = false;
-		Destroy(againButton);
-		againButton = null;
 	}
 
 	// ---- what there is
@@ -308,6 +306,15 @@ internal static partial class Backpack
 			}
 		}
 		plan.Add.AddRange(got.Where(id => id != 0));
+		plan.Use = (int[])there.Clone();
+		plan.In = there.Select(id => id != 0).ToArray();
+		for (int i = 0, k = 0; i < there.Length; i++)
+		{
+			if (there[i] == 0)
+			{
+				plan.Use[i] = got[k++];
+			}
+		}
 		return plan;
 	}
 
@@ -430,7 +437,7 @@ internal static partial class Backpack
 				againIds = null;
 			}
 		}
-		bool may = Plugin.PotAgain.Value && againIds != null && againEmpty && !Cooking && fillIds.Count == 0 && Gone(meal) && mealWait < 0f;
+		bool may = Plugin.PotAgain.Value && againIds != null && againEmpty && !Cooking && fillIds.Count == 0 && Gone(meal) && mealWait < 0f, was = againShown;
 		if (!may)
 		{
 			againShown = false;
@@ -440,55 +447,30 @@ internal static partial class Backpack
 			againLookAt = Time.unscaledTime + 0.5f;
 			againShown = againIds.GroupBy(id => id).All(g => CrateLeft(g.Key) >= g.Count());
 		}
-		if (againShown && Gone(againButton))
+		if (was != againShown)
 		{
-			MakeAgain();
-		}
-		Shown(againButton, againShown);
-		if (!againShown)
-		{
-			againArmed[0] = againArmed[1] = false;
-			return;
-		}
-		foreach (Hand h in new[] { Hand.Main, Hand.Off })
-		{
-			Vector3 at = againButton.InverseTransformPoint(Tip(h));
-			bool on = Mathf.Abs(at.x) < 0.075f && Mathf.Abs(at.y) < 0.026f && Mathf.Abs(at.z) < 0.015f;
-			if (on && againArmed[(int)h] && spoonHand != (int)h && PotFree(h) && crateHeld[(int)h] == null)
+			potCardAt = 0f;
+			if (againShown)
 			{
-				var plan = new Plan();
-				plan.Add.AddRange(againIds);
-				againIds = null;
-				againShown = false;
-				Shown(againButton, false);
-				Fill(h, plan, againName + " again");
-				return;
+				Plugin.L.LogInfo("Cooking: \"Cook again\" shown for " + againName);
 			}
-			againArmed[(int)h] = !on;
 		}
 	}
 
-	private static void MakeAgain()
+	// its button on the card
+	private static void AgainDo(Hand h)
 	{
-		againButton = NewPart("CookAgain", potRoot);
-		UiLook.CardPart(againButton, "Frame", new Vector2(0.156f, 0.054f), new Vector3(0f, 0f, 0.002f), UiLook.Faded(UiLook.Frame, UiLook.CardOpacity), 4400);
-		UiLook.CardPart(againButton, "Face", new Vector2(0.15f, 0.048f), new Vector3(0f, 0f, 0.001f), UiLook.Faded(UiLook.Face, UiLook.CardOpacity), 4401);
-		BookPicture(againButton, againIcon, 0.042f, new Vector3(-0.05f, 0f, 0f), 1f);
-		TextMeshPro t = Text(againButton, "Cook again", 0.13f, new Vector2(0.095f, 0.04f), new Vector3(0.022f, 0f, 0f));
-		t.color = UiLook.Ink;
-		OnTop(t, 4403);
-		againArmed[0] = againArmed[1] = false;
-		Plugin.L.LogInfo("Cooking: \"Cook again\" shown for " + againName);
+		var plan = new Plan();
+		plan.Add.AddRange(againIds);
+		AgainOver();
+		Fill(h, plan, againName + " again");
 	}
 
-	// under the meal's card
-	private static void AgainPlace()
+	// another recipe is opened, or something new is made: the last meal is told of no longer
+	private static void AgainOver()
 	{
-		if (Gone(againButton) || !againShown)
-		{
-			return;
-		}
-		againButton.localPosition = new Vector3(-Plugin.PotCardSide.Value, Plugin.PotCardUp.Value - 0.04f, 0f);
-		againButton.rotation = UiLook.FacingYou(againButton.position, VRRig.I.Head.position, VRRig.I.Head.forward, CardTilt);
+		againIds = null;
+		againShown = false;
+		potCardAt = 0f;
 	}
 }

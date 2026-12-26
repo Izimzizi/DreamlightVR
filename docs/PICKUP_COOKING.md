@@ -55,9 +55,8 @@ it came from.
 - Result: the game puts the meal in the bag the moment cooking ends. The meal appears on the station as a 3D
   object; taken, it is a normal held bag item; left alone, it flies into the bag after a few seconds. Stars and
   "new recipe" come as a notice. The game's camera scene is skipped, except for a new recipe.
-- Cook book **(decided)**: a recipe book on the station, opened to a page of known recipes. Tap a recipe = its
-  ingredients get a marker in the crate and the bag and are added by hand. Hold a recipe = the pot is filled as the
-  game's Autofill would.
+- Cook book **(decided)**: a real book on a stand by the stove, with pages that turn. A list of known recipes; a touch on
+  one turns to its own page, which shows what goes in and has a button that fills the pot. No held touches.
 - Cook again **(decided)**: after a meal a prompt on the pot refills the same ingredients if you still have them.
 - Crafting and the other stations follow this model later **(decided)**.
 - Every VR form here has a setting that brings the flat menu back, and falls back to it by itself when it fails.
@@ -326,7 +325,8 @@ HandPickup`, on by default. First person only, and not while mounted or in a men
   `SelectedIngredientItem.OnRemoveClickHandler`.
 - Allowed: the item is in the menu's list, carries the kitchen's mark if the menu asks for one, and `GetItemAmount`
   with the menu's `ingredientState` is above what is already in.
-- Card: name and stars only for a recipe you know (`Cookbook.IsRecipeUnlocked`), else "Unknown dish". Coal: cost and amount
+- Card (`Backpack.Pot.Card.cs`): a small thing of paper that tells only of the pot: what is still to go in, what stirring
+  makes, the meal that came out. Name and stars only for a recipe you know (`Cookbook.IsRecipeUnlocked`), else "New recipe". Coal: cost and amount
   held, with the flat button's icon; nothing where the flat button shows none.
 - The spoon is drawn with the world, so the soup covers its bowl. Gripped, it follows the hand freely; stirring counts
   while its bowl is in the opening and in the soup; let go, it glides back to its rest.
@@ -381,17 +381,23 @@ HandPickup`, on by default. First person only, and not while mounted or in a men
 
 ### The cook book
 
-`Backpack.Pot.Book.cs`; `PotBook`, on.
+`Backpack.Pot.Book.cs` (what lies open, touch), `BookModel.cs` (the thing), `BookShape.cs` (its geometry), `BookLayout.cs`
+(what is where on a page), `BookPress.cs` (print); `PotBook`, on.
 
-- The model is the game's open storybook, mesh `Book_opened_low` of item 31500324 (0.596 x 0.094 x 0.380 m, pages up), on
-  a built stand; without it a built book. `PotBookSize`, `PotBookSide`, `PotBookForward`, `PotBookUp`, `PotBookTilt`.
+- A book of our own, all built in code: navy cover with gold edge lines and corner caps, a block of paper on both sides that is
+  as thick as the place in the book, curved pages, a ribbon, index tabs. Lit as the tablet is, solid in the world.
+- A page is a texture with mip maps, printed when what it says changes. `PotBookGlow` is a faint light of its own at night.
 - It stands on the side of the pot away from where the crate went, by the same check of the furniture grid
   (`PotCrateFree`), and never where it would overlap the crate.
-- Eight known recipes a spread, those you can cook first, then by name. An ingredient you have none of is faint. Unknown
-  recipes are left out. The recipes on show are also asked of `ChooseRecipe`, as a mixture may make another dish.
-- One finger, by the touch rules of the watch (`TouchStop.cs`), only with an empty hand: tap marks, slide or the corner
-  buttons turn the page, 0.6 s held fills the pot. A hand at the book doesn't point into the crate behind it.
-- Marks: a gold ring on one of each ingredient still to go in, in the crate and the open bag; the pot's card lists them.
+- **Every touch does what is printed there**; nothing is held, nothing has a second meaning. List page: a touch on a recipe
+  turns to its double page. Recipe page: the gold button fills the pot, "Back to the list" goes back.
+- The recipe lying open is the one being cooked: a gold ring on one of each ingredient still to go in (crate and open bag),
+  a tick on the page once it is in the pot. Opening a page moves nothing; after the meal the page stays.
+- Turning: a slide of more than 2 cm (the leaf follows; let go past the middle, or with a flick, it falls over), the arrow
+  in the lower corner, or the outer edge taken by the grip. Up to three leaves in the air. A tab turns three leaves at once.
+- Chapters are the game's filters, "can cook now" first; those with nothing in them are left out. The recipes that can be
+  cooked are also asked of `ChooseRecipe`, as a mixture may make another dish. Unknown recipes are left out.
+- It opens at the page last open in this session, and closes when you leave.
 - Failing, only the book goes; the flat menu's book is behind the "Flat menu" button.
 
 ### Filling the pot, and cook again
@@ -402,8 +408,8 @@ HandPickup`, on by default. First person only, and not while mounted or in a men
   What is in the pot and fits stays; what doesn't belong flies back to the crate first. Something missing: a "no" that
   names it, and nothing goes in.
 - The items fly from the crate 0.22 s apart and go in as dropped ones do.
-- "Cook again" remembers what was in the pot at the start of the cook. It shows under the card once the meal is taken or
-  has flown into the bag, while you have all of it, until something else goes in.
+- "Cook again" remembers what was in the pot at the start of the cook. It is a button on the pot's card once the meal is
+  taken or has flown into the bag, while you have all of it, until something else goes in or another recipe is opened.
 
 ### Walking at the pot
 

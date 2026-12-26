@@ -23,11 +23,11 @@ namespace DreamlightVR;
 //  - what this stove offers lies in a crate beside the pot (Backpack.Pot.Crate.cs).
 //  - what is in the pot floats in it (Backpack.Pot.Float.cs), or shows above it in the backpack's slots; gripped there, it comes out again (the flat menu's own
 //    remove button) into your hand; let go, it flies to the crate.
-//  - a card by the pot: the meal and its stars as the flat menu shows them (only for a recipe you know), and the coal.
+//  - a paper card by the pot (Backpack.Pot.Card.cs): what is in it, what it makes (named only for a recipe you know), the coal.
 //  - a spoon stands in the pot: gripped and stirred round, a ring fills; full, the cook starts as the flat menu's
 //    button starts it.
 //  - the meal lies where the game puts it (EndFlowMealPosition): take it, or it flies into the bag by itself.
-//  - a cook book stands on the other side (Backpack.Pot.Book.cs); it, or a "Cook again" button after a meal, fills the
+//  - a cook book stands on the other side (Backpack.Pot.Book.cs); its button, or "Cook again" on the card after a meal, fills the
 //    pot for you (Backpack.Pot.Fill.cs).
 // The way back: a button by the pot shows the flat menu for this visit; any error here does the same.
 // What the game does was read from its code (docs/PICKUP_COOKING.md, section 2).
@@ -80,7 +80,7 @@ internal static partial class Backpack
 	private static readonly List<Canvas> potHidden = new List<Canvas>();
 	private static float potHideAt;
 
-	private static Transform potRoot, potRow, potRingT, potCard, potCardBody, potButton;
+	private static Transform potRoot, potRow, potRingT, potCard, potButton;
 	private static MeshRenderer[] potRing;
 	private static readonly List<PotSpot> potSpots = new List<PotSpot>();
 	private static readonly List<PotDrop> potDrops = new List<PotDrop>();
@@ -92,7 +92,6 @@ internal static partial class Backpack
 	private static HashSet<int> potAllowed;
 	// the same in the menu's order
 	private static readonly List<int> potOffer = new List<int>();
-	private static string potCardKey;
 	private static float potCardAt;
 	private static readonly bool[] potButtonArmed = new bool[2];
 	private static float potBackAt = -1f;
@@ -307,8 +306,7 @@ internal static partial class Backpack
 				}
 				else if (name == "again")
 				{
-					againIds = null;
-					Shown(againButton, false);
+					AgainOver();
 				}
 				else
 				{
@@ -332,7 +330,7 @@ internal static partial class Backpack
 			return;
 		}
 		potSaidAt = -1f;
-		Plugin.L.LogInfo("Cooking: shown: " + PartSays("spoon", spoon) + "; " + PartSays("card", potCard) + "; " + PartSays("button", potButton) + "; " + PartSays("crate", crateBoards) + "; " + PartSays("cook book", bookRoot) + "; " + PartSays("first ingredient", crateBodies.Count > 0 ? crateBodies[0].T : null) + "; you at " + VRRig.I.Head.position.ToString("F2") + ", scale " + VRRig.S.ToString("F2"));
+		Plugin.L.LogInfo("Cooking: shown: " + PartSays("spoon", spoon) + "; " + PartSays("card", potCard) + "; " + PartSays("button", potButton) + "; " + PartSays("crate", crateBoards) + "; " + PartSays("cook book", book?.Root) + "; " + PartSays("first ingredient", crateBodies.Count > 0 ? crateBodies[0].T : null) + "; you at " + VRRig.I.Head.position.ToString("F2") + ", scale " + VRRig.S.ToString("F2"));
 	}
 
 	private static string PartSays(string name, Transform t)
@@ -393,7 +391,7 @@ internal static partial class Backpack
 		potForm = -2;
 		soupKnown = floatBroken = false;
 		potRing = null;
-		potCardBody = null;
+		CardClear();
 		Destroy(potRoot);
 		Destroy(potCard);
 		Destroy(spoon);
@@ -411,7 +409,6 @@ internal static partial class Backpack
 		FillReset();
 		PicturesFree();
 		potBroken.Clear();
-		potCardKey = null;
 		potBackAt = -1f;
 		cookAt = -1f;
 		WalkReset();
@@ -479,6 +476,7 @@ internal static partial class Backpack
 	private static void PotTick()
 	{
 		SkipTick();
+		BookLeaveTick();
 		if (PotActive)
 		{
 			PotStands();
@@ -583,6 +581,7 @@ internal static partial class Backpack
 			PotPart("book", BookTick);
 			PotPart("fill", FillTick);
 			PotPart("again", AgainTick);
+			PotPart("card", CardTick);
 			if (!potFlat)
 			{
 				PotSays();
@@ -607,7 +606,7 @@ internal static partial class Backpack
 	private static void MakePot()
 	{
 		potRing = null;
-		potCardBody = null;
+		CardClear();
 		Destroy(potCard);
 		potRoot = NewPart("VR_Pot", null);
 		potRow = NewPart("Slots", potRoot);
@@ -621,7 +620,6 @@ internal static partial class Backpack
 		OnTop(t, 4403);
 		potIn.Clear();
 		potIn.Add(-1);
-		potCardKey = null;
 		potCardAt = 0f;
 		potButtonArmed[0] = potButtonArmed[1] = false;
 	}
@@ -1045,7 +1043,7 @@ internal static partial class Backpack
 
 	private static bool PotFree(Hand h) => held[(int)h] == null && !GrabHas(h) && !(state == State.InHand && holder == h) && !HeldItem.HandHoldsTool(h);
 
-	// what that hand's grip would take at the stove: 0 nothing, 1 an ingredient, 2 the spoon, 3 the meal, 4 something in the crate
+	// what that hand's grip would take at the stove: 0 nothing, 1 an ingredient, 2 the spoon, 3 the meal, 4 something in the crate, 5 a page of the cook book
 	private static int PotAt(Hand h, out PotSpot spot)
 	{
 		spot = null;
@@ -1094,7 +1092,7 @@ internal static partial class Backpack
 		{
 			return 2;
 		}
-		return CrateAt(h) != null ? 4 : 0;
+		return BookEdge(h) != 0 ? 5 : CrateAt(h) != null ? 4 : 0;
 	}
 
 	// how far from the part of the spoon that is taken (above its bowl)
@@ -1105,7 +1103,7 @@ internal static partial class Backpack
 	}
 
 	/// <summary>That hand is at something of the stove's, or stirs: its grip is the pot's.</summary>
-	private static bool PotHas(Hand h) => (pot != null || meal != null) && (spoonHand == (int)h || PotAt(h, out _) != 0);
+	private static bool PotHas(Hand h) => (pot != null || meal != null) && (spoonHand == (int)h || bookGrip[(int)h] != null || PotAt(h, out _) != 0);
 
 	private static void PotGrips()
 	{
@@ -1127,6 +1125,10 @@ internal static partial class Backpack
 					CrateBody c = CrateAt(h);
 					CrateTake(h, c.Of, c, null, "crate");
 				});
+			}
+			else if (what == 5)
+			{
+				PotPart("book", () => BookGripTake(h));
 			}
 			else if (what == 2 && spoonHand < 0)
 			{
@@ -1217,69 +1219,6 @@ internal static partial class Backpack
 		mouthArmed[(int)h] = !Gestures.AtMouth(h);
 	}
 
-	// ---- the card: the meal, its stars, the coal
-
-	private static void PotCard()
-	{
-		CookingStation ui = pot._mcCookingStation;
-		// (named only when you know the recipe, as in the flat menu)
-		RecipeItemData r = potIn.Count > 0 ? potStall.GetChosenRecipeFromIngredients() : null;
-		MealItemData m = KnowsRecipe(r) ? r.ResultItemData : null;
-		string name = Cooking ? "Cooking..." : potIn.Count == 0 ? "The pot is empty" : m != null ? Localized(m.DisplayName) : "Unknown dish";
-		int stars = m != null && !Cooking ? m.StarRating : 0;
-		CookingData c = CookingData.Instance;
-		bool coal = !Gone(ui._coalCost) && ui._coalCost.activeSelf;
-		int cost = coal ? c.CombustileAmount : 0, have = coal ? CoalHeld() : 0;
-		Texture icon = null;
-		Rect uv = new Rect(0f, 0f, 1f, 1f);
-		var raw = coal && !Gone(ui._cookButtonIcon) ? ui._cookButtonIcon.RawImage : null;
-		if (!Gone(raw) && raw.texture != null)
-		{
-			icon = raw.texture;
-			uv = raw.uvRect;
-		}
-		string mark = MarkSays();
-		string key = name + "|" + mark + "|" + stars + "|" + cost + "|" + have + "|" + (icon != null) + "|" + UiLook.CardOpacity + "|" + (starIcon != null);
-		if (key == potCardKey)
-		{
-			return;
-		}
-		potCardKey = key;
-		Destroy(potCardBody);
-		Transform body = potCardBody = NewPart("Body", potCard);
-		float inner = UiLook.CardWidth - 2f * UiLook.CardPad;
-		float faceTop = UiLook.Band(body, "MEAL");
-		float y = UiLook.Block(body, name, 0.085f, UiLook.Ink, true, inner, faceTop - UiLook.CardPad);
-		y = UiLook.Line(body, y);
-		if (stars > 0)
-		{
-			var row = new List<(Texture tex, Rect uv, string text, Color color)>();
-			if (starIcon != null)
-			{
-				for (int i = 0; i < stars; i++)
-				{
-					row.Add((starIcon, starUv, null, UiLook.StarInk));
-				}
-			}
-			else
-			{
-				row.Add((null, default, stars + (stars == 1 ? " star" : " stars"), UiLook.StarInk));
-			}
-			y = ValuesRow(row, y, body);
-		}
-		if (cost > 0)
-		{
-			string coalName = icon != null ? "" : " " + NameOf(c.CombustibleItemID);
-			y = ValuesRow(new List<(Texture tex, Rect uv, string text, Color color)> { (icon, uv, cost + coalName + " of " + have, have >= cost ? UiLook.Ink : UiLook.Notify) }, y, body);
-		}
-		if (mark != "")
-		{
-			y = UiLook.Block(body, mark, 0.055f, UiLook.GoldLight, false, inner, y - 0.003f);
-		}
-		y = UiLook.Block(body, potIn.Count == 0 ? "Drop ingredients from the crate or your backpack into the pot" : "Stir with the spoon to cook", 0.055f, UiLook.DescInk, false, inner, y - 0.003f);
-		UiLook.Finish(body, faceTop, y);
-	}
-
 	private static int CoalHeld() => (int)BackpackContent.PlayerProfile.GetItemAmount(Item.New(CookingData.Instance.CombustibleItemID), null, true, false);
 
 	// ---- the way out, and the way back
@@ -1343,14 +1282,13 @@ internal static partial class Backpack
 			{
 				Vector3 at = potRoot.TransformPoint(new Vector3(-Plugin.PotCardSide.Value, Plugin.PotCardUp.Value, 0f));
 				potCard.SetPositionAndRotation(at, UiLook.FacingYou(at, head, VRRig.I.Head.forward, CardTilt));
-				potCard.localScale = Vector3.one * (s * 1.3f);
+				potCard.localScale = Vector3.one * s;
 			});
 			potPlaced++;
 			PotPart("spoon", SpoonPlace);
 			PotPart("floating", FloatFrame);
 			PotPart("crate", CratePlace);
 			PotPart("book", BookPlace);
-			PotPart("again", AgainPlace);
 			NoTick();
 		}
 		catch (Exception ex)

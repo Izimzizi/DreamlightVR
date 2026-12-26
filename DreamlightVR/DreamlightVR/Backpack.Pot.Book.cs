@@ -5,80 +5,79 @@ using Definitions.Items;
 using Mdl.Grid;
 using Mdl.Ui;
 using Mdl.Utils;
-using TMPro;
 using UnityEngine;
 using UnityEngine.ResourceManagement.AsyncOperations;
 using Object = UnityEngine.Object;
 
 namespace DreamlightVR;
 
-// Cooking with your hands: the cook book by the stove ([UI] PotBook). The game's open storybook on a wooden stand, on the
-// side of the pot away from the crate; its pages list the recipes you know, those you can cook now first.
+// Cooking with your hands: the cook book by the stove ([UI] PotBook), on a wooden stand on the side of the pot away from
+// the crate. A book of our own: BookModel.cs (the thing), BookLayout.cs (what is where on a page), BookPress.cs (print).
 //
-//  - A finger works it: a tap on a recipe marks its ingredients in the crate and the open bag (a gold ring) and the pot's
-//    card says what is still to add; again: marks off. Held on a recipe: the pot is filled (Backpack.Pot.Fill.cs). A slide
-//    across a page, or its corner buttons, turn the pages; the tabs over the book are the game's own filters.
+//  - Every touch does what is printed there. In a chapter's list a touch on a recipe turns to its double page; there a gold
+//    button puts what it needs in the pot. Nothing is held, nothing has a second meaning.
+//  - The recipe lying open is the one being cooked: its ingredients are ringed in the crate and the open bag, and ticked as
+//    they go in. Opening it moves nothing.
+//  - Pages turn by a slide of the finger, by the arrow in a page's lower corner, or taken at the outer edge by the grip. The
+//    index tabs are the game's own filters.
 //  - The recipes and what the game knows of them (favourite, asked for by a quest, an order, a wished gift) are its own
 //    list for this visit (RecipesListContent._allRecipes, filled by its UpdateInfo).
 //  - Its own part of the pot (PotPart): failing, only the book goes.
 internal static partial class Backpack
 {
-	private const int BookItem = 31500324, BookRows = 4;
-	private const string BookMeshName = "Book_opened_low";
-	// the book's own space: the model's metres (0.596 wide)
-	private const float BookModelWide = 0.596f, PageW = 0.23f, PageH = 0.33f, RowH = 0.071f;
-	private const float BookHold = 0.6f, BookTapMove = 0.015f, BookSlide = 0.04f;
-
-	private sealed class BookHit
-	{
-		public int Panel;
-		public Rect At;
-		public BookRecipe Recipe;
-		public int Row = -1;
-		public Action Tap;
-	}
+	// real metres: a slide longer than this turns a page and is no touch any more
+	private const float BookSlide = 0.02f;
 
 	private sealed class BookTouch
 	{
-		public bool Above, On, Behind, Fired;
-		public int Panel;
+		public bool Above, On, Behind, Slides, OnTab;
 		public Vector2 From;
-		public float Since, Travel;
-		public BookHit Hit;
+		public float LastX, Speed, Travel;
+		public BookModel.Sheet On1;
+		public BookLayout.Touch Hit;
+		public BookModel.Leaf Leaf;
+		public float Reach;
 	}
 
 	private sealed class BookTab
 	{
-		public string Name;
+		public string Key, Name;
 		public Func<BookRecipe, bool> Has;
 	}
 
-	private static Transform bookRoot, bookTilt, bookHoldRing;
-	// left page, right page, the tabs
-	private static readonly Transform[] bookPanels = new Transform[3];
-	private static readonly Vector2[] bookHalf = { new Vector2(PageW * 0.5f, PageH * 0.5f), new Vector2(PageW * 0.5f, PageH * 0.5f), new Vector2(0.3f, 0.036f) };
-	private static readonly List<Mesh> bookMeshes = new List<Mesh>();
-	private static readonly List<BookHit> bookHits = new List<BookHit>();
+	// what lies open: a chapter's double page, or a recipe's
+	private struct BookView
+	{
+		public int Page;
+		public BookRecipe Recipe;
+	}
+
+	private static BookModel book;
+	// closing after you left
+	private static readonly List<(BookModel Model, List<Mesh> Meshes, float Until)> bookLeaving = new List<(BookModel, List<Mesh>, float)>();
+	private static List<Mesh> bookMeshes = new List<Mesh>();
 	private static readonly BookTouch[] bookTouch = { new BookTouch(), new BookTouch() };
+	private static readonly BookModel.Leaf[] bookGrip = new BookModel.Leaf[2];
 	private static readonly bool[] bookNear = new bool[2];
-	private static MeshRenderer[] bookRing;
-	private static Material bookLight, bookDark, bookNavy, bookCream;
+	private static Material bookLight, bookDark;
 
 	private static readonly List<BookRecipe> bookAll = new List<BookRecipe>();
 	private static List<BookRecipe> bookList = new List<BookRecipe>();
 	private static readonly List<BookTab> bookTabs = new List<BookTab>();
 	private static List<(RecipeItemData Data, bool Favorite, bool Quest, bool Gift, bool Order)> bookRead;
-	private static int bookReadAt, bookCheckAt, bookTab, bookPage;
-	private static bool bookKnown, bookChecked, bookListDirty, bookReread;
-	private static float bookReadFrom, bookHaveAt = -1f, bookCanTime;
-	// the rows on show and what is to be made anew: 0 to 7 the rows, 8 the page's foot, 9 the tabs
-	private static readonly Transform[] bookParts = new Transform[10];
-	private static readonly bool[] bookDirty = new bool[10];
-	private static readonly BookRecipe[] bookShown = new BookRecipe[BookRows * 2];
+	private static int bookReadAt, bookCheckAt, bookTab, bookPer;
+	private static bool bookKnown, bookChecked, bookListDirty, bookReread, bookLaid;
+	private static float bookReadFrom, bookHaveAt = -1f, bookCanTime, bookLitAt;
+	private static BookView bookView;
 	private static readonly Queue<BookRecipe> bookVerify = new Queue<BookRecipe>();
+	// turns still to start
+	private static readonly Queue<Action> bookNext = new Queue<Action>();
+
+	// the page he last had (this session)
+	private static string bookLastTab;
+	private static int bookLastPage, bookLastRecipe;
 
 	private static readonly Dictionary<string, LoadedIcon> bookIcons = new Dictionary<string, LoadedIcon>();
-	private static readonly List<(Transform Card, string Addr)> bookPending = new List<(Transform, string)>();
 
 	// where it stands, for these settings and that crate
 	private static (float, float, bool, float, float, float, float) bookSpotFor;
@@ -87,10 +86,13 @@ internal static partial class Backpack
 	private static (float, float, float) bookStandFor;
 	private static Transform bookStand;
 
+	// the recipe lying open, and what is still to do for it
 	private static BookRecipe markOf;
 	private static Plan markPlan;
 	private static bool markDirty;
 	private static readonly List<SpriteRenderer> markRings = new List<SpriteRenderer>();
+
+	private static float BookScale => BookWide / BookShape.Wide;
 
 	// ---- each frame
 
@@ -98,7 +100,7 @@ internal static partial class Backpack
 	{
 		if (!Plugin.PotBook.Value)
 		{
-			if (!Gone(bookRoot))
+			if (book != null)
 			{
 				BookClear();
 			}
@@ -108,12 +110,24 @@ internal static partial class Backpack
 		{
 			return;
 		}
-		if (Gone(bookRoot))
+		if (book != null && Gone(book.Root))
 		{
-			if (!BookMake())
+			throw new Exception("the book is gone");
+		}
+		if (book != null && !book.Lit && Time.unscaledTime >= bookLitAt)
+		{
+			// (the lit shader comes in a while after the world: then once more)
+			bookLitAt = Time.unscaledTime + 2f;
+			if (Tablet.LitShader() != null)
 			{
-				return;
+				Plugin.L.LogInfo("Cook book: the lit shader is there now, made again");
+				BookModelFree(book, bookMeshes);
+				book = null;
 			}
+		}
+		if (book == null)
+		{
+			BookMake();
 		}
 		if (bookHaveAt > 0f && Time.unscaledTime >= bookHaveAt)
 		{
@@ -145,7 +159,15 @@ internal static partial class Backpack
 		{
 			BookCheck();
 		}
-		if (bookListDirty)
+		int per = Mathf.Clamp(Mathf.RoundToInt(Plugin.PotBookPer.Value), 1, 4);
+		if (per != bookPer && bookPer != 0)
+		{
+			// (the same recipes stay in view)
+			bookView.Page = bookView.Page * bookPer / per;
+			bookListDirty = bookKnown;
+		}
+		bookPer = per;
+		if (bookListDirty && book.Leaves.Count == 0 && bookNext.Count == 0 && !bookTouch[0].On && !bookTouch[1].On)
 		{
 			BookSort();
 		}
@@ -154,11 +176,25 @@ internal static partial class Backpack
 			markDirty = false;
 			markPlan = markOf != null ? PlanFor(markOf, false, 60) : null;
 			potCardAt = 0f;
+			book.Stale();
 		}
-		BookBuild();
-		PicturesTick();
+		if (markOf != null)
+		{
+			IconsAsk();
+		}
+		BookVerify();
+		if (bookNext.Count > 0 && bookLaid)
+		{
+			bookNext.Peek()();
+		}
+		book.Tick(true);
+		if (bookLaid && book.Leaves.Count == 0)
+		{
+			BookAhead();
+		}
 		foreach (Hand h in new[] { Hand.Main, Hand.Off })
 		{
+			BookGripTick(h);
 			BookFinger(h);
 		}
 	}
@@ -316,6 +352,7 @@ internal static partial class Backpack
 			}
 			BookRecipe r = bookAll[bookCheckAt++];
 			r.Can = Array.IndexOf(Match(r.Needs, potHave), 0) < 0;
+			r.Asked = false;
 		}
 		while (System.Diagnostics.Stopwatch.GetTimestamp() - from < System.Diagnostics.Stopwatch.Frequency / 2000);
 		bookCanTime += (System.Diagnostics.Stopwatch.GetTimestamp() - from) / (float)System.Diagnostics.Stopwatch.Frequency;
@@ -331,9 +368,9 @@ internal static partial class Backpack
 			return string.IsNullOrEmpty(s) || s == key ? plain : s;
 		}
 		bookTabs.Clear();
-		bookTabs.Add(new BookTab { Name = Label("menu.cooking_category_all", "All"), Has = _ => true });
-		bookTabs.Add(new BookTab { Name = Label("menu.cooking_category_cookable", "Can cook"), Has = r => r.Can });
-		bookTabs.Add(new BookTab { Name = Label("menu.cooking_category_favorite", "Favorites"), Has = r => r.Favorite });
+		bookTabs.Add(new BookTab { Key = "can", Name = Label("menu.cooking_category_cookable", "Can cook"), Has = r => r.Can });
+		bookTabs.Add(new BookTab { Key = "all", Name = Label("menu.cooking_category_all", "All"), Has = _ => true });
+		bookTabs.Add(new BookTab { Key = "favorite", Name = Label("menu.cooking_category_favorite", "Favorites"), Has = r => r.Favorite });
 		var types = new List<(int Order, BookTab Tab)>();
 		foreach (int type in bookAll.Select(r => r.Type).Where(t => t != 0).Distinct())
 		{
@@ -341,13 +378,13 @@ internal static partial class Backpack
 			if (d != null)
 			{
 				int t = type;
-				types.Add((d.SortPriority, new BookTab { Name = Localized(d.DisplayName), Has = r => r.Type == t }));
+				types.Add((d.SortPriority, new BookTab { Key = "type " + type, Name = Localized(d.DisplayName), Has = r => r.Type == t }));
 			}
 		}
 		bookTabs.AddRange(types.OrderBy(t => t.Order).Select(t => t.Tab).Take(4));
-		bookTabs.Add(new BookTab { Name = Label("menu.cooking_category_quest", "Quest"), Has = r => r.Quest });
-		bookTabs.Add(new BookTab { Name = Label("menu.cooking_category_gift", "Gift"), Has = r => r.Gift });
-		bookTabs.Add(new BookTab { Name = Label("menu.cooking_category_order", "Order"), Has = r => r.Order });
+		bookTabs.Add(new BookTab { Key = "quest", Name = Label("menu.cooking_category_quest", "Quest"), Has = r => r.Quest });
+		bookTabs.Add(new BookTab { Key = "gift", Name = Label("menu.cooking_category_gift", "Gift"), Has = r => r.Gift });
+		bookTabs.Add(new BookTab { Key = "order", Name = Label("menu.cooking_category_order", "Order"), Has = r => r.Order });
 		for (int i = bookTabs.Count - 1; i > 2; i--)
 		{
 			if (!bookAll.Exists(r => bookTabs[i].Has(r)))
@@ -355,11 +392,48 @@ internal static partial class Backpack
 				bookTabs.RemoveAt(i);
 			}
 		}
-		bookTab = 0;
-		bookDirty[9] = true;
+		bookTab = Mathf.Max(0, bookTabs.FindIndex(t => t.Key == bookLastTab));
+		BookTabsInk(null);
 	}
 
-	private static int BookPages => Mathf.Max(1, (bookList.Count + BookRows * 2 - 1) / (BookRows * 2));
+	private static void BookTabsInk(string pressed)
+	{
+		book?.Tabs(bookTabs.Select(t => t.Name).ToList(), bookTab, pressed);
+	}
+
+	// ---- the pages: "list 3" is the open chapter's fourth double page, "recipe 5" that recipe's, "blank" paper only
+
+	private static int BookSpreads => Mathf.Max(1, (bookList.Count + bookPer * 2 - 1) / (bookPer * 2));
+
+	private static string BookKey(BookView v) => v.Recipe != null ? "recipe " + v.Recipe.Id : "list " + v.Page;
+
+	// how far in the book that is: the chapters one after the other, in each its lists and then its recipes
+	private static float BookPlaceOf(BookView v)
+	{
+		int lists = BookSpreads;
+		float n = v.Recipe != null ? lists + Mathf.Max(0, bookList.IndexOf(v.Recipe)) : v.Page;
+		return Mathf.Lerp(0.03f, 0.97f, (bookTab + n / (lists + bookList.Count)) / Mathf.Max(1, bookTabs.Count));
+	}
+
+	private static BookView? BookBeside(bool forward)
+	{
+		if (!bookKnown)
+		{
+			return null;
+		}
+		if (bookView.Recipe != null)
+		{
+			int i = bookList.IndexOf(bookView.Recipe) + (forward ? 1 : -1);
+			if (i >= 0 && i < bookList.Count && bookList.Contains(bookView.Recipe))
+			{
+				return new BookView { Page = i / (bookPer * 2), Recipe = bookList[i] };
+			}
+			// (before the first recipe: the list)
+			return forward ? null : new BookView { Page = bookView.Page };
+		}
+		int to = bookView.Page + (forward ? 1 : -1);
+		return to >= 0 && to < BookSpreads ? new BookView { Page = to } : null;
+	}
 
 	private static void BookSort()
 	{
@@ -369,261 +443,237 @@ internal static partial class Backpack
 			return;
 		}
 		bookList = bookAll.Where(bookTabs[bookTab].Has).OrderBy(r => r.Can ? 0 : 1).ThenBy(r => r.Name, StringComparer.CurrentCulture).ToList();
-		bookPage = Mathf.Clamp(bookPage, 0, BookPages - 1);
-		BookPageDirty();
-	}
-
-	private static void BookPageDirty()
-	{
 		bookVerify.Clear();
-		for (int i = 0; i < bookShown.Length; i++)
+		foreach (BookRecipe r in bookList.Where(r => r.Can))
 		{
-			int at = bookPage * BookRows * 2 + i;
-			bookShown[i] = at < bookList.Count ? bookList[at] : null;
-			bookDirty[i] = true;
-			if (bookShown[i] != null && bookShown[i].Can)
-			{
-				bookVerify.Enqueue(bookShown[i]);
-			}
+			bookVerify.Enqueue(r);
 		}
-		bookDirty[8] = true;
+		if (bookLaid)
+		{
+			BookView was = bookView;
+			if (bookView.Recipe != null)
+			{
+				// (read anew: the same one of the new list; it stays open although its chapter may not have it now)
+				bookView.Recipe = bookAll.Find(r => r.Id == was.Recipe.Id);
+			}
+			bookView.Page = Mathf.Clamp(bookView.Page, 0, BookSpreads - 1);
+			if (BookKey(was) != BookKey(bookView))
+			{
+				book.Lie(BookKey(bookView), BookPlaceOf(bookView));
+			}
+			BookOpened();
+			book.Stale();
+			return;
+		}
+		// the first time: at the page he last had
+		bookLaid = true;
+		BookRecipe last = bookLastRecipe != 0 ? bookAll.Find(r => r.Id == bookLastRecipe) : null;
+		bookView = new BookView { Page = Mathf.Clamp(bookLastPage, 0, BookSpreads - 1), Recipe = last };
+		book.Lie(BookKey(bookView), BookPlaceOf(bookView));
+		book.Open(true);
+		BookOpened();
 	}
 
-	private static void BookTurn(int by, string how)
+	// what lies open now is what is cooked
+	private static void BookOpened()
 	{
-		int to = Mathf.Clamp(bookPage + by, 0, BookPages - 1);
-		if (to == bookPage)
+		bookLastTab = bookTabs.Count > 0 ? bookTabs[bookTab].Key : null;
+		bookLastPage = bookView.Page;
+		bookLastRecipe = bookView.Recipe != null ? bookView.Recipe.Id : 0;
+		if (markOf != bookView.Recipe)
+		{
+			markOf = bookView.Recipe;
+			markPlan = null;
+			markDirty = true;
+			AgainOver();
+			potCardAt = 0f;
+		}
+	}
+
+	// the game itself is asked: with what you have, is it that dish that comes out? One at a time
+	private static void BookVerify()
+	{
+		if (bookVerify.Count == 0 || Cooking || !bookChecked || book.Leaves.Count > 0)
 		{
 			return;
 		}
-		bookPage = to;
-		BookPageDirty();
-		Plugin.L.LogInfo("Cook book: page " + (bookPage + 1) + " of " + BookPages + " (" + how + ")");
-	}
-
-	// ---- what is on the pages, one part a frame
-
-	private static void BookBuild()
-	{
-		int i = Array.IndexOf(bookDirty, true);
-		if (i < 0)
+		BookRecipe r = bookVerify.Dequeue();
+		if (!r.Can || r.Asked)
 		{
-			// the ones on show asked of the game itself: with what you have, is it that dish that comes out?
-			if (bookVerify.Count > 0 && !Cooking)
-			{
-				BookRecipe r = bookVerify.Dequeue();
-				Plan p = PlanFor(r, false, 12);
-				if (!p.Can && r.Can)
-				{
-					r.Can = false;
-					int row = Array.IndexOf(bookShown, r);
-					if (row >= 0)
-					{
-						bookDirty[row] = true;
-					}
-					Plugin.L.LogInfo("Cook book: " + r.Name + " can't be cooked after all: " + (p.Other ? "it would become another dish" : "missing " + string.Join(", ", p.Missing)));
-				}
-			}
 			return;
 		}
-		bookDirty[i] = false;
-		int panel = i == 9 ? 2 : i == 8 ? 0 : i / BookRows;
-		bookHits.RemoveAll(x => x.Row == i);
-		if (!Gone(bookParts[i]))
+		r.Asked = true;
+		Plan p = PlanFor(r, false, 12);
+		if (!p.Can)
 		{
-			// (each has its own)
-			foreach (Renderer r in bookParts[i].GetComponentsInChildren<Renderer>(true))
-			{
-				if (r.GetComponent<TextMeshPro>() == null && !Gone(r.sharedMaterial))
-				{
-					Object.Destroy(r.sharedMaterial);
-				}
-			}
-			Destroy(bookParts[i]);
+			r.Can = false;
+			bookListDirty = true;
+			Plugin.L.LogInfo("Cook book: " + r.Name + " can't be cooked after all: " + (p.Other ? "it would become another dish" : "missing " + string.Join(", ", p.Missing)));
 		}
-		Transform t = bookParts[i] = NewPart("Part " + i, bookPanels[panel]);
-		if (i == 9)
-		{
-			BookTabsDraw(t);
-		}
-		else if (i == 8)
-		{
-			BookFoot(t);
-		}
-		else if (bookShown[i] != null)
-		{
-			BookRow(t, i, bookShown[i]);
-		}
-		ToPanelLayer(t);
 	}
 
-	private static TextMeshPro BookText(Transform parent, string s, float size, Vector2 box, Vector3 at, Color color, TextAlignmentOptions align)
+	private static BookLayout.Entry EntryOf(BookRecipe r)
 	{
-		TextMeshPro t = Text(parent, s, size, box, at);
-		t.color = color;
-		t.alignment = align;
-		t.enableAutoSizing = true;
-		t.fontSizeMax = size;
-		t.fontSizeMin = size * 0.65f;
-		t.overflowMode = TextOverflowModes.Ellipsis;
-		OnTop(t, 4406);
-		return t;
-	}
-
-	private static void BookRow(Transform t, int i, BookRecipe r)
-	{
-		float y = PageH * 0.5f - 0.007f - RowH * (i % BookRows + 0.5f);
-		t.localPosition = new Vector3(0f, y, 0f);
-		bool marked = r == markOf;
-		// (what can't be used is an outline on the clear face, as everywhere: docs/DESIGN_LANGUAGE.md)
-		var size = new Vector2(PageW - 0.012f, RowH - 0.005f);
-		UiLook.CardPart(t, "RowFrame", size, new Vector3(0f, 0f, -0.0004f), marked ? UiLook.Gold : r.Can ? UiLook.Frame : UiLook.Hex(0x8090C8), 4402);
-		float line = marked ? 0.005f : r.Can ? 0.002f : 0.0015f;
-		UiLook.CardPart(t, "RowFace", size - Vector2.one * line, new Vector3(0f, 0f, -0.0006f), r.Can ? UiLook.Navy2 : UiLook.Face, 4403);
-		float dim = r.Can ? 1f : 0.45f, left = -size.x * 0.5f;
-		BookPicture(t, r.Icon, 0.054f, new Vector3(left + 0.032f, 0f, -0.001f), dim);
-		float x0 = left + 0.063f, wide = size.x - 0.067f;
-		BookText(t, r.Name, 0.125f, new Vector2(wide, 0.02f), new Vector3(x0 + wide * 0.5f, 0.02f, -0.001f), r.Can ? UiLook.Ink : UiLook.SoftInk, TextAlignmentOptions.Left);
-		if (starIcon != null)
-		{
-			for (int k = 0; k < r.Stars; k++)
-			{
-				BookTexture(t, starIcon, starUv, 0.011f, new Vector3(x0 + 0.006f + k * 0.0125f, 0.0035f, -0.001f), UiLook.Faded(UiLook.StarInk, dim));
-			}
-		}
-		else if (r.Stars > 0)
-		{
-			BookText(t, r.Stars + (r.Stars == 1 ? " star" : " stars"), 0.075f, new Vector2(0.08f, 0.012f), new Vector3(x0 + 0.04f, 0.0035f, -0.001f), UiLook.StarInk, TextAlignmentOptions.Left);
-		}
+		var e = new BookLayout.Entry { Name = r.Name, Icon = r.Icon, Stars = r.Stars };
 		int[] have = Match(r.Needs, potHave);
-		for (int k = 0; k < r.Needs.Count && k < PotMost; k++)
+		for (int i = 0; i < r.Needs.Count; i++)
 		{
-			BookPicture(t, r.Needs[k].Icon, 0.026f, new Vector3(x0 + 0.013f + k * 0.029f, -0.0175f, -0.001f), have[k] != 0 ? 1f : 0.3f);
+			e.Foods.Add(new BookLayout.Food { Name = r.Needs[i].Name, Icon = r.Needs[i].Icon, None = have[i] == 0 });
 		}
-		bookHits.Add(new BookHit { Panel = i / BookRows, Row = i, Recipe = r, At = new Rect(-size.x * 0.5f, y - size.y * 0.5f, size.x, size.y), Tap = () => BookMark(r) });
+		return e;
 	}
 
-	private static void BookButton(Transform t, int row, int panel, string text, Vector2 at, Vector2 size, bool on, bool lit, Action tap)
+	// BookModel: what is printed on that page
+	private static BookLayout BookPaint(string page, bool right, string pressed)
 	{
-		UiLook.CardPart(t, "ButtonFrame", size, new Vector3(at.x, at.y, -0.0004f), lit ? UiLook.Gold : on ? UiLook.Frame : UiLook.Hex(0x8090C8), 4402);
-		UiLook.CardPart(t, "ButtonFace", size - Vector2.one * (lit ? 0.004f : 0.002f), new Vector3(at.x, at.y, -0.0006f), lit || !on ? UiLook.Face : UiLook.Navy2, 4403);
-		BookText(t, text, 0.11f, size - new Vector2(0.008f, 0.004f), new Vector3(at.x, at.y, -0.001f), on ? UiLook.Ink : UiLook.SoftInk, TextAlignmentOptions.Center);
-		if (on)
+		var l = new BookLayout(BookPress.Measure, pressed);
+		string[] what = page.Split(' ');
+		if (what[0] == "recipe")
 		{
-			bookHits.Add(new BookHit { Panel = panel, Row = row, At = new Rect(at - size * 0.5f, size), Tap = tap });
-		}
-	}
-
-	// the foot of both pages (the right one's hangs on the right panel)
-	private static void BookFoot(Transform t)
-	{
-		float y = -PageH * 0.5f + 0.02f;
-		var size = new Vector2(0.072f, 0.027f);
-		float x = PageW * 0.5f - size.x * 0.5f - 0.006f;
-		BookButton(t, 8, 0, "Back", new Vector2(-x, y), size, bookPage > 0, false, () => BookTurn(-1, "its button"));
-		BookText(t, bookList.Count == 0 ? "" : (bookPage + 1) + " / " + BookPages, 0.1f, new Vector2(0.12f, 0.02f), new Vector3(0.045f, y, -0.001f), UiLook.SoftInk, TextAlignmentOptions.Center);
-		if (bookList.Count == 0)
-		{
-			BookText(t, bookKnown ? "No recipes here" : "Reading...", 0.13f, new Vector2(PageW - 0.03f, 0.03f), new Vector3(0f, 0.05f, -0.001f), UiLook.Ink, TextAlignmentOptions.Center);
-		}
-		Transform right = NewPart("Right", t);
-		right.SetPositionAndRotation(bookPanels[1].position, bookPanels[1].rotation);
-		BookButton(right, 8, 1, "Next", new Vector2(x, y), size, bookPage < BookPages - 1, false, () => BookTurn(1, "its button"));
-		BookText(right, "Tap: show what goes in\nHold: fill the pot", 0.075f, new Vector2(0.13f, 0.024f), new Vector3(-0.043f, y, -0.001f), UiLook.SoftInk, TextAlignmentOptions.Center);
-	}
-
-	private static void BookTabsDraw(Transform t)
-	{
-		int cols = bookTabs.Count > 5 ? (bookTabs.Count + 1) / 2 : Mathf.Max(1, bookTabs.Count);
-		float wide = Mathf.Min(0.14f, 0.6f / cols);
-		for (int i = 0; i < bookTabs.Count; i++)
-		{
-			int n = i, row = i / cols, inRow = Mathf.Min(cols, bookTabs.Count - row * cols);
-			var at = new Vector2((i % cols - (inRow - 1) * 0.5f) * wide, bookTabs.Count > cols ? 0.018f - row * 0.036f : 0f);
-			BookButton(t, 9, 2, bookTabs[i].Name, at, new Vector2(wide - 0.006f, 0.03f), true, i == bookTab, () =>
+			int id = int.Parse(what[1]);
+			// (while the list is read anew: the one that lies open)
+			BookRecipe r = bookAll.Find(x => x.Id == id) ?? (markOf != null && markOf.Id == id ? markOf : null);
+			if (r == null)
 			{
-				bookTab = n;
-				bookPage = 0;
-				bookListDirty = true;
-				bookDirty[9] = true;
-				Plugin.L.LogInfo("Cook book: tab " + bookTabs[n].Name);
-			});
+				l.Blank(right);
+			}
+			else if (right)
+			{
+				BookRight(l, r);
+			}
+			else
+			{
+				ItemText t = TextsFor(r.Data.ResultItemData.ID);
+				l.RecipeLeft(EntryOf(r), t.Energy, energyIcon != null ? "*energy" : null, t.Price, coinIcon != null ? "*coin" : null);
+			}
 		}
-	}
-
-	// ---- pictures: its own, let go of when the pot is
-
-	private static Transform BookTexture(Transform parent, Texture tex, Rect uv, float size, Vector3 at, Color color)
-	{
-		Transform c = Card(parent, "Picture", size);
-		c.localPosition = at;
-		Material m = c.GetComponent<MeshRenderer>().material;
-		m.renderQueue = 4405;
-		m.SetFloat("unity_GUIZTestMode", (float)UnityEngine.Rendering.CompareFunction.Always);
-		m.color = color;
-		if (tex != null)
+		else if (what[0] == "list")
 		{
-			m.mainTexture = tex;
-			m.mainTextureScale = uv.size;
-			m.mainTextureOffset = uv.position;
+			int spread = int.Parse(what[1]), first = (spread * 2 + (right ? 1 : 0)) * bookPer;
+			var on = new List<BookLayout.Entry>();
+			for (int i = first; i < first + bookPer && i < bookList.Count; i++)
+			{
+				on.Add(EntryOf(bookList[i]));
+			}
+			bool turn = right ? spread < BookSpreads - 1 : spread > 0;
+			string empty = right || bookList.Count > 0 ? null : bookTabs[bookTab].Key == "can" ? "With what you have, none of your recipes can be cooked now" : "No recipes here";
+			l.ListPage(right, bookTabs[bookTab].Name, on, bookPer, first, bookList.Count > 0 ? spread * 2 + (right ? 2 : 1) : 0, turn, empty);
 		}
-		return c;
+		else
+		{
+			l.Blank(right);
+		}
+		return l;
 	}
 
-	private static void BookPicture(Transform parent, string addr, float size, Vector3 at, float alpha)
+	private static void BookRight(BookLayout l, BookRecipe r)
 	{
-		if (string.IsNullOrEmpty(addr))
+		Plan p = r == markOf && markPlan != null ? markPlan : PlanFor(r, false, 12);
+		Dictionary<int, int> left = LeftOver(false);
+		var e = new BookLayout.Entry { Name = r.Name };
+		for (int i = 0; i < r.Needs.Count; i++)
+		{
+			Need n = r.Needs[i];
+			int id = p.Use[i];
+			left.TryGetValue(id, out int have);
+			// (one lying in the pot for nothing counts as there)
+			have += p.Extra.Count(x => x == id);
+			e.Foods.Add(new BookLayout.Food { Name = n.Name, Icon = n.Icon, In = p.In[i], None = id == 0, Note = p.In[i] ? "in the pot" : id == 0 ? "you have none" : "you have " + have + (n.Item == 0 ? " " + TextsFor(id).Name : "") });
+		}
+		string fill = null, say = null;
+		bool stir = false;
+		if (Cooking)
+		{
+			say = "Cooking...";
+		}
+		else if (p.Missing.Count > 0)
+		{
+			say = "You still need: " + string.Join(", ", p.Missing);
+		}
+		else if (p.Other)
+		{
+			say = "What you have makes another meal";
+		}
+		else if (p.Add.Count > 0)
+		{
+			fill = p.In.Any(x => x) ? "Put the rest in the pot" : "Put in the pot";
+		}
+		else if (p.Extra.Count > 0)
+		{
+			fill = "Take out what doesn't belong";
+		}
+		else
+		{
+			stir = true;
+		}
+		int at = bookList.IndexOf(r);
+		l.RecipeRight(e, fill, stir, SpoonIcon, say, at >= 0 && at < bookList.Count - 1);
+	}
+
+	private static string SpoonIcon => ItemDatabase.Instance.GetItemData(Item.New(SpoonItem))?.IconAddress;
+
+	private static float iconsAskAt;
+
+	// the energy and coin pictures come in by themselves a moment after they are asked for
+	private static void IconsAsk()
+	{
+		if (energyIcon != null && coinIcon != null || Time.unscaledTime < iconsAskAt)
 		{
 			return;
 		}
-		Transform c = BookTexture(parent, null, default, size, at, new Color(1f, 1f, 1f, alpha));
-		if (!bookIcons.ContainsKey(addr))
+		iconsAskAt = Time.unscaledTime + 0.5f;
+		bool energy = energyIcon != null, coin = coinIcon != null;
+		try
 		{
-			bookIcons[addr] = new LoadedIcon { Handle = MdlAddressables.LoadAssetAsync<Sprite>((Il2CppSystem.Object)(Il2CppSystem.String)addr) };
+			IconsTick();
+			if (energy != (energyIcon != null) || coin != (coinIcon != null))
+			{
+				book.Stale();
+			}
 		}
-		// (an empty card would be a white square)
-		c.gameObject.SetActive(false);
-		bookPending.Add((c, addr));
+		catch (Exception ex)
+		{
+			iconsAskAt = float.MaxValue;
+			Warn("the book's energy and coin pictures", ex);
+		}
 	}
 
-	private static void PicturesTick()
+	// BookPress.Pictures: the game's own icons, let go of when the pot is
+	private static bool BookPicture(string address, out Texture tex, out Rect uv)
 	{
-		for (int i = bookPending.Count - 1; i >= 0; i--)
+		tex = null;
+		uv = new Rect(0f, 0f, 1f, 1f);
+		if (address[0] == '*')
 		{
-			var (card, addr) = bookPending[i];
-			if (Gone(card) || !bookIcons.TryGetValue(addr, out LoadedIcon l))
+			(tex, uv) = address == "*energy" ? (energyIcon, energyUv) : address == "*coin" ? (coinIcon, coinUv) : (coalIcon, coalUv);
+			return true;
+		}
+		if (!bookIcons.TryGetValue(address, out LoadedIcon l))
+		{
+			bookIcons[address] = l = new LoadedIcon { Handle = MdlAddressables.LoadAssetAsync<Sprite>((Il2CppSystem.Object)(Il2CppSystem.String)address) };
+		}
+		if (!l.Done)
+		{
+			if (!l.Handle.IsDone)
 			{
-				bookPending.RemoveAt(i);
-				continue;
+				return false;
 			}
-			if (!l.Done)
-			{
-				if (!l.Handle.IsDone)
-				{
-					continue;
-				}
-				l.Done = true;
-				l.Sprite = l.Handle.Status == AsyncOperationStatus.Succeeded ? l.Handle.Result : null;
-			}
-			bookPending.RemoveAt(i);
-			Sprite sp = l.Sprite;
-			if (sp == null || sp.texture == null)
-			{
-				continue;
-			}
-			Material m = card.GetComponent<MeshRenderer>().material;
+			l.Done = true;
+			l.Sprite = l.Handle.Status == AsyncOperationStatus.Succeeded ? l.Handle.Result : null;
+		}
+		Sprite sp = l.Sprite;
+		if (sp != null && sp.texture != null)
+		{
 			Rect r = sp.textureRect;
 			float w = sp.texture.width, h = sp.texture.height;
-			m.mainTexture = sp.texture;
-			m.mainTextureScale = new Vector2(r.width / w, r.height / h);
-			m.mainTextureOffset = new Vector2(r.x / w, r.y / h);
-			card.gameObject.SetActive(true);
+			tex = sp.texture;
+			uv = new Rect(r.x / w, r.y / h, r.width / w, r.height / h);
 		}
+		return true;
 	}
 
 	private static void PicturesFree()
 	{
-		bookPending.Clear();
 		foreach (LoadedIcon l in bookIcons.Values)
 		{
 			try
@@ -637,181 +687,128 @@ internal static partial class Backpack
 		bookIcons.Clear();
 	}
 
-	// ---- the finger
-
-	/// <summary>CrateAt: that hand is at the book, it doesn't point past it into the crate.</summary>
-	private static bool BookHas(Hand h) => bookNear[(int)h] && !Gone(bookRoot) && bookRoot.gameObject.activeSelf;
-
-	private static void BookFinger(Hand h)
+	// the pages next to the open ones, printed before they are turned to
+	private static void BookAhead()
 	{
-		BookTouch f = bookTouch[(int)h];
-		bookNear[(int)h] = false;
-		if (!bookRoot.gameObject.activeSelf || !PotFree(h) || crateHeld[(int)h] != null || Stirs(h) || !TouchStop.Tip(h, out Vector3 tip))
+		foreach (bool forward in new[] { true, false })
 		{
-			BookFingerOff(f);
-			return;
-		}
-		float s = VRRig.S;
-		// (real metres for one of the book's)
-		float m = bookPanels[0].lossyScale.x / s;
-		int panel = -1;
-		Vector3 at = default;
-		for (int i = 0; i < 3; i++)
-		{
-			if (f.On && i != f.Panel)
+			BookView? v = BookBeside(forward);
+			if (v != null)
 			{
-				continue;
-			}
-			Vector3 p = bookPanels[i].InverseTransformPoint(tip);
-			float past = f.On ? 0.03f : 0.004f;
-			if (Mathf.Abs(p.x) < bookHalf[i].x + past && Mathf.Abs(p.y) < bookHalf[i].y + past && -p.z * m < 0.12f && -p.z * m > -0.1f)
-			{
-				panel = i;
-				at = p;
-				break;
+				book.Of(BookKey(v.Value), true, false);
+				book.Of(BookKey(v.Value), false, false);
 			}
 		}
-		if (panel < 0)
+	}
+
+	// ---- turning
+
+	// a leaf to that view; held: 0 by itself, 1 by a finger, 2 by the grip. Null: not now
+	private static BookModel.Leaf BookLeaf(BookView to, bool forward, int held, string how)
+	{
+		if (!book.MayTurn(forward))
 		{
-			BookFingerOff(f);
+			return null;
+		}
+		BookView was = bookView;
+		BookModel.Leaf l = book.Turn(BookKey(to), forward, held);
+		void Now()
+		{
+			bookView = to;
+			book.Place(BookPlaceOf(to));
+			BookOpened();
+			Plugin.L.LogInfo("Cook book: " + (to.Recipe != null ? to.Recipe.Name : bookTabs[bookTab].Name + ", pages " + (to.Page * 2 + 1) + " and " + (to.Page * 2 + 2) + " of " + BookSpreads * 2) + " (" + how + ")");
+		}
+		if (held == 0)
+		{
+			Now();
+		}
+		else
+		{
+			l.Landed = Now;
+			l.Undone = () => Plugin.L.LogInfo("Cook book: the leaf fell back (" + how + ")");
+		}
+		return l;
+	}
+
+	// as soon as a leaf may start; up to three wait
+	private static void BookGo(Func<BookView?> to, bool forward, string how)
+	{
+		if (bookNext.Count >= 3)
+		{
 			return;
 		}
-		bookNear[(int)h] = true;
-		TouchStop.Near(h);
-		if (panel != f.Panel && !f.On)
+		bookNext.Enqueue(() =>
 		{
-			f.Above = f.Behind = false;
-		}
-		f.Panel = panel;
-		Vector3 normal = -bookPanels[panel].forward, onPage = tip + bookPanels[panel].forward * (-at.z * m * s);
-		float off = -at.z * m;
-		var here = new Vector2(at.x, at.y);
-		if (!f.On)
-		{
-			if (off > 0f)
+			BookView? v = to();
+			if (v == null || BookLeaf(v.Value, forward, 0, how) != null)
 			{
-				f.Above = true;
-				f.Behind = false;
-				if (off < 0.02f)
+				bookNext.Dequeue();
+			}
+		});
+	}
+
+	// to another chapter: a few leaves at once
+	private static void BookChapter(int tab)
+	{
+		if (tab == bookTab && bookView.Recipe == null && bookView.Page == 0 || bookNext.Count > 0 || book.Leaves.Count > 0)
+		{
+			return;
+		}
+		bool forward = tab > bookTab;
+		bookTab = tab;
+		bookList = bookAll.Where(bookTabs[tab].Has).OrderBy(r => r.Can ? 0 : 1).ThenBy(r => r.Name, StringComparer.CurrentCulture).ToList();
+		bookVerify.Clear();
+		foreach (BookRecipe r in bookList.Where(r => r.Can))
+		{
+			bookVerify.Enqueue(r);
+		}
+		var to = new BookView();
+		// (what lies open keeps its print; the pages of the lists are others now)
+		book.Forget();
+		for (int i = 0; i < 2; i++)
+		{
+			bookNext.Enqueue(() =>
+			{
+				if (book.MayTurn(forward))
 				{
-					TouchStop.Ring(h, onPage, normal, off);
+					book.Turn("blank", forward, 0);
+					bookNext.Dequeue();
 				}
-				return;
-			}
-			if (!f.Above || f.Behind || off < -0.03f)
-			{
-				// (up through the book from under it: never a touch)
-				f.Behind = true;
-				return;
-			}
-			f.On = true;
-			f.Fired = false;
-			f.From = here;
-			f.Since = Time.unscaledTime;
-			f.Travel = 0f;
-			f.Hit = bookHits.Find(x => x.Panel == panel && x.At.Contains(here));
-			TouchStop.Contact(h, onPage, normal);
-			return;
+			});
 		}
-		Vector2 moved = (here - f.From) * m;
-		f.Travel = Mathf.Max(f.Travel, moved.magnitude);
-		float held = Time.unscaledTime - f.Since;
-		if (off > 0.004f)
-		{
-			if (!f.Fired && f.Travel < BookTapMove && f.Hit != null)
-			{
-				TouchStop.Fired(h);
-				f.Hit.Tap();
-			}
-			BookFingerOff(f);
-			f.Above = true;
-			return;
-		}
-		if (off < -TouchStop.MaxDepth)
-		{
-			BookFingerOff(f);
-			f.Behind = true;
-			return;
-		}
-		if (off < 0f)
-		{
-			TouchStop.Want(h, normal * (-off * s));
-		}
-		if (f.Fired)
-		{
-			return;
-		}
-		if (panel < 2 && Mathf.Abs(moved.x) >= BookSlide && Mathf.Abs(moved.x) > Mathf.Abs(moved.y))
-		{
-			f.Fired = true;
-			BookRing(f, 0f);
-			TouchStop.Fired(h);
-			BookTurn(moved.x < 0f ? 1 : -1, "a slide");
-			return;
-		}
-		if (f.Hit?.Recipe == null || f.Travel >= BookTapMove)
-		{
-			BookRing(f, 0f);
-			return;
-		}
-		// (a tap shows no ring yet)
-		BookRing(f, Mathf.Clamp01((held - 0.15f) / (BookHold - 0.15f)));
-		if (held >= BookHold)
-		{
-			f.Fired = true;
-			BookRing(f, 0f);
-			TouchStop.Fired(h);
-			BookFill(h, f.Hit.Recipe);
-		}
+		BookGo(() => to, forward, "its tab");
+		BookTabsInk(null);
 	}
 
-	private static void BookFingerOff(BookTouch f)
+	private static void BookDo(Hand h, BookLayout.Touch t)
 	{
-		if (f.On)
+		switch (t.Do.Split(' ')[0])
 		{
-			BookRing(f, 0f);
+			case "open":
+				if (t.N < bookList.Count)
+				{
+					BookRecipe r = bookList[t.N];
+					BookGo(() => new BookView { Page = t.N / (bookPer * 2), Recipe = r }, true, "touched in the list");
+				}
+				break;
+			case "next":
+				BookGo(() => BookBeside(true), true, "the arrow");
+				break;
+			case "back":
+				BookGo(() => BookBeside(false), false, "the arrow");
+				break;
+			case "list":
+				int at = Mathf.Max(0, bookList.IndexOf(bookView.Recipe));
+				BookGo(() => new BookView { Page = Mathf.Clamp(at / (bookPer * 2), 0, BookSpreads - 1) }, false, "back to the list");
+				break;
+			case "fill":
+				if (bookView.Recipe != null)
+				{
+					BookFill(h, bookView.Recipe);
+				}
+				break;
 		}
-		f.On = f.Above = f.Behind = f.Fired = false;
-		f.Hit = null;
-	}
-
-	// the ring of dots round the recipe's picture, filling while it is held
-	private static void BookRing(BookTouch f, float p)
-	{
-		if (p <= 0f && bookRing == null || Gone(bookHoldRing))
-		{
-			return;
-		}
-		if (p > 0f && f.Hit != null)
-		{
-			bookHoldRing.SetParent(bookPanels[f.Panel], false);
-			bookHoldRing.localPosition = new Vector3(f.Hit.At.xMin + 0.032f, f.Hit.At.center.y, -0.002f);
-		}
-		bool made = bookRing == null;
-		DotRing(ref bookRing, bookHoldRing, p, 0.04f);
-		if (made && bookRing != null)
-		{
-			foreach (MeshRenderer r in bookRing)
-			{
-				r.material.renderQueue = 4407;
-			}
-		}
-	}
-
-	// ---- a tap: its ingredients marked
-
-	private static void BookMark(BookRecipe r)
-	{
-		BookRecipe was = markOf;
-		markOf = markOf == r ? null : r;
-		markPlan = null;
-		markDirty = true;
-		potCardAt = 0f;
-		for (int i = 0; i < bookShown.Length; i++)
-		{
-			bookDirty[i] |= bookShown[i] != null && (bookShown[i] == was || bookShown[i] == markOf);
-		}
-		Plugin.L.LogInfo("Cook book: " + (markOf != null ? "marked " : "no longer marked ") + r.Name);
 	}
 
 	private static void BookFill(Hand h, BookRecipe r)
@@ -836,34 +833,278 @@ internal static partial class Backpack
 		Fill(h, p, r.Name);
 	}
 
-	// the pot's card: what is still to do for the recipe marked
-	private static string MarkSays()
+	// ---- the finger
+
+	/// <summary>CrateAt: that hand is at the book, it doesn't point past it into the crate.</summary>
+	private static bool BookHas(Hand h) => bookNear[(int)h] && BookShows;
+
+	private static bool BookShows => book != null && !Gone(book.Root) && book.Root.gameObject.activeSelf;
+
+	// a point in the book's space: over which page (or tab), how far along the paper, how high above it (real metres)
+	private static float BookOver(Vector3 p, out float along, out bool tabs)
 	{
-		if (markOf == null || markPlan == null || Cooking)
+		float x = Mathf.Abs(p.x);
+		Vector2[] rest = p.x >= 0f ? book.RestRight : book.RestLeft;
+		BookShape.Under(rest, x, out along, out float high);
+		tabs = p.x > rest[BookShape.Steps].x + 0.002f;
+		return (p.y - (tabs ? book.TabsY : high)) * BookScale;
+	}
+
+	private static void BookFinger(Hand h)
+	{
+		BookTouch f = bookTouch[(int)h];
+		bookNear[(int)h] = false;
+		if (!BookShows || !bookLaid || !book.IsOpen || !PotFree(h) || crateHeld[(int)h] != null || bookGrip[(int)h] != null || Stirs(h) || !TouchStop.Tip(h, out Vector3 tip))
 		{
-			return "";
+			BookFingerOff(f);
+			return;
 		}
-		var say = new List<string>();
-		if (markPlan.Add.Count > 0)
+		float s = VRRig.S, k = BookScale;
+		Vector3 p = book.Tilt.InverseTransformPoint(tip);
+		float off = BookOver(p, out float along, out bool tabs), past = (f.On ? 0.03f : 0.004f) / k, right = tabs || p.x > BookShape.W ? BookShape.W + BookShape.TabOut : BookShape.W;
+		if (p.x > right + past || p.x < -BookShape.W - past || Mathf.Abs(p.z) > BookShape.H * 0.5f + past || off > 0.12f || off < -0.1f)
 		{
-			say.Add("Still to add: " + string.Join(", ", markPlan.Add.Select(id => TextsFor(id).Name)));
+			BookFingerOff(f);
+			return;
 		}
-		if (markPlan.Missing.Count > 0)
+		bookNear[(int)h] = true;
+		TouchStop.Near(h);
+		Vector3 normal = book.Tilt.up, onPage = tip - normal * (off * s);
+		if (!f.On)
 		{
-			say.Add("You have no: " + string.Join(", ", markPlan.Missing));
+			if (off > 0f)
+			{
+				f.Above = true;
+				f.Behind = false;
+				if (off < 0.02f)
+				{
+					TouchStop.Ring(h, onPage, normal, off);
+				}
+				return;
+			}
+			if (!f.Above || f.Behind || off < -0.03f)
+			{
+				// (up through the book from under it: never a touch)
+				f.Behind = true;
+				return;
+			}
+			BookTouched(f, p, along, tabs);
+			TouchStop.Contact(h, onPage, normal);
+			if (f.Hit != null)
+			{
+				Controls.Haptic(h, 0.2f, 0.02f);
+			}
+			return;
 		}
-		if (markPlan.Extra.Count > 0)
+		var here = new Vector2(p.x, p.z);
+		f.Travel = Mathf.Max(f.Travel, (here - f.From).magnitude * k);
+		f.Speed = Mathf.Lerp(f.Speed, (p.x - f.LastX) * k / Mathf.Max(0.001f, Time.unscaledDeltaTime), 0.4f);
+		f.LastX = p.x;
+		if (f.Leaf != null)
 		{
-			say.Add("Doesn't belong: " + string.Join(", ", markPlan.Extra.Select(id => TextsFor(id).Name)));
+			// (its spot on the leaf stays under the finger; the leaf rises, so may the finger)
+			f.Leaf.Want = Mathf.Acos(Mathf.Clamp(p.x / f.Reach, -1f, 1f)) / Mathf.PI;
+			if (off > 0.05f || off < -TouchStop.MaxDepth)
+			{
+				BookFingerOff(f);
+			}
+			else if (off < 0f)
+			{
+				TouchStop.Want(h, normal * (-off * s));
+			}
+			return;
 		}
-		return markOf.Name + "\n" + (say.Count > 0 ? string.Join("\n", say) : "All in the pot");
+		if (off > 0.004f)
+		{
+			BookLayout.Touch hit = f.Slides ? null : f.Hit;
+			BookFingerOff(f);
+			f.Above = true;
+			if (hit != null)
+			{
+				TouchStop.Fired(h);
+				if (hit.Do.StartsWith("tab "))
+				{
+					BookChapter(hit.N);
+				}
+				else
+				{
+					BookDo(h, hit);
+				}
+			}
+			return;
+		}
+		if (off < -TouchStop.MaxDepth)
+		{
+			BookFingerOff(f);
+			f.Behind = true;
+			return;
+		}
+		if (off < 0f)
+		{
+			TouchStop.Want(h, normal * (-off * s));
+		}
+		if (f.Slides || f.Travel <= BookSlide)
+		{
+			return;
+		}
+		// a slide: a page turn, never a touch
+		f.Slides = true;
+		BookUnpress(f);
+		Vector2 way = here - f.From;
+		if (f.OnTab || Mathf.Abs(way.x) <= Mathf.Abs(way.y))
+		{
+			return;
+		}
+		bool forward = way.x < 0f, under = forward == f.From.x > 0f && Mathf.Abs(f.From.x) > 0.05f;
+		BookView? to = BookBeside(forward);
+		if (to == null)
+		{
+			return;
+		}
+		if (under && book.Leaves.Count == 0 && bookNext.Count == 0)
+		{
+			f.Reach = Mathf.Abs(f.From.x);
+			f.Leaf = BookLeaf(to.Value, forward, 1, "a slide");
+		}
+		if (f.Leaf == null)
+		{
+			BookGo(() => BookBeside(forward), forward, "a slide");
+		}
+	}
+
+	private static void BookTouched(BookTouch f, Vector3 p, float along, bool tabs)
+	{
+		f.On = true;
+		f.Slides = false;
+		f.OnTab = tabs;
+		f.From = new Vector2(p.x, p.z);
+		f.LastX = p.x;
+		f.Travel = f.Speed = 0f;
+		f.Hit = null;
+		f.On1 = null;
+		if (book.Leaves.Count > 0 || bookNext.Count > 0)
+		{
+			// (the pages are on their way: only a slide counts)
+			return;
+		}
+		if (tabs)
+		{
+			int i = book.TabAt(p.z);
+			if (i >= 0)
+			{
+				f.Hit = new BookLayout.Touch { Do = "tab " + i, N = i };
+				BookTabsInk(f.Hit.Do);
+			}
+			return;
+		}
+		bool right = p.x >= 0f;
+		float x = Mathf.Clamp01(along / BookShape.W);
+		var at = new Vector2((right ? x : 1f - x) * BookLayout.PageW, (0.5f - p.z / BookShape.H) * BookLayout.PageH);
+		f.On1 = book.Lying(right);
+		// (the arrow in the corner lies on top)
+		f.Hit = f.On1.Touches.FindLast(t => t.At.Contains(at));
+		if (f.Hit != null)
+		{
+			book.Press(f.On1, f.Hit.Do);
+			BookRecipe r = f.Hit.Do.StartsWith("open") && f.Hit.N < bookList.Count ? bookList[f.Hit.N] : null;
+			if (r != null)
+			{
+				// (its pages, while the finger is still down)
+				book.Of("recipe " + r.Id, true, false);
+				book.Of("recipe " + r.Id, false, false);
+			}
+		}
+	}
+
+	private static void BookUnpress(BookTouch f)
+	{
+		if (f.Hit != null && book != null)
+		{
+			if (f.OnTab)
+			{
+				BookTabsInk(null);
+			}
+			else
+			{
+				book.Press(f.On1, null);
+			}
+		}
+		f.Hit = null;
+	}
+
+	private static void BookFingerOff(BookTouch f)
+	{
+		if (f.On)
+		{
+			BookUnpress(f);
+			if (f.Leaf != null && book != null)
+			{
+				bool quick = Mathf.Abs(f.Speed) > 0.25f;
+				book.LetGo(f.Leaf, quick ? f.Leaf.Forward == f.Speed < 0f : f.Leaf.Forward ? f.Leaf.T > 0.5f : f.Leaf.T < 0.5f);
+			}
+		}
+		f.Leaf = null;
+		f.On = f.Above = f.Behind = f.Slides = false;
+	}
+
+	// ---- the grip at a page's outer edge
+
+	/// <summary>PotAt: that hand is at the outer edge of a page that can be turned (1 the right one, -1 the left one, 0 no).</summary>
+	private static int BookEdge(Hand h)
+	{
+		if (!BookShows || !bookLaid || !book.IsOpen || book.Leaves.Count > 0 || bookNext.Count > 0 || crateHeld[(int)h] != null)
+		{
+			return 0;
+		}
+		foreach (Vector3 at in new[] { FingerPoint.Of(h), HandT(h).position })
+		{
+			Vector3 p = book.Tilt.InverseTransformPoint(at);
+			float k = BookScale;
+			if (Mathf.Abs(Mathf.Abs(p.x) - BookShape.W) * k < 0.035f && Mathf.Abs(p.z) < BookShape.H * 0.5f + 0.01f && Mathf.Abs(p.y - BookShape.Board) * k < 0.05f)
+			{
+				return BookBeside(p.x > 0f) != null ? p.x > 0f ? 1 : -1 : 0;
+			}
+		}
+		return 0;
+	}
+
+	private static void BookGripTake(Hand h)
+	{
+		int edge = BookEdge(h);
+		BookView? to = edge != 0 ? BookBeside(edge > 0) : null;
+		if (to == null)
+		{
+			return;
+		}
+		BookFingerOff(bookTouch[(int)h]);
+		bookGrip[(int)h] = BookLeaf(to.Value, edge > 0, 2, "by its edge");
+		Controls.Haptic(h, 0.3f, 0.03f);
+	}
+
+	private static void BookGripTick(Hand h)
+	{
+		BookModel.Leaf l = bookGrip[(int)h];
+		if (l == null)
+		{
+			return;
+		}
+		if (!Controls.Held(h, Btn.Grip))
+		{
+			bookGrip[(int)h] = null;
+			book.LetGo(l, l.Forward ? l.T > 0.5f : l.T < 0.5f);
+			return;
+		}
+		// round the spine, as the hand goes
+		Vector3 p = book.Tilt.InverseTransformPoint(FingerPoint.Of(h));
+		float y = Mathf.Max(0f, p.y - BookShape.Gutter);
+		l.Want = Mathf.Atan2(y, p.x) / Mathf.PI;
 	}
 
 	// one gold ring for each ingredient still to go in: on one of it in the crate, and on its slot in the open bag
 	private static void MarksPlace(bool on)
 	{
 		int n = 0;
-		if (on && markOf != null && markPlan != null)
+		if (on && !Cooking && markOf != null && markPlan != null)
 		{
 			foreach (int id in markPlan.Add.Distinct())
 			{
@@ -943,7 +1184,7 @@ internal static partial class Backpack
 			Plugin.L.LogInfo("Cook book: stands as set, " + side.ToString("F2") + " m left, " + ahead.ToString("F2") + " ahead");
 			return true;
 		}
-		var half = new Vector2(BookWide * 0.53f, BookWide * 0.32f);
+		var half = new Vector2(BookWide * 0.6f, BookWide * 0.36f);
 		float crateHalf = crateAs.Wide * 0.5f + 0.04f, near = half.x + 0.25f;
 		var tries = new List<Vector2> { new Vector2(side, ahead) };
 		foreach (float a in new[] { ahead, ahead * 0.5f, 0f, -0.3f })
@@ -975,91 +1216,29 @@ internal static partial class Backpack
 
 	// ---- the book itself
 
-	// false: its model is still loading
-	private static bool BookMake()
+	private static void BookMake()
 	{
-		GameObject prefab = PotPrefab(PrefabOf(BookItem), out bool ready);
-		if (!ready)
-		{
-			return false;
-		}
-		bookRoot = NewPart("VR_CookBook", null);
-		bookRoot.gameObject.layer = 0;
-		// (until it is in its place)
-		bookRoot.gameObject.SetActive(false);
-		bookTilt = NewPart("Tilt", bookRoot);
-		bookTilt.gameObject.layer = 0;
+		var made = new BookModel { Layout = BookPaint, Pictures = BookPicture };
+		book = made;
+		bookLitAt = Time.unscaledTime + 2f;
 		bookLight = Tablet.PlainLit(new Color(0.62f, 0.43f, 0.26f), "VR_BookWood");
 		bookDark = Tablet.PlainLit(new Color(0.45f, 0.29f, 0.16f), "VR_BookPost");
-		MeshFilter of = null;
-		if (prefab != null)
-		{
-			foreach (MeshFilter mf in prefab.GetComponentsInChildren<MeshFilter>(true))
-			{
-				if (mf.sharedMesh != null && mf.sharedMesh.name == BookMeshName && mf.GetComponent<MeshRenderer>() != null)
-				{
-					of = mf;
-					break;
-				}
-			}
-		}
-		// (lying open, its pages up: as measured in the game's file)
-		Vector3 box = of != null ? of.sharedMesh.bounds.size : default;
-		if (of != null && Mathf.Abs(box.x - BookModelWide) < 0.02f && box.y < 0.12f)
-		{
-			GameObject g = new GameObject("Book");
-			g.transform.SetParent(bookTilt, false);
-			g.AddComponent<MeshFilter>().sharedMesh = of.sharedMesh;
-			g.AddComponent<MeshRenderer>().sharedMaterials = Still(of.GetComponent<MeshRenderer>().sharedMaterials);
-		}
-		else
-		{
-			bookNavy = Tablet.PlainLit(new Color(0.16f, 0.2f, 0.33f), "VR_BookCover");
-			bookCream = Tablet.PlainLit(new Color(0.9f, 0.84f, 0.7f), "VR_BookPages");
-			var cover = new Boards();
-			cover.Add(new Vector3(0f, 0.006f, 0.006f), new Vector3(BookModelWide, 0.012f, 0.38f));
-			cover.Make("Cover", bookTilt, Vector3.zero, bookNavy, bookMeshes);
-			var pages = new Boards();
-			pages.Add(new Vector3(-0.142f, 0.043f, 0.006f), new Vector3(0.27f, 0.062f, 0.355f));
-			pages.Add(new Vector3(0.142f, 0.043f, 0.006f), new Vector3(0.27f, 0.062f, 0.355f));
-			pages.Make("Pages", bookTilt, Vector3.zero, bookCream, bookMeshes);
-		}
-		for (int i = 0; i < 3; i++)
-		{
-			Transform p = bookPanels[i] = NewPart(i == 0 ? "Left" : i == 1 ? "Right" : "Tabs", bookTilt);
-			Quaternion up = Quaternion.LookRotation(Vector3.down, Vector3.forward);
-			if (i < 2)
-			{
-				float side = i == 0 ? -1f : 1f;
-				// (a page falls off towards its outer edge)
-				p.localPosition = new Vector3(side * 0.16f, 0.096f, 0.006f);
-				p.localRotation = Quaternion.AngleAxis(-side * 5.7f, Vector3.forward) * up;
-				UiLook.CardPart(p, "Frame", new Vector2(PageW + 0.003f, PageH + 0.003f), new Vector3(0f, 0f, 0.0004f), UiLook.Frame, 4400);
-				UiLook.CardPart(p, "Face", new Vector2(PageW, PageH), Vector3.zero, UiLook.Face, 4401);
-			}
-			else
-			{
-				p.localPosition = new Vector3(0f, 0.045f, 0.24f);
-				p.localRotation = up;
-			}
-			ToPanelLayer(p);
-		}
-		bookHoldRing = NewPart("Hold", bookPanels[0]);
 		bookStandFor = default;
-		bookDirty[8] = true;
-		bookDirty[9] = bookTabs.Count > 0;
+		bookLaid = false;
+		bookView = default;
+		bookNext.Clear();
 		if (bookKnown)
 		{
-			bookListDirty = true;
+			BookTabsInk(null);
+			bookListDirty = bookChecked;
 		}
-		Plugin.L.LogInfo("Cook book: " + (of != null ? "the game's book, box " + box.ToString("F3") : "the game's book isn't there: a built one"));
-		return true;
+		Plugin.L.LogInfo("Cook book: modelled, " + (made.Lit ? "lit" : "unlit until the game's shader is loaded"));
 	}
 
-	// a board under it, a ledge at its foot, a post down to the ground
+	// a board under it, a ledge at its foot (left and right of the ribbon), a post down to the ground
 	private static void BookStand(float up)
 	{
-		float tilt = Plugin.PotBookTilt.Value, k = BookWide / BookModelWide;
+		float tilt = Plugin.PotBookTilt.Value, k = BookScale;
 		var want = (up, tilt, k);
 		if (!Gone(bookStand) && bookStandFor.Equals(want))
 		{
@@ -1067,14 +1246,22 @@ internal static partial class Backpack
 		}
 		bookStandFor = want;
 		Destroy(bookStand);
-		bookMeshes.RemoveAll(m => Gone(m));
-		bookStand = NewPart("Stand", bookRoot);
+		foreach (Mesh m in bookMeshes)
+		{
+			if (!Gone(m))
+			{
+				Object.Destroy(m);
+			}
+		}
+		bookMeshes.Clear();
+		bookStand = NewPart("Stand", book.Root);
 		bookStand.gameObject.layer = 0;
 		var board = new Boards();
-		board.Add(new Vector3(0f, -0.009f, 0.045f) * k, new Vector3(0.63f * k, 0.016f, 0.48f * k));
-		// (the tabs' ledge)
-		board.Add(new Vector3(0f, 0.018f, 0.24f) * k, new Vector3(0.63f, 0.04f, 0.085f) * k);
-		board.Add(new Vector3(0f, 0.012f * k, -0.2f * k), new Vector3(0.63f * k, 0.05f * k, 0.016f));
+		board.Add(new Vector3(0f, -0.0085f, 0f) * k, new Vector3(BookShape.Wide * 0.9f, 0.014f, BookShape.High * 1.02f) * k);
+		foreach (float side in new[] { -0.13f, 0.13f })
+		{
+			board.Add(new Vector3(side, 0f, -BookShape.High * 0.5f - 0.0075f) * k, new Vector3(0.15f, 0.031f, 0.012f) * k);
+		}
 		Transform lean = NewPart("Lean", bookStand);
 		lean.localRotation = Quaternion.Euler(-tilt, 0f, 0f);
 		board.Make("Board", lean, Vector3.zero, bookLight, bookMeshes);
@@ -1087,7 +1274,7 @@ internal static partial class Backpack
 	// just before drawing
 	private static void BookPlace()
 	{
-		if (Gone(bookRoot) || !BookSpot())
+		if (book == null || !BookSpot())
 		{
 			MarksPlace(false);
 			return;
@@ -1097,70 +1284,116 @@ internal static partial class Backpack
 		at.y = PotCentre.y + Plugin.PotBookUp.Value * s;
 		// turned to where you stand
 		Vector3 way = Vector3.ProjectOnPlane(at - crateFrom, Vector3.up);
-		bookRoot.SetPositionAndRotation(at, Quaternion.LookRotation(way.sqrMagnitude > 1e-4f ? way : crateWay, Vector3.up));
-		bookRoot.localScale = Vector3.one * s;
-		bookTilt.localRotation = Quaternion.Euler(-Plugin.PotBookTilt.Value, 0f, 0f);
-		bookTilt.localScale = Vector3.one * (BookWide / BookModelWide);
+		book.Root.SetPositionAndRotation(at, Quaternion.LookRotation(way.sqrMagnitude > 1e-4f ? way : crateWay, Vector3.up));
+		book.Root.localScale = Vector3.one * s;
+		book.Tilt.localRotation = Quaternion.Euler(-Plugin.PotBookTilt.Value, 0f, 0f);
+		book.Tilt.localScale = Vector3.one * BookScale;
+		book.Glow(Plugin.PotBookGlow.Value);
 		BookStand(Mathf.Max(0.2f, (at.y - crateFrom.y) / s));
-		Shown(bookRoot, true);
+		// (nothing on its pages yet: not shown before they are)
+		Shown(book.Root, bookLaid);
 		MarksPlace(PotActive && !SettingsMenu.Open);
 	}
 
 	private static void BookHide()
 	{
-		Shown(bookRoot, false);
-		MarksPlace(false);
-		foreach (BookTouch f in bookTouch)
+		if (book != null)
 		{
-			BookFingerOff(f);
+			Shown(book.Root, false);
+		}
+		MarksPlace(false);
+		BookHandsOff();
+	}
+
+	private static void BookHandsOff()
+	{
+		foreach (Hand h in new[] { Hand.Main, Hand.Off })
+		{
+			BookFingerOff(bookTouch[(int)h]);
+			if (bookGrip[(int)h] != null)
+			{
+				book?.LetGo(bookGrip[(int)h], false);
+				bookGrip[(int)h] = null;
+			}
+			bookNear[(int)h] = false;
 		}
 	}
 
 	// ---- away
 
+	private static void BookModelFree(BookModel m, List<Mesh> meshes)
+	{
+		m.Free();
+		foreach (Mesh x in meshes)
+		{
+			if (!Gone(x))
+			{
+				Object.Destroy(x);
+			}
+		}
+		meshes.Clear();
+	}
+
+	// the ones you left close, then they are gone
+	private static void BookLeaveTick()
+	{
+		for (int i = bookLeaving.Count - 1; i >= 0; i--)
+		{
+			var (m, meshes, until) = bookLeaving[i];
+			try
+			{
+				if (!Gone(m.Root) && Time.unscaledTime < until)
+				{
+					m.Tick(false);
+					continue;
+				}
+			}
+			catch (Exception ex)
+			{
+				Warn("the cook book closing", ex);
+			}
+			bookLeaving.RemoveAt(i);
+			BookModelFree(m, meshes);
+			if (book == null)
+			{
+				BookPress.Rest();
+			}
+		}
+	}
+
 	private static void BookClear()
 	{
 		MarksPlace(false);
-		Destroy(bookRoot);
-		bookRoot = bookTilt = bookHoldRing = bookStand = null;
-		Array.Clear(bookPanels, 0, bookPanels.Length);
-		Array.Clear(bookParts, 0, bookParts.Length);
-		Array.Clear(bookDirty, 0, bookDirty.Length);
-		Array.Clear(bookShown, 0, bookShown.Length);
-		foreach (Mesh m in bookMeshes)
+		if (book != null)
 		{
-			if (!Gone(m))
+			BookHandsOff();
+			if (!Gone(book.Root) && book.Root.gameObject.activeInHierarchy && !potBroken.Contains("book"))
 			{
-				Object.Destroy(m);
+				book.Open(false);
+				bookLeaving.Add((book, bookMeshes, Time.unscaledTime + 0.75f));
+				bookMeshes = new List<Mesh>();
+			}
+			else
+			{
+				BookModelFree(book, bookMeshes);
 			}
 		}
-		bookMeshes.Clear();
-		foreach (Material m in new[] { bookLight, bookDark, bookNavy, bookCream })
-		{
-			if (!Gone(m))
-			{
-				Object.Destroy(m);
-			}
-		}
-		bookLight = bookDark = bookNavy = bookCream = null;
-		bookRing = null;
-		bookHits.Clear();
+		book = null;
+		bookStand = null;
+		bookLight = bookDark = null;
 		bookVerify.Clear();
+		bookNext.Clear();
 		bookAll.Clear();
 		bookList = new List<BookRecipe>();
 		bookTabs.Clear();
 		bookRead = null;
-		bookKnown = bookChecked = bookListDirty = bookSpotKnown = bookReread = false;
-		bookTab = bookPage = 0;
+		bookKnown = bookChecked = bookListDirty = bookSpotKnown = bookReread = bookLaid = false;
+		bookTab = 0;
+		bookView = default;
 		bookHaveAt = -1f;
+		iconsAskAt = 0f;
 		markOf = null;
 		markPlan = null;
 		markDirty = false;
-		foreach (BookTouch f in bookTouch)
-		{
-			f.On = f.Above = f.Behind = f.Fired = false;
-			f.Hit = null;
-		}
-		bookNear[0] = bookNear[1] = false;
 	}
 }

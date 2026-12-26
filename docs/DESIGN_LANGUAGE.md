@@ -272,6 +272,12 @@ One touch behaviour for every surface a finger presses: the watch face, the tabl
 | Settings menu (VR) | Settings menu (menu-settings) | navy panel, Lavender text, gold selected rows, pill buttons |
 | Refusal labels | Error prompts (UIErrorMessageItem) | Lavender on Navy, the notify orange for the mark |
 
+### Paper (cook book, pot card)
+
+Paper is `Cream` (no paper tone of the game's was found), ink `InkDark`, second ink `Navy2`, dividers and picture frames
+`Star`, the ground of a picture `OffWhite`. A gold pill (`GoldHi`, `Navy2` edge) is always a button, and nothing that isn't
+one looks like it; a second, quiet button is a `Lavender` pill with a `Locked` edge. Under a finger an entry gets a `GoldHi` frame.
+
 ## 11. Open points
 
 - The summon cloud (the tool wheel's cloud, used for the Cloud slot look) is the game's own

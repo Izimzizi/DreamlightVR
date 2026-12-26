@@ -40,10 +40,10 @@ becomes that version's section, and the release notes on GitHub are taken from i
   floats in it and goes round as you stir: grip it to take it back out (`[UI] PotItems` AbovePot: slots over the pot). A card shows the meal and the coal. The spoon in the pot is a real one: lift it out, dip it in, and stir until
   the ring is full to cook. Then take the meal, or leave it and it flies into the backpack. A button by the pot shows
   the game's cooking menu for that visit.
-- **A cook book at the stove** (`[UI] PotBook`, on): an open book on a stand lists the recipes you know, those you can
-  cook now first, with the game's own filters as tabs. Tap a recipe and its ingredients are ringed in the crate and the
-  backpack; hold it and the pot is filled for you. Slide to turn the page.
-- **Cook again** (`[UI] PotAgain`, on): after a meal a button by the pot puts the same ingredients in again, while you
+- **A cook book at the stove** (`[UI] PotBook`, on): a real book on a stand, with pages you turn by a slide of the finger,
+  by their corner or by taking the edge. Touch a recipe to turn to its page: what it needs is ringed in the crate and
+  ticked as it goes in, and a button there puts it in the pot. Index tabs are the game's own filters.
+- **Cook again** (`[UI] PotAgain`, on): after a meal a button on the pot's card puts the same ingredients in again, while you
   have them.
 - **Items fly into the backpack** (`[UI] BackpackGainFlight`, on): an item you gain (picked up, harvested, fished,
   given, a reward) flies as its 3D model from where it came from over your shoulder into the bag, with a light buzz.
