@@ -37,9 +37,9 @@ becomes that version's section, and the release notes on GitHub are taken from i
   the game's boxes or the mod's own crate). It stands beside the stove where there is room (`[UI] PotCrateFree`). Take them
   from the crate or from the backpack and let go over the pot, or throw them in. You walk and turn as usual meanwhile
   (`[UI] PotWalk`); more than 2 m from the pot the cooking ends (`[UI] PotLeaveAt`). What is in the pot
-  floats in it and goes round as you stir: grip it to take it back out (`[UI] PotItems` AbovePot: slots over the pot). A card shows the meal and the coal. The spoon in the pot is a real one: lift it out, dip it in, and stir until
-  the ring is full to cook. Then take the meal, or leave it and it flies into the backpack. A button by the pot shows
-  the game's cooking menu for that visit.
+  floats in it and goes round as you stir: grip it to take it back out (`[UI] PotItems` AbovePot: slots over the pot). A card hanging over the pot shows the meal and the coal. The spoon in the pot is a real one: lift it out, dip it in, and stir until
+  the ring is full to cook. Then take the meal, or leave it and it flies into the backpack. With the setting off you get
+  the game's cooking menu.
 - **A cook book at the stove** (`[UI] PotBook`, on): a real book on a stand, with pages you turn by a slide of the finger,
   by their corner or by taking the edge. Touch a recipe to turn to its page: what it needs is ringed in the crate and
   ticked as it goes in, and a button there puts it in the pot. Index tabs are the game's own filters.

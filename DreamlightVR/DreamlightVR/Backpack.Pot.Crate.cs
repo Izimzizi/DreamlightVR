@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Definitions.Items;
 using UnityEngine;
 using Object = UnityEngine.Object;
@@ -166,7 +167,68 @@ internal static partial class Backpack
 				}
 			}
 		}
+		CrateForRecipe();
 		CrateHands();
+	}
+
+	private static readonly HashSet<int> crateNoModel = new HashSet<int>();
+
+	// what the open recipe still needs always lies there: one that was left out takes the place of a kind that isn't needed
+	private static void CrateForRecipe()
+	{
+		if (markPlan == null || Cooking || crateBoxes.Count == 0)
+		{
+			return;
+		}
+		int id = markPlan.Add.Find(x => !crateNoModel.Contains(x) && !crate.Exists(c => c.Id == x));
+		if (id == 0)
+		{
+			return;
+		}
+		GameObject prefab = PotPrefab(PrefabOf(id), out bool ready);
+		if (!ready)
+		{
+			return;
+		}
+		CrateItem less = null;
+		if (crate.Count >= CrateBodies)
+		{
+			less = crate.FindLast(c => !markPlan.Use.Contains(c.Id) && !potIn.Contains(c.Id) && !potDrops.Exists(d => d.Id == c.Id) && !Array.Exists(crateHeld, g => g?.Of == c) && !crateBack.Exists(g => g.Of == c));
+			if (less == null)
+			{
+				return;
+			}
+			foreach (CrateBody b in crateBodies.FindAll(x => x.Of == less))
+			{
+				CrateGone(b);
+				Destroy(b.T);
+			}
+			crate.Remove(less);
+			if (!Gone(less.Hull))
+			{
+				Object.Destroy(less.Hull);
+			}
+		}
+		CrateKind(id, prefab);
+		CrateItem now = crate.Find(c => c.Id == id);
+		if (now == null)
+		{
+			crateNoModel.Add(id);
+			return;
+		}
+		now.Show = 1;
+		now.Left = CrateLeft(id);
+		now.Home = less != null ? less.Home : new Vector3(0f, -crateBoxes[0].Deep * 0.5f, 0f);
+		CrateBody first = crateBodies.Find(b => b.Of == now);
+		first.T.localPosition = crateAs.Roll ? new Vector3(now.Home.x, crateItemSize * 0.6f, now.Home.z) : now.Home;
+		first.T.localRotation = now.Lies;
+		Shown(first.T, true);
+		if (crateAs.Roll)
+		{
+			RollBody(first, Vector3.zero);
+		}
+		CrateCount();
+		Plugin.L.LogInfo("Crate: " + NameOf(id) + " laid in for the open recipe" + (less != null ? ", in the place of " + NameOf(less.Id) : ""));
 	}
 
 	private static void CrateMake()
@@ -284,7 +346,7 @@ internal static partial class Backpack
 				}
 				CrateCount();
 				crateStep = CrateStep.Ready;
-				Plugin.L.LogInfo("Cooking: the crate: " + crate.Count + " kinds of " + potOffer.Count + " this stove takes, " + crateBodies.Count + " lying there" + (crateAs.Roll ? " and rolling" : ", still") + (crateLeftOut > 0 ? ", " + crateLeftOut + " more only in the flat menu" : "") + ", " + (Time.unscaledTime - crateMadeAt).ToString("F1") + " s after the menu: " + string.Join(", ", crate.ConvertAll(c => NameOf(c.Id) + " x" + c.Left)));
+				Plugin.L.LogInfo("Cooking: the crate: " + crate.Count + " kinds of " + potOffer.Count + " this stove takes, " + crateBodies.Count + " lying there" + (crateAs.Roll ? " and rolling" : ", still") + (crateLeftOut > 0 ? ", " + crateLeftOut + " kinds left out: from the backpack, or when a recipe that needs them is opened" : "") + ", " + (Time.unscaledTime - crateMadeAt).ToString("F1") + " s after the menu: " + string.Join(", ", crate.ConvertAll(c => NameOf(c.Id) + " x" + c.Left)));
 				return;
 		}
 	}
@@ -928,7 +990,7 @@ internal static partial class Backpack
 		if (!Gone(crateNote))
 		{
 			Vector3 over = at + Vector3.up * (0.1f * s);
-			crateNote.SetPositionAndRotation(over, UiLook.FacingYou(over, VRRig.I.Head.position, VRRig.I.Head.forward, CardTilt));
+			crateNote.SetPositionAndRotation(over, Quaternion.LookRotation(crateWay, Vector3.up));
 			crateNote.localScale = Vector3.one * s;
 		}
 		RollFrame();

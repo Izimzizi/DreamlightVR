@@ -320,8 +320,8 @@ internal static class BookShape
 		s.Quad(new Vector3(x1, under, z - high), new Vector3(x1, under, z), new Vector3(x0, under, z), new Vector3(x0, under, z - high), new Vector3(0f, -1f, 0f), new Vector2(1f, v0), new Vector2(1f, v1), new Vector2(0f, v1), new Vector2(0f, v0));
 	}
 
-	/// <summary>A small upright plate (the pot's card): its front at z = 0 towards -z is the caller's, this is its body.</summary>
-	public static void Plaque(float w, float h, float deep, float r, Shape body, Shape front)
+	/// <summary>A small upright plate (the pot's card), from z = 0 (its front, read from -z) to deep.</summary>
+	public static void Plaque(float w, float h, float deep, float r, Shape body)
 	{
 		var o = new List<Vector2>();
 		foreach (var c in new[] { (1f, 1f, 90f), (1f, -1f, 0f), (-1f, -1f, 270f), (-1f, 1f, 180f) })
@@ -340,8 +340,14 @@ internal static class BookShape
 			body.V[i] = new Vector3(v.x, v.z, deep - v.y);
 			body.N[i] = new Vector3(n.x, n.z, -n.y);
 		}
-		float m = 0.0025f;
-		front.Quad(new Vector3(-w * 0.5f + m, -h * 0.5f + m, -0.0003f), new Vector3(-w * 0.5f + m, h * 0.5f - m, -0.0003f), new Vector3(w * 0.5f - m, h * 0.5f - m, -0.0003f), new Vector3(w * 0.5f - m, -h * 0.5f + m, -0.0003f), new Vector3(0f, 0f, -1f));
+	}
+
+	/// <summary>Its print, that far off it: the same on both sides, each to be read from there.</summary>
+	public static void PlaqueFaces(float w, float h, float deep, float lift, Shape s)
+	{
+		float x = w * 0.5f - 0.0025f, y = h * 0.5f - 0.0025f;
+		s.Quad(new Vector3(-x, -y, -lift), new Vector3(-x, y, -lift), new Vector3(x, y, -lift), new Vector3(x, -y, -lift), new Vector3(0f, 0f, -1f));
+		s.Quad(new Vector3(x, -y, deep + lift), new Vector3(x, y, deep + lift), new Vector3(-x, y, deep + lift), new Vector3(-x, -y, deep + lift), new Vector3(0f, 0f, 1f));
 	}
 
 	/// <summary>How far along the paper a point over a page is, and how high the paper is there.</summary>

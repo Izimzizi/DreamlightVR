@@ -324,7 +324,7 @@ internal static partial class Backpack
 		if (x.Named)
 		{
 			at.y = soupAt.y + 0.06f * s;
-			turn = UiLook.FacingYou(at, VRRig.I.Head.position, VRRig.I.Head.forward, CardTilt);
+			turn = Quaternion.LookRotation(potWay, Vector3.up);
 		}
 		else
 		{

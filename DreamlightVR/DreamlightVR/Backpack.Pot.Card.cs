@@ -8,7 +8,7 @@ using Object = UnityEngine.Object;
 
 namespace DreamlightVR;
 
-// Cooking with your hands: the card by the pot, a small thing of paper like the cook book's pages (BookLayout.cs,
+// Cooking with your hands: the card over the pot, holding its place in the air, a small thing of paper like the cook book's pages (BookLayout.cs,
 // BookPress.cs). It tells only of the pot: what is still to go in, what stirring makes, the coal, the meal that came out.
 // Its one button, "Cook again", is there after a meal while you have everything for another (Backpack.Pot.Fill.cs).
 internal static partial class Backpack
@@ -17,14 +17,15 @@ internal static partial class Backpack
 	private const float CardWide = 0.17f, CardDeep = 0.008f;
 
 	private static RenderTexture cardPaper;
-	private static GameObject cardLight;
 	private static readonly List<Object> cardMine = new List<Object>();
 	private static string cardPrint;
 	private static bool cardWaits, cardLit;
 	private static float cardLitAt;
 	private static Material cardGlow;
 	private static BookLayout.Touch cardButton;
-	private static readonly bool[] cardArmed = new bool[2];
+	// each finger's depth in the card the frame before
+	private static readonly float[] cardLast = { float.NaN, float.NaN };
+	private static float cardSway = 1f;
 
 	private static Texture coalIcon;
 	private static Rect coalUv = new Rect(0f, 0f, 1f, 1f);
@@ -42,11 +43,10 @@ internal static partial class Backpack
 		cardMine.Clear();
 		cardPaper = null;
 		cardGlow = null;
-		cardLight = null;
 		cardPrint = null;
 		cardButton = null;
 		cardWaits = false;
-		cardArmed[0] = cardArmed[1] = false;
+		cardLast[0] = cardLast[1] = float.NaN;
 		coalIcon = null;
 	}
 
@@ -71,17 +71,18 @@ internal static partial class Backpack
 		cardMine.Add(front);
 		cardMine.Add(cardGlow);
 		var body = new BookShape.Shape();
-		var face = new BookShape.Shape();
-		BookShape.Plaque(CardWide, CardWide, CardDeep, 0.009f, body, face);
-		foreach (Transform old in new[] { potCard.Find("Body"), potCard.Find("Front"), potCard.Find("Light") })
+		var faces = new BookShape.Shape();
+		var lights = new BookShape.Shape();
+		BookShape.Plaque(CardWide, CardWide, CardDeep, 0.009f, body);
+		BookShape.PlaqueFaces(CardWide, CardWide, CardDeep, 0.0003f, faces);
+		BookShape.PlaqueFaces(CardWide, CardWide, CardDeep, 0.0009f, lights);
+		foreach (Transform old in new[] { potCard.Find("Body"), potCard.Find("Faces"), potCard.Find("Light") })
 		{
 			Destroy(old);
 		}
 		CardPiece("Body", body, navy);
-		CardPiece("Front", face, front);
-		cardLight = CardPiece("Light", face, cardGlow);
-		cardLight.transform.localPosition = new Vector3(0f, 0f, -0.0006f);
-		cardLight.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+		CardPiece("Faces", faces, front);
+		CardPiece("Light", lights, cardGlow).GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
 	}
 
 	private static GameObject CardPiece(string name, BookShape.Shape s, Material mat)
@@ -190,30 +191,61 @@ internal static partial class Backpack
 		l.CardMeal(known ? Localized(m.DisplayName) : "New recipe", known ? m.IconAddress : null, known ? m.StarRating : 0, SpoonIcon, "Stir to cook", coalIcon != null ? "*coal" : null, coal, none);
 	}
 
-	// a finger on its button
+	// ---- where it hangs: over the middle of the pot, facing the spot you cook from, swaying a little
+
+	private static void CardPlace()
+	{
+		float s = VRRig.S, high = Plugin.PotCardHigh.Value;
+		if (potForm == 0)
+		{
+			// (the slots are over the pot too: above them)
+			high = Mathf.Max(high, Plugin.PotSlotsUp.Value + 0.16f);
+		}
+		// with a hand near it, it comes to rest
+		bool near = false;
+		foreach (Hand h in new[] { Hand.Main, Hand.Off })
+		{
+			foreach (Vector3 at in new[] { Tip(h), HandT(h).position })
+			{
+				Vector3 p = potCard.InverseTransformPoint(at);
+				near |= new Vector3(Mathf.Max(0f, Mathf.Abs(p.x) - CardWide * 0.5f), Mathf.Max(0f, Mathf.Abs(p.y) - CardWide * 0.5f), p.z).magnitude < 0.15f;
+			}
+		}
+		cardSway = Mathf.MoveTowards(cardSway, near ? 0f : 1f, Time.unscaledDeltaTime / 0.8f);
+		float k = cardSway * cardSway * (3f - 2f * cardSway) * Mathf.Clamp(Plugin.PotCardSway.Value, 0f, 2f), t = Time.unscaledTime * 2f * Mathf.PI;
+		Vector3 over = PotCentre + Vector3.up * ((high + 0.01f * k * Mathf.Sin(t / 4.4f)) * s);
+		potCard.SetPositionAndRotation(over, Quaternion.LookRotation(potWay, Vector3.up) * Quaternion.Euler(0f, 3f * k * Mathf.Sin(t / 5f + 1f), 0.8f * k * Mathf.Sin(t / 4.7f + 2f)));
+		potCard.localScale = Vector3.one * s;
+	}
+
+	// a finger through its button, from the side it is on
 	private static void CardTick()
 	{
-		if (cardButton == null || !againShown || Gone(potCard))
+		if (cardButton == null || !againShown || !potTurned || Gone(potCard))
 		{
-			cardArmed[0] = cardArmed[1] = false;
+			cardLast[0] = cardLast[1] = float.NaN;
 			return;
 		}
 		const float unit = CardWide / BookLayout.CardSize;
-		Rect at = cardButton.At;
 		foreach (Hand h in new[] { Hand.Main, Hand.Off })
 		{
 			Vector3 p = potCard.InverseTransformPoint(Tip(h));
-			var on = new Vector2(p.x / unit + BookLayout.CardSize * 0.5f, BookLayout.CardSize * 0.5f - p.y / unit);
-			// (from the front, through its face)
-			bool over = at.Contains(on), touch = over && p.z > -0.004f && p.z < 0.03f;
-			if (touch && cardArmed[(int)h] && spoonHand != (int)h && PotFree(h) && crateHeld[(int)h] == null)
+			float was = cardLast[(int)h];
+			cardLast[(int)h] = p.z;
+			// (nothing is less or more than "not known")
+			bool front = was < 0f && p.z >= 0f, back = was > CardDeep && p.z <= CardDeep;
+			if (!front && !back || spoonHand == (int)h || !PotFree(h) || crateHeld[(int)h] != null)
 			{
-				cardArmed[(int)h] = false;
+				continue;
+			}
+			var on = new Vector2((front ? p.x : -p.x) / unit + BookLayout.CardSize * 0.5f, BookLayout.CardSize * 0.5f - p.y / unit);
+			if (cardButton.At.Contains(on))
+			{
+				cardLast[0] = cardLast[1] = float.NaN;
 				Controls.Haptic(h, 0.4f, 0.04f);
 				AgainDo(h);
 				return;
 			}
-			cardArmed[(int)h] = !touch && (cardArmed[(int)h] || p.z < -0.004f);
 		}
 	}
 }

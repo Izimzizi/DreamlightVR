@@ -334,9 +334,12 @@ HandPickup`, on by default. First person only, and not while mounted or in a men
 - The game's own "skip cooking result" value is set for the one cook and put back once it is over, never saved. After a full
   bag's menu closes, the meal is waited for 5 s.
 - The meal shows at its real size at `EndFlowMealPosition`. It is in the bag already; taking it holds that bag item.
-- The spoon, card, crate, floating items and button are guarded one by one: one that fails is left out or gets its simpler
-  form. Without the spoon or the button, or if nothing is put in its place within a second, the flat menu comes. The
-  "Flat menu" button and `HandCooking` off bring it too.
+- The spoon, card, crate and floating items are guarded one by one: one that fails is left out or gets its simpler
+  form. Without the spoon, or if nothing is put in its place within a second, the flat menu comes. `HandCooking` off
+  brings it too, also in the middle of a visit. There is no button for it.
+- What belongs to the stove holds still: its places and facings come once from the spot the game stands you on, never from
+  the head. The card hangs over the pot (`PotCardHigh`), sways a little (`PotCardSway`) and rests while a hand is near; it
+  can be read and touched from both sides.
 - Left out: eating or using items at a stove (the game is busy with the cooking). A throw beside the pot returns to the bag
   or the crate instead of dropping on the ground.
 
@@ -398,7 +401,7 @@ HandPickup`, on by default. First person only, and not while mounted or in a men
 - Chapters are the game's filters, "can cook now" first; those with nothing in them are left out. The recipes that can be
   cooked are also asked of `ChooseRecipe`, as a mixture may make another dish. Unknown recipes are left out.
 - It opens at the page last open in this session, and closes when you leave.
-- Failing, only the book goes; the flat menu's book is behind the "Flat menu" button.
+- Failing, only the book goes. A crate holds 45 kinds; what the open recipe needs takes the place of another.
 
 ### Filling the pot, and cook again
 
