@@ -30,21 +30,22 @@ becomes that version's section, and the release notes on GitHub are taken from i
   let go anywhere else and it goes back to its place. The shelves of Goofy's stalls and Remy's realm kitchen work the
   same way: the card shows the price, pulling apart with the other hand sets how many (small numbers slowly, large
   ones faster), and stowing buys. The game's own buttons keep working.
-- **Cook with your hands** (`[UI] HandCooking`, on; first person): at a stove the pot is the menu. A wooden crate beside
-  it holds the ingredients the stove takes, from your backpack and your storage, up to three of each. They are loose:
-  they roll, your hands push them, and one that falls out flies back (`[UI] PotCrateRoll` off: they lie still;
-  `[UI] PotCrateLook`: two of
-  the game's boxes or the mod's own crate). It stands beside the stove where there is room (`[UI] PotCrateFree`). Take them
-  from the crate or from the backpack and let go over the pot, or throw them in. You walk and turn as usual meanwhile
-  (`[UI] PotWalk`); more than 2 m from the pot the cooking ends (`[UI] PotLeaveAt`). What is in the pot
-  floats in it and goes round as you stir: grip it to take it back out (`[UI] PotItems` AbovePot: slots over the pot). A card hanging over the pot shows the meal and the coal. The spoon in the pot is a real one: lift it out, dip it in, and stir until
-  the ring is full to cook. Then take the meal, or leave it and it flies into the backpack. With the setting off you get
-  the game's cooking menu.
-- **A cook book at the stove** (`[UI] PotBook`, on): a real book on a stand, with pages you turn by a slide of the finger,
-  by their corner or by taking the edge. Touch a recipe to turn to its page: what it needs is ringed in the crate and
-  ticked as it goes in, and a button there puts it in the pot. Index tabs are the game's own filters.
-- **Cook again** (`[UI] PotAgain`, on): after a meal a button on the pot's card puts the same ingredients in again, while you
-  have them.
+- **Cook with your hands** (`[UI] HandCooking`, on; first person): at a stove the pot is the menu. A wooden crate
+  floats beside it on a purple cloud, with the ingredients the stove takes, from your backpack and your storage, up to
+  three of each. They are loose: they roll, your hands push them, and one that falls out flies back
+  (`[UI] PotCrateRoll`). Take them from the crate or the backpack and let go over the pot, or throw them in. What is in
+  the pot floats in it: grip it to take it back out (`[UI] PotItems` AbovePot: slots over the pot). A card hanging over
+  the pot shows the meal and the coal. Lift the spoon out, dip it in, and stir until the ring is full to cook; then take
+  the meal, or leave it and it flies into the backpack. You walk and turn as usual meanwhile (`[UI] PotWalk`); more than
+  2 m from the pot the cooking ends (`[UI] PotLeaveAt`). The crate looks for a free place beside the stove
+  (`[UI] PotCrateFree`) and has three looks (`[UI] PotCrateLook`). `[UI] PotCloudAmount` and `PotHover`: how much
+  cloud, how much they bob. Off: the game's cooking menu.
+- **A cook book at the stove** (`[UI] PotBook`, on): a real book floating on a cloud on the other side, with pages you
+  turn by a slide of the finger, by their corner or by taking the edge. Touch a recipe to turn to its page: what it needs
+  is ringed in the crate and ticked as it goes in, and a button there puts it in the pot. The index tabs are the game's
+  own filters.
+- **Cook again** (`[UI] PotAgain`, on): after a meal a button on the pot's card puts the same ingredients in again,
+  while you have them.
 - **Items fly into the backpack** (`[UI] BackpackGainFlight`, on): an item you gain (picked up, harvested, fished,
   given, a reward) flies as its 3D model from where it came from over your shoulder into the bag, with a light buzz.
   Each pick-up gets a **note at the spot** (`[UI] PickupNote`: icon, name and amount) and goes on the **pick-up list
@@ -295,9 +296,9 @@ becomes that version's section, and the release notes on GitHub are taken from i
 - **Title screen room:** before the game world (intros, title / start menu, loading) you stand in a quiet room
   with a starry sky, in front of a big fixed screen with the game's menus. `[UI] MenuTheater` (on by default),
   `TheaterScreenDistance`, `TheaterScreenWidth`; also in the VR settings menu under Screen. (#15)
-- **A temporary recorder for picking things up and cooking by hand** (`[Diagnostics] PickupRecord`, on): writes what
-  floor items, shop shelves and cooking stations are made of to `BepInEx\dreamlightvr_pickup_record.txt` (4 MB at
-  most). It only reads and changes nothing in the game; it is removed once its data is in.
+- **A recorder for picking things up and cooking by hand** (`[Diagnostics] PickupRecord`, off): writes purchases at
+  Scrooge's store and new kinds of stoves to `BepInEx\dreamlightvr_pickup_record.txt` (4 MB at most), to find out how
+  they work. It only reads and changes nothing in the game.
 
 ### Changed
 

@@ -496,7 +496,6 @@ internal sealed class BookModel
 	}
 
 	public bool IsOpen => open >= 1f;
-	public bool IsShut => open <= 0f;
 
 	public void Open(bool on) => openWant = on ? 1f : 0f;
 

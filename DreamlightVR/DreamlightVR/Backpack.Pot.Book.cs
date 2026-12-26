@@ -11,7 +11,7 @@ using Object = UnityEngine.Object;
 
 namespace DreamlightVR;
 
-// Cooking with your hands: the cook book by the stove ([UI] PotBook), on a wooden stand on the side of the pot away from
+// Cooking with your hands: the cook book by the stove ([UI] PotBook), floating on a cloud on the side of the pot away from
 // the crate. A book of our own: BookModel.cs (the thing), BookLayout.cs (what is where on a page), BookPress.cs (print).
 //
 //  - Every touch does what is printed there. In a chapter's list a touch on a recipe turns to its double page; there a gold
@@ -54,12 +54,10 @@ internal static partial class Backpack
 
 	private static BookModel book;
 	// closing after you left
-	private static readonly List<(BookModel Model, List<Mesh> Meshes, float Until)> bookLeaving = new List<(BookModel, List<Mesh>, float)>();
-	private static List<Mesh> bookMeshes = new List<Mesh>();
+	private static readonly List<(BookModel Model, float Until)> bookLeaving = new List<(BookModel, float)>();
 	private static readonly BookTouch[] bookTouch = { new BookTouch(), new BookTouch() };
 	private static readonly BookModel.Leaf[] bookGrip = new BookModel.Leaf[2];
 	private static readonly bool[] bookNear = new bool[2];
-	private static Material bookLight, bookDark;
 
 	private static readonly List<BookRecipe> bookAll = new List<BookRecipe>();
 	private static List<BookRecipe> bookList = new List<BookRecipe>();
@@ -73,7 +71,7 @@ internal static partial class Backpack
 	// turns still to start
 	private static readonly Queue<Action> bookNext = new Queue<Action>();
 
-	// the page he last had (this session)
+	// the page last open (this session)
 	private static string bookLastTab;
 	private static int bookLastPage, bookLastRecipe;
 
@@ -83,8 +81,6 @@ internal static partial class Backpack
 	private static (float, float, bool, float, float, float, float) bookSpotFor;
 	private static float bookSide, bookAhead;
 	private static bool bookSpotKnown;
-	private static (float, float, float) bookStandFor;
-	private static Transform bookStand;
 
 	// the recipe lying open, and what is still to do for it
 	private static BookRecipe markOf;
@@ -121,7 +117,7 @@ internal static partial class Backpack
 			if (Tablet.LitShader() != null)
 			{
 				Plugin.L.LogInfo("Cook book: the lit shader is there now, made again");
-				BookModelFree(book, bookMeshes);
+				book.Free();
 				book = null;
 			}
 		}
@@ -465,7 +461,7 @@ internal static partial class Backpack
 			book.Stale();
 			return;
 		}
-		// the first time: at the page he last had
+		// the first time: at the page last open
 		bookLaid = true;
 		BookRecipe last = bookLastRecipe != 0 ? bookAll.Find(r => r.Id == bookLastRecipe) : null;
 		bookView = new BookView { Page = Mathf.Clamp(bookLastPage, 0, BookSpreads - 1), Recipe = last };
@@ -1150,7 +1146,7 @@ internal static partial class Backpack
 		t.localScale = Vector3.one * (size * VRRig.S / RingUnits);
 	}
 
-	// ---- where it stands
+	// ---- where it is
 
 	private static float BookWide => Mathf.Clamp(Plugin.PotBookSize.Value, 0.3f, 1f);
 
@@ -1221,9 +1217,6 @@ internal static partial class Backpack
 		var made = new BookModel { Layout = BookPaint, Pictures = BookPicture };
 		book = made;
 		bookLitAt = Time.unscaledTime + 2f;
-		bookLight = Tablet.PlainLit(new Color(0.62f, 0.43f, 0.26f), "VR_BookWood");
-		bookDark = Tablet.PlainLit(new Color(0.45f, 0.29f, 0.16f), "VR_BookPost");
-		bookStandFor = default;
 		bookLaid = false;
 		bookView = default;
 		bookNext.Clear();
@@ -1233,42 +1226,6 @@ internal static partial class Backpack
 			bookListDirty = bookChecked;
 		}
 		Plugin.L.LogInfo("Cook book: modelled, " + (made.Lit ? "lit" : "unlit until the game's shader is loaded"));
-	}
-
-	// a board under it, a ledge at its foot (left and right of the ribbon), a post down to the ground
-	private static void BookStand(float up)
-	{
-		float tilt = Plugin.PotBookTilt.Value, k = BookScale;
-		var want = (up, tilt, k);
-		if (!Gone(bookStand) && bookStandFor.Equals(want))
-		{
-			return;
-		}
-		bookStandFor = want;
-		Destroy(bookStand);
-		foreach (Mesh m in bookMeshes)
-		{
-			if (!Gone(m))
-			{
-				Object.Destroy(m);
-			}
-		}
-		bookMeshes.Clear();
-		bookStand = NewPart("Stand", book.Root);
-		bookStand.gameObject.layer = 0;
-		var board = new Boards();
-		board.Add(new Vector3(0f, -0.0085f, 0f) * k, new Vector3(BookShape.Wide * 0.9f, 0.014f, BookShape.High * 1.02f) * k);
-		foreach (float side in new[] { -0.13f, 0.13f })
-		{
-			board.Add(new Vector3(side, 0f, -BookShape.High * 0.5f - 0.0075f) * k, new Vector3(0.15f, 0.031f, 0.012f) * k);
-		}
-		Transform lean = NewPart("Lean", bookStand);
-		lean.localRotation = Quaternion.Euler(-tilt, 0f, 0f);
-		board.Make("Board", lean, Vector3.zero, bookLight, bookMeshes);
-		var post = new Boards();
-		post.Add(new Vector3(0f, -up * 0.5f - 0.02f, 0.03f), new Vector3(0.05f, up - 0.04f, 0.05f));
-		post.Add(new Vector3(0f, -up + 0.015f, 0.03f), new Vector3(0.34f, 0.03f, 0.3f));
-		post.Make("Post", bookStand, Vector3.zero, bookDark, bookMeshes);
 	}
 
 	// just before drawing
@@ -1281,15 +1238,14 @@ internal static partial class Backpack
 		}
 		float s = VRRig.S;
 		Vector3 at = SpotAt(bookSide, bookAhead);
-		at.y = PotCentre.y + Plugin.PotBookUp.Value * s;
+		at.y = PotCentre.y + (Plugin.PotBookUp.Value + BookHover(out float turn)) * s;
 		// turned to where you stand
 		Vector3 way = Vector3.ProjectOnPlane(at - crateFrom, Vector3.up);
-		book.Root.SetPositionAndRotation(at, Quaternion.LookRotation(way.sqrMagnitude > 1e-4f ? way : crateWay, Vector3.up));
+		book.Root.SetPositionAndRotation(at, Quaternion.LookRotation(way.sqrMagnitude > 1e-4f ? way : crateWay, Vector3.up) * Quaternion.Euler(0f, turn, 0f));
 		book.Root.localScale = Vector3.one * s;
 		book.Tilt.localRotation = Quaternion.Euler(-Plugin.PotBookTilt.Value, 0f, 0f);
 		book.Tilt.localScale = Vector3.one * BookScale;
 		book.Glow(Plugin.PotBookGlow.Value);
-		BookStand(Mathf.Max(0.2f, (at.y - crateFrom.y) / s));
 		// (nothing on its pages yet: not shown before they are)
 		Shown(book.Root, bookLaid);
 		MarksPlace(PotActive && !SettingsMenu.Open);
@@ -1321,25 +1277,12 @@ internal static partial class Backpack
 
 	// ---- away
 
-	private static void BookModelFree(BookModel m, List<Mesh> meshes)
-	{
-		m.Free();
-		foreach (Mesh x in meshes)
-		{
-			if (!Gone(x))
-			{
-				Object.Destroy(x);
-			}
-		}
-		meshes.Clear();
-	}
-
 	// the ones you left close, then they are gone
 	private static void BookLeaveTick()
 	{
 		for (int i = bookLeaving.Count - 1; i >= 0; i--)
 		{
-			var (m, meshes, until) = bookLeaving[i];
+			var (m, until) = bookLeaving[i];
 			try
 			{
 				if (!Gone(m.Root) && Time.unscaledTime < until)
@@ -1353,7 +1296,7 @@ internal static partial class Backpack
 				Warn("the cook book closing", ex);
 			}
 			bookLeaving.RemoveAt(i);
-			BookModelFree(m, meshes);
+			m.Free();
 			if (book == null)
 			{
 				BookPress.Rest();
@@ -1370,17 +1313,14 @@ internal static partial class Backpack
 			if (!Gone(book.Root) && book.Root.gameObject.activeInHierarchy && !potBroken.Contains("book"))
 			{
 				book.Open(false);
-				bookLeaving.Add((book, bookMeshes, Time.unscaledTime + 0.75f));
-				bookMeshes = new List<Mesh>();
+				bookLeaving.Add((book, Time.unscaledTime + 0.75f));
 			}
 			else
 			{
-				BookModelFree(book, bookMeshes);
+				book.Free();
 			}
 		}
 		book = null;
-		bookStand = null;
-		bookLight = bookDark = null;
 		bookVerify.Clear();
 		bookNext.Clear();
 		bookAll.Clear();

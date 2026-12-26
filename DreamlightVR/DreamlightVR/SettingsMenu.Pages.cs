@@ -197,6 +197,8 @@ internal static partial class SettingsMenu
 		Slider("  slots: above the pot (m)", Plugin.PotSlotsUp, 0.02f, 0.1f, 0.8f, "0.00");
 		Slider("  card: height above the pot (m)", Plugin.PotCardHigh, 0.02f, 0.2f, 0.9f, "0.00");
 		Slider("  card: sway (0: still)", Plugin.PotCardSway, 0.25f, 0f, 2f, "0.00");
+		Slider("  cloud: amount (0: none)", Plugin.PotCloudAmount, 0.25f, 0f, 2f, "0.00");
+		Slider("  book and crate: floating (0: still)", Plugin.PotHover, 0.25f, 0f, 2f, "0.00");
 		Slider("  meal: into the bag after (s)", Plugin.PotMealDelay, 0.5f, 1f, 15f, "0.0");
 		Toggle("  cook book at the stove", Plugin.PotBook, "Touch a recipe to open its page; a button there fills the pot.");
 		Slider("  book: width (m)", Plugin.PotBookSize, 0.05f, 0.3f, 1f, "0.00");
@@ -209,7 +211,7 @@ internal static partial class SettingsMenu
 		Toggle("  cook again button", Plugin.PotAgain, "After a meal: puts the same ingredients in again.");
 		Toggle("  walk while cooking", Plugin.PotWalk, "On: the stick walks and turns you at the stove too. Off: you stand still there.");
 		Slider("  cooking ends this far away (m)", Plugin.PotLeaveAt, 0.1f, 1.2f, 4f, "0.0");
-		Toggle("  crate: finds a free spot", Plugin.PotCrateFree, "On: it stands elsewhere when the place set below is in a wall or in furniture. Off: always at the place set.");
+		Toggle("  crate: finds a free spot", Plugin.PotCrateFree, "On: it floats elsewhere when the place set below is in a wall or in furniture. Off: always at the place set.");
 		Slider("  crate: to the left (m)", Plugin.PotCrateSide, 0.05f, -1.2f, 1.2f, "0.00");
 		Slider("  crate: in front of you (m)", Plugin.PotCrateForward, 0.05f, -0.5f, 1.2f, "0.00");
 		Slider("  crate: higher by (m)", Plugin.PotCrateUp, 0.02f, -0.8f, 0.4f, "0.00");

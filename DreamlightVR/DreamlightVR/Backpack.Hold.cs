@@ -9,10 +9,9 @@ namespace DreamlightVR;
 // How something from the world sits in the hand (Backpack.Grab.cs), and what the fingers close round (Fingers.cs), for
 // the bag's items too.
 //
-// The hand used to be put at the middle of the item's box. The items' own meshes (soil: six clumps; soft wood: seven
-// sticks; a daisy: a stem beside its box's middle) have nothing there: 3 to 5 cm of air at their real size, so the item
-// hung in the air beside the fist. (The bag's items are drawn 6 cm large, where that is a few millimetres.) Now the
-// hand holds the item's surface: the line out of the palm that meets the item nearest to its middle. Something thin
+// The middle of an item's box is often empty (soil: six clumps; soft wood: seven sticks; a daisy: a stem beside its box's
+// middle): 3 to 5 cm of air at their real size, where the item would hang beside the fist. (The bag's items are drawn 6 cm
+// large, where that is a few millimetres.) So the hand holds the item's surface: the line out of the palm that meets the item nearest to its middle. Something thin
 // there lies in the middle of the fist; something thick rests on the palm.
 internal static partial class Backpack
 {

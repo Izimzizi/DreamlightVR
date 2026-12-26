@@ -9,7 +9,7 @@ using UnityEngine.AI;
 
 namespace DreamlightVR;
 
-// Where you stand at the pot, and where the crate stands.
+// Where you stand at the pot, and where the crate is.
 //
 // The game opens the cooking menu while it still walks you round to the front of the stove (PlayerTask.MoveAvatar ->
 // PlayerAvatar.GoToPosition, counted in AvatarGoingSomewhere). Nothing of ours starts from that spot, or walks, before
@@ -146,7 +146,7 @@ internal static partial class Backpack
 		}
 		Plugin.L.LogInfo("Crate: spot " + spotSide.ToString("F2") + " m left, " + spotAhead.ToString("F2") + " ahead" + (!spotFor.Free ? " (as set, not looked for)" : grid == null ? " (as set: this stove is on no grid)" : best == 0 ? " (as set, free)" : least > 0f ? " (none is free, the least taken)" : " (the one set isn't free)")
 			+ "; you at " + crateFrom.ToString("F2") + ", the pot " + PotCentre.ToString("F2") + ", grid " + (grid == null ? "none" : grid.name + " of cells " + grid.TileSize.ToString("F2")) + "; left/ahead taken: " + say);
-		if (!spotRecorded)
+		if (Plugin.PickupRecord.Value && !spotRecorded)
 		{
 			spotRecorded = true;
 			for (int i = 0; i < Mathf.Min(spots.Count, 6); i++)
@@ -229,7 +229,7 @@ internal static partial class Backpack
 		return true;
 	}
 
-	// only for the log: what the colliders and the walkable ground say of the same spot, once per visit
+	// only for the log, with [Diagnostics] PickupRecord: what the colliders and the walkable ground say of the same spot, once per visit
 	private static void RecordSpot(int i, GridScript grid, Vector3 at, Vector2 half)
 	{
 		try

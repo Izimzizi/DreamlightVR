@@ -46,7 +46,7 @@ it came from.
 - In Remy's realm kitchen only food taken in that kitchen may be cooked.
 - What is in the pot floats in it as its own model; grab one to take it back out **(decided)**.
 - You walk and turn as usual while cooking; too far from the pot, the cooking ends **(decided)**.
-- When the ingredients make a known recipe, the meal's name and stars show on a card by the pot.
+- When the ingredients make a known recipe, the meal's name and stars show on a card that hangs over the pot.
 - Fuel is automatic, as in the flat game **(decided)**. The station shows the coal cost and how much coal you have,
   with the icon and number of the flat Start Cooking button. With no coal the start control refuses with the "no"
   feedback and the game's own message as a notice.
@@ -55,7 +55,8 @@ it came from.
 - Result: the game puts the meal in the bag the moment cooking ends. The meal appears on the station as a 3D
   object; taken, it is a normal held bag item; left alone, it flies into the bag after a few seconds. Stars and
   "new recipe" come as a notice. The game's camera scene is skipped, except for a new recipe.
-- Cook book **(decided)**: a real book on a stand by the stove, with pages that turn. A list of known recipes; a touch on
+- The crate and the cook book float beside the stove, each on a purple cloud **(decided)**; they stay at their place.
+- Cook book **(decided)**: a real book with pages that turn. A list of known recipes; a touch on
   one turns to its own page, which shows what goes in and has a button that fills the pot. No held touches.
 - Cook again **(decided)**: after a meal a prompt on the pot refills the same ingredients if you still have them.
 - Crafting and the other stations follow this model later **(decided)**.
@@ -334,7 +335,7 @@ HandPickup`, on by default. First person only, and not while mounted or in a men
 - The game's own "skip cooking result" value is set for the one cook and put back once it is over, never saved. After a full
   bag's menu closes, the meal is waited for 5 s.
 - The meal shows at its real size at `EndFlowMealPosition`. It is in the bag already; taking it holds that bag item.
-- The spoon, card, crate and floating items are guarded one by one: one that fails is left out or gets its simpler
+- The spoon, card, crate, clouds and floating items are guarded one by one: one that fails is left out or gets its simpler
   form. Without the spoon, or if nothing is put in its place within a second, the flat menu comes. `HandCooking` off
   brings it too, also in the middle of a visit. There is no button for it.
 - What belongs to the stove holds still: its places and facings come once from the spot the game stands you on, never from
@@ -379,8 +380,21 @@ HandPickup`, on by default. First person only, and not while mounted or in a men
   kind, lying still.
 - Its spot (`PotCrateFree`, on): free is what the stove's grid says. Taken = off the grid, floor type Void, or layers Low,
   Medium or High there (the stove's own cells don't count), or no floor between you and it. Order: the spot set, the
-  other side, closer on each side, behind you; if none is free, the least taken. The `Crate: record` log lines compare
-  that with the colliders and the walkable ground.
+  other side, closer on each side, behind you; if none is free, the least taken. With
+  `[Diagnostics] PickupRecord` the `Crate: record` log lines compare that with the colliders and the walkable ground.
+
+### The clouds
+
+`Backpack.Pot.Clouds.cs`; `PotCloudAmount` (0: none), `PotHover` (0: still).
+
+- The tool wheel's own effect, made as for the backpack's slots (`MakeCloud`, bright parts left out); 40 puffs each. Only the
+  puffs' places are ours, worked out from each one's own random number, so nothing is kept of them.
+- Seen from above, a thing hides nearly all that is under it: so the cloud goes about 10 cm beyond it. Each puff is held under
+  the underside by its whole radius (the crate sinks in 6 cm, the book 4 mm), so it can't cover a page, a tab or the
+  crate's opening.
+- The crate goes only up and down (8 mm), the book also turns by 1 degree. A hand near one stops it where it is. The rolling
+  ingredients don't notice: their physics is in the crate's own space.
+- Leaving, a cloud spreads and thins out in 0.9 s. Failing, both float without one.
 
 ### The cook book
 
@@ -390,7 +404,7 @@ HandPickup`, on by default. First person only, and not while mounted or in a men
 - A book of our own, all built in code: navy cover with gold edge lines and corner caps, a block of paper on both sides that is
   as thick as the place in the book, curved pages, a ribbon, index tabs. Lit as the tablet is, solid in the world.
 - A page is a texture with mip maps, printed when what it says changes. `PotBookGlow` is a faint light of its own at night.
-- It stands on the side of the pot away from where the crate went, by the same check of the furniture grid
+- It floats on the side of the pot away from where the crate went, by the same check of the furniture grid
   (`PotCrateFree`), and never where it would overlap the crate.
 - **Every touch does what is printed there**; nothing is held, nothing has a second meaning. List page: a touch on a recipe
   turns to its double page. Recipe page: the gold button fills the pot, "Back to the list" goes back.

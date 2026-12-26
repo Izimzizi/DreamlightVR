@@ -227,7 +227,7 @@ internal static partial class Backpack
 	}
 
 	// Place puts everything of the bag's, the pot's and the flying items where it belongs. Hooked when the first of them
-	// is there: it used to wait for the first time the bag was out, so at a stove before that nothing was in its place.
+	// is there, not when the bag first comes out: a stove can come before that.
 	// (Not at the start: it comes after the drawn body's own handler, FullBody.Pose.)
 	private static void HookPlace()
 	{

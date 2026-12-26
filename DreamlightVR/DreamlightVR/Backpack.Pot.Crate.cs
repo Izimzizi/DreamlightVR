@@ -15,7 +15,7 @@ namespace DreamlightVR;
 // (the hand at it, or pointing at it) one comes into the hand, held as an item from the ground is; let go over the pot
 // or thrown into it, it goes in; over the crate it falls back in; anywhere else it flies back.
 //
-// The crate is one of the game's own (the wooden box of an item, 31500497) on a stand of ours, or built in code.
+// The crate is one of the game's own (the wooden box of an item, 31500497), or built in code; it floats on a cloud (Backpack.Pot.Clouds.cs).
 internal static partial class Backpack
 {
 	private const int CrateBodies = 45;
@@ -78,7 +78,7 @@ internal static partial class Backpack
 	private static readonly List<CrateItem> crateMore = new List<CrateItem>();
 	private static CrateStep crateStep;
 	private static int crateNext, crateLeftOut, crateSettled;
-	private static float crateLookAt, crateCountAt, crateItemSize, crateBuiltUp, crateMadeAt;
+	private static float crateLookAt, crateCountAt, crateItemSize, crateMadeAt;
 	private static (float Size, int Each, bool Roll, string Look, float Wide, float Thick) crateAs;
 	// the items made smaller so that one of each fits (1: not); how high the layers of them reach (from the rim)
 	private static float crateShrink = 1f, crateLaid;
@@ -143,10 +143,6 @@ internal static partial class Backpack
 			{
 				return;
 			}
-		}
-		if (Mathf.Abs(crateBuiltUp - Plugin.PotCrateUp.Value) > 0.001f)
-		{
-			CrateBuild();
 		}
 		if (crateAgainAt > 0f && Time.unscaledTime >= crateAgainAt)
 		{
@@ -602,11 +598,10 @@ internal static partial class Backpack
 		crateLaid = up - box.Deep;
 	}
 
-	// ---- the crate: the game's wooden box on a stand, or a floor and slatted sides; four posts down to the ground
+	// ---- the crate: the game's wooden box, or a floor and slatted sides between four posts
 
 	private static void CrateBuild()
 	{
-		crateBuiltUp = Plugin.PotCrateUp.Value;
 		CrateUnbuild();
 		crateBoards = NewPart("Boards", crateRoot);
 		crateBoards.gameObject.layer = 0;
@@ -615,19 +610,20 @@ internal static partial class Backpack
 		{
 			Plugin.L.LogInfo("Crate: the game's box isn't there: built one");
 		}
-		// (docs/DESIGN_LANGUAGE.md has no wood: the browns of the plain spoon, or of the game's box)
+		// (docs/DESIGN_LANGUAGE.md has no wood: the browns of the plain spoon)
 		bool game = !Gone(box);
-		woodLight = Util.Keep(Tablet.PlainLit(game ? new Color(0.56f, 0.46f, 0.34f) : new Color(0.62f, 0.43f, 0.26f), "VR_CrateWood"));
-		woodDark = Util.Keep(Tablet.PlainLit(game ? new Color(0.42f, 0.33f, 0.23f) : new Color(0.45f, 0.29f, 0.16f), "VR_CratePosts"));
+		woodLight = Util.Keep(Tablet.PlainLit(new Color(0.62f, 0.43f, 0.26f), "VR_CrateWood"));
+		woodDark = Util.Keep(Tablet.PlainLit(new Color(0.45f, 0.29f, 0.16f), "VR_CratePosts"));
 		foreach (CrateBox b in crateBoxes)
 		{
-			// from the rim down to the floor you stand on
-			float tall = Mathf.Max(b.Deep + 0.1f, (PotCentre.y - crateFrom.y) / VRRig.S + crateBuiltUp);
 			if (game)
 			{
 				BoxBuild(b, box, of);
 			}
-			CrateStand(b, tall, game);
+			else
+			{
+				CrateSlats(b);
+			}
 		}
 	}
 
@@ -651,46 +647,32 @@ internal static partial class Backpack
 		}
 	}
 
-	private static void CrateStand(CrateBox b, float tall, bool game)
+	// how far its underside is below its floor
+	private static float CrateUnder(CrateBox b) => b.Under > 0f ? b.Under : Board;
+
+	private static void CrateSlats(CrateBox b)
 	{
 		var light = new Boards();
 		var dark = new Boards();
-		float x = b.W * 0.5f + b.Wall, z = b.D * 0.5f + b.Wall, post = 0.026f, top = 0.008f;
-		if (game)
+		float x = b.W * 0.5f + b.Wall, z = b.D * 0.5f + b.Wall, post = 0.026f, top = 0.008f, low = -b.Deep - Board;
+		light.Add(new Vector3(0f, -b.Deep - Board * 0.5f, 0f), new Vector3(2f * x, Board, 2f * z));
+		int slats = Mathf.Max(3, Mathf.RoundToInt(b.Deep / 0.032f));
+		float step = b.Deep / slats, high = step * 0.72f;
+		for (int i = 0; i < slats; i++)
 		{
-			// (the box stands on the posts and a frame)
-			top = -b.Deep - b.Under;
-			x -= post;
-			z -= post;
-			light.Add(new Vector3(0f, top - Board * 0.5f, 0f), new Vector3(2f * x + post, Board, 2f * z + post));
-			top -= Board;
-		}
-		else
-		{
-			light.Add(new Vector3(0f, -b.Deep - Board * 0.5f, 0f), new Vector3(2f * x, Board, 2f * z));
-			int slats = Mathf.Max(3, Mathf.RoundToInt(b.Deep / 0.032f));
-			float step = b.Deep / slats, high = step * 0.72f;
-			for (int i = 0; i < slats; i++)
+			float y = -b.Deep + step * (i + 0.5f);
+			foreach (int side in new[] { -1, 1 })
 			{
-				float y = -b.Deep + step * (i + 0.5f);
-				foreach (int side in new[] { -1, 1 })
-				{
-					light.Add(new Vector3(0f, y, side * (z - Board * 0.5f)), new Vector3(2f * x, high, Board));
-					light.Add(new Vector3(side * (x - Board * 0.5f), y, 0f), new Vector3(Board, high, 2f * z));
-				}
+				light.Add(new Vector3(0f, y, side * (z - Board * 0.5f)), new Vector3(2f * x, high, Board));
+				light.Add(new Vector3(side * (x - Board * 0.5f), y, 0f), new Vector3(Board, high, 2f * z));
 			}
 		}
 		foreach (int sx in new[] { -1, 1 })
 		{
 			foreach (int sz in new[] { -1, 1 })
 			{
-				float beside = game ? 0f : post * 0.4f;
-				dark.Add(new Vector3(sx * (x + beside), (top - tall) * 0.5f, sz * (z + beside)), new Vector3(post, tall + top, post));
+				dark.Add(new Vector3(sx * (x + post * 0.4f), (top + low) * 0.5f, sz * (z + post * 0.4f)), new Vector3(post, top - low, post));
 			}
-		}
-		if (tall > b.Deep + 0.36f)
-		{
-			light.Add(new Vector3(0f, -tall + 0.14f, 0f), new Vector3(2f * x, Board, 2f * z));
 		}
 		light.Make("Wood", crateBoards, b.Rim, woodLight);
 		dark.Make("Posts", crateBoards, b.Rim, woodDark);
@@ -742,7 +724,7 @@ internal static partial class Backpack
 			}
 		}
 
-		public void Make(string name, Transform parent, Vector3 at, Material mat, List<Mesh> mine = null)
+		public void Make(string name, Transform parent, Vector3 at, Material mat)
 		{
 			GameObject g = new GameObject(name);
 			g.layer = 0;
@@ -759,7 +741,7 @@ internal static partial class Backpack
 			m.triangles = t.ToArray();
 			m.RecalculateTangents();
 			m.RecalculateBounds();
-			(mine ?? crateMeshes).Add(m);
+			crateMeshes.Add(m);
 			g.AddComponent<MeshFilter>().sharedMesh = m;
 			g.AddComponent<MeshRenderer>().sharedMaterial = mat;
 		}
@@ -984,7 +966,7 @@ internal static partial class Backpack
 		float s = VRRig.S;
 		// its rim at the soup's height
 		Vector3 at = CrateSpot();
-		at.y = PotCentre.y + Plugin.PotCrateUp.Value * s;
+		at.y = PotCentre.y + (Plugin.PotCrateUp.Value + CrateHover()) * s;
 		crateRoot.SetPositionAndRotation(at, Quaternion.LookRotation(crateWay, Vector3.up));
 		crateRoot.localScale = Vector3.one * s;
 		if (!Gone(crateNote))

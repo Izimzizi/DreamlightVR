@@ -215,8 +215,6 @@ internal static partial class PickupRecord
 		Append("\n== " + tag + " " + Stamp() + " " + title + "\n" + body + "\n");
 	}
 
-	private static bool ShareUsed(string tag) => used.TryGetValue(tag, out int n) && n >= Shares[tag];
-
 	private static void Append(string text)
 	{
 		if (!on || full)

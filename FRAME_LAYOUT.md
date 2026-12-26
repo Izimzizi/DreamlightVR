@@ -55,8 +55,8 @@ shop's shelf with the hand at it, or point an empty hand at it and grip. Let go 
 pick it up / buy it; anywhere else = it goes back. The other hand gripping a shelf's item and pulling apart = how many.
 
 **Cooking with your hands** (`[UI] HandCooking`, first person, both layouts): at a stove, grip an ingredient in
-the crate (or point at it and grip) or take one from the backpack, let go over the pot = it goes in; grip one in the
-slots above the pot = it comes out; grip the spoon and stir with its bowl in the pot = cook;
+the crate (or point at it and grip) or take one from the backpack, let go over the pot = it goes in; grip one that
+floats in the pot = it comes out; grip the spoon and stir with its bowl in the pot = cook;
 grip the meal = take it. B is the game's back button; the other buttons do nothing there. `HandCooking` off = the
 game's cooking menu.
 
