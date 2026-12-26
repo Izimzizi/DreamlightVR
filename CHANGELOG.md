@@ -31,15 +31,15 @@ becomes that version's section, and the release notes on GitHub are taken from i
   same way: the card shows the price, pulling apart with the other hand sets how many (small numbers slowly, large
   ones faster), and stowing buys. The game's own buttons keep working.
 - **Cook with your hands** (`[UI] HandCooking`, on; first person): at a stove the pot is the menu. A wooden crate
-  floats beside it on a purple cloud, with the ingredients the stove takes, from your backpack and your storage, up to
+  floats beside it on a big soft purple cloud, with the ingredients the stove takes, from your backpack and your storage, up to
   three of each. They are loose: they roll, your hands push them, and one that falls out flies back
   (`[UI] PotCrateRoll`). Take them from the crate or the backpack and let go over the pot, or throw them in. What is in
   the pot floats in it: grip it to take it back out (`[UI] PotItems` AbovePot: slots over the pot). A card hanging over
   the pot shows the meal and the coal. Lift the spoon out, dip it in, and stir until the ring is full to cook; then take
   the meal, or leave it and it flies into the backpack. You walk and turn as usual meanwhile (`[UI] PotWalk`); more than
   2 m from the pot the cooking ends (`[UI] PotLeaveAt`). The crate looks for a free place beside the stove
-  (`[UI] PotCrateFree`) and has three looks (`[UI] PotCrateLook`). `[UI] PotCloudAmount` and `PotHover`: how much
-  cloud, how much they bob. Off: the game's cooking menu.
+  (`[UI] PotCrateFree`) and has three looks (`[UI] PotCrateLook`). `[UI] PotCloudAmount`, `PotCloudBright` and
+  `PotHover`: how large and how bright the clouds are, how much they bob. Off: the game's cooking menu.
 - **A cook book at the stove** (`[UI] PotBook`, on): a real book floating on a cloud on the other side, with pages you
   turn by a slide of the finger, by their corner or by taking the edge. Touch a recipe to turn to its page: what it needs
   is ringed in the crate and ticked as it goes in, and a button there puts it in the pot. The index tabs are the game's

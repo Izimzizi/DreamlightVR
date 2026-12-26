@@ -55,7 +55,7 @@ it came from.
 - Result: the game puts the meal in the bag the moment cooking ends. The meal appears on the station as a 3D
   object; taken, it is a normal held bag item; left alone, it flies into the bag after a few seconds. Stars and
   "new recipe" come as a notice. The game's camera scene is skipped, except for a new recipe.
-- The crate and the cook book float beside the stove, each on a purple cloud **(decided)**; they stay at their place.
+- The crate and the cook book float beside the stove, each on one big soft purple cloud of our own **(decided)**; they stay at their place.
 - Cook book **(decided)**: a real book with pages that turn. A list of known recipes; a touch on
   one turns to its own page, which shows what goes in and has a button that fills the pot. No held touches.
 - Cook again **(decided)**: after a meal a prompt on the pot refills the same ingredients if you still have them.
@@ -385,16 +385,24 @@ HandPickup`, on by default. First person only, and not while mounted or in a men
 
 ### The clouds
 
-`Backpack.Pot.Clouds.cs`; `PotCloudAmount` (0: none), `PotHover` (0: still).
+`Backpack.Pot.Clouds.cs` (material, mesh, light), `CloudShape.cs` (puffs, picture, colours; plain numbers, so it can be drawn
+outside the game); `PotCloudAmount` (0: none), `PotCloudBright`, `PotHover` (0: still).
 
-- The tool wheel's own effect, made as for the backpack's slots (`MakeCloud`, bright parts left out); 40 puffs each. Only the
-  puffs' places are ours, worked out from each one's own random number, so nothing is kept of them.
-- Seen from above, a thing hides nearly all that is under it: so the cloud goes about 10 cm beyond it. Each puff is held under
-  the underside by its whole radius (the crate sinks in 6 cm, the book 4 mm), so it can't cover a page, a tab or the
-  crate's opening.
-- The crate goes only up and down (8 mm), the book also turns by 1 degree. A hand near one stops it where it is. The rolling
-  ingredients don't notice: their physics is in the crate's own space.
-- Leaving, a cloud spreads and thins out in 0.9 s. Failing, both float without one.
+- One cloud under and round each thing, one mesh, 120 soft puffs. They are there as long as the cloud is and drift by slow sines.
+  Why not the tool wheel's effect: its puffs are a flipbook of 25 pictures over a life of about a second, which looks choppy
+  slowed down and can't be one shape. The backpack's rings still use it.
+- Its look is that effect's: pinks, violets and blues in soft patches (the puffs' own colours); the picture, painted once
+  on another thread, holds only light and shade.
+- Its material is a copy of the effect's (`VFX/ase_vfx_unlit`) with `_ALPHASOFTPARTICLESONOFF_ON`: alpha times the distance to the
+  solid thing behind over `_SoftParticles_Intensity`. The shader takes its alpha from the picture's brightness (`_AlphaMap`). Without
+  it: Sprites/Default, which cuts. Vertex colours are linear. Queue 3000, no depth written.
+- Puffs are turned to the eyes' place, never by the head's turn, and drawn back to front; two change places only once they are
+  4 cm apart in distance, so nothing flickers.
+- From the spot where the game stands you, at your eye height and 0.2 m to each side, a puff that would be in front of the
+  pages, the tabs or the crate's opening is moved down or outward. None is near the pot.
+- Light: what the sky and the sun give white paper there, never below 0.4. Lamps don't count.
+- It grows and shrinks in 0.5 s. The crate goes only up and down (8 mm), the book also turns by 1 degree. A hand near one stops it where
+  it is. The rolling ingredients don't notice: their physics is in the crate's own space. Failing, both float without one.
 
 ### The cook book
 

@@ -1,43 +1,55 @@
 using System;
-using System.Collections.Generic;
 using System.Diagnostics;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using UnityEngine;
+using UnityEngine.Rendering;
 using Object = UnityEngine.Object;
 
 namespace DreamlightVR;
 
-// Cooking with your hands: the crate and the cook book float at their places, each on a purple cloud. It is the tool wheel's
-// own effect as the backpack's slots have it (Backpack.Cards.cs: MakeCloud, without the bright parts); only where its puffs
-// are is ours. Each puff's place and size come from its own random number, so nothing is kept of them: spread
-// under the thing and a hand's breadth beyond it, thicker in the middle, drifting slowly.
+// Cooking with your hands: the crate and the cook book float at their places, each on one big soft purple cloud of our own
+// (CloudShape.cs: its puffs, their picture and their colours, after the tool wheel's cloud). A cloud is one mesh under its
+// thing: it turns and bobs with it, and its puffs drift. Nothing in it comes or goes while it is there.
 //
-//  - A puff is held under the underside by its whole radius, less a little for the thing to sink in: seen from above it
-//    can't cover a page, a tab or the crate's opening.
-//  - [UI] PotCloudAmount: how many puffs (0: no cloud). [UI] PotHover: how much both bob (0: still). A hand near one
-//    stops it where it is. The crate only goes up and down; what lies in it rolls in the crate's own space, so it
-//    doesn't notice.
+//  - Its material is a copy of the tool wheel cloud's, with our picture: that shader fades softly where something solid is
+//    right behind. Without it a plain one, which cuts.
+//  - No puff is between you, where the game stands you, and the pages, the tabs or the crate's opening; none is at the pot.
+//  - As bright as white paper is at that place (never below CloudGlow: it is a magic cloud), times [UI] PotCloudBright.
+//  - [UI] PotCloudAmount: how far out and how thick it is (0: none). [UI] PotHover: how much both bob (0: still). A hand near
+//    one stops it where it is, the cloud goes on drifting. The crate only goes up and down; what lies in it rolls in the
+//    crate's own space, so it doesn't notice.
 //  - Its own part of the pot (PotPart): failing, both float without a cloud.
 internal static partial class Backpack
 {
-	private const int CloudPuffs = 40;
-	private const float CloudPuffSize = 0.17f, CloudBeyond = 0.03f, CloudGone = 0.9f;
+	// how long it grows and shrinks, how near something solid it fades (real metres), its light in the dark
+	private const float CloudGrow = 0.5f, CloudSoft = 0.08f, CloudGlow = 0.4f;
 
 	private sealed class Cushion
 	{
-		public CloudBack C;
-		public Vector3 At;
-		// half of the area its puffs' middles are in, how far the thing sinks in, how thick it is under the middle, the
-		// thing's lean (degrees)
-		public Vector2 Half;
-		public float Sink, Thick, Lean;
-		public float Born, Speed = -1f, LeftAt = -1f;
-		public int Count = -1;
+		public Transform T;
+		public Mesh M;
+		public CloudShape Shape;
+		public CloudShape.Plan Plan;
+		public Task<CloudShape> Making;
+		public CloudShape.Plan Asked;
+		public Il2CppStructArray<Vector3> V;
+		public Il2CppStructArray<Color> C;
+		public Il2CppStructArray<int> Tri;
+		public Color[] Tint;
+		public float[] Near;
+		// grown 0 to 1, the height it grows from, over the underside of its thing
+		public float Grown, Middle;
 	}
 
 	private static Cushion crateCloud, bookCloud;
 	private static readonly List<Cushion> cloudsLeaving = new List<Cushion>();
-	private static float cloudNextAt, cloudSaidAt;
-	private static int cloudTries, cloudFrames;
+	private static Task<byte[]> cloudPicture;
+	private static Material cloudMat;
+	private static bool cloudOwn;
+	private static float cloudSaidAt, cloudLightAt, cloudLight = -1f;
+	private static int cloudFrames;
 	private static double cloudMs, cloudMost;
 
 	// ---- floating
@@ -97,37 +109,32 @@ internal static partial class Backpack
 		{
 			CloudLeave(ref bookCloud);
 		}
-		if (crateOn && CloudThere(ref crateCloud, crateRoot))
+		if (!crateOn && !bookOn || !CloudMaterial())
 		{
+			return;
+		}
+		CloudBright();
+		if (crateOn)
+		{
+			// (it grows out from under it: from its middle it would show among what lies in it)
 			Vector3 lo = Vector3.positiveInfinity, hi = Vector3.negativeInfinity;
 			foreach (CrateBox b in crateBoxes)
 			{
 				var half = new Vector3(b.W * 0.5f + b.Wall, 0f, b.D * 0.5f + b.Wall);
-				Vector3 under = b.Rim - Vector3.up * (b.Deep + CrateUnder(b));
-				lo = Vector3.Min(lo, under - half);
-				hi = Vector3.Max(hi, under + half);
+				lo = Vector3.Min(lo, b.Rim - Vector3.up * (b.Deep + CrateUnder(b)) - half);
+				hi = Vector3.Max(hi, b.Rim + half);
 			}
-			Cushion c = crateCloud;
-			c.At = new Vector3((lo.x + hi.x) * 0.5f, lo.y, (lo.z + hi.z) * 0.5f);
-			c.Half = new Vector2(hi.x - lo.x, hi.z - lo.z) * 0.5f + Vector2.one * CloudBeyond;
-			c.Sink = 0.06f;
-			c.Thick = 0.08f;
-			c.Lean = 0f;
-			CloudFrame(c, much);
+			Vector3 size = hi - lo;
+			var o = new CloudShape.Plan { Wide = size.x + 0.01f, Deep = size.z + 0.01f, Lift = Mathf.Min(0.17f, size.y * 0.65f), Much = much, Seed = 5 };
+			CloudFrame(ref crateCloud, crateRoot, new Vector3((lo.x + hi.x) * 0.5f, lo.y, (lo.z + hi.z) * 0.5f), -0.1f, o,
+				new Vector4(-size.x * 0.5f, size.x * 0.5f, -size.z * 0.5f, size.z * 0.5f), size.y);
 		}
-		if (bookOn && CloudThere(ref bookCloud, book.Root))
+		if (bookOn)
 		{
-			Cushion c = bookCloud;
-			c.At = Vector3.zero;
-			c.Half = new Vector2(BookShape.Wide, BookShape.High) * (0.5f * BookScale) + Vector2.one * CloudBeyond;
-			c.Sink = 0.004f;
-			c.Thick = 0.06f;
-			c.Lean = Plugin.PotBookTilt.Value;
-			CloudFrame(c, much);
-		}
-		if (crateCloud == null && bookCloud == null)
-		{
-			return;
+			float k = BookScale, lean = Mathf.Clamp(Plugin.PotBookTilt.Value, 0f, 85f) * Mathf.Deg2Rad, x = BookShape.Wide * 0.5f * k, z = BookShape.High * 0.5f * k;
+			var o = new CloudShape.Plan { Wide = 2f * x + 0.02f, Deep = Mathf.Max(0.05f, 2f * z * Mathf.Cos(lean)), Lift = 0.09f, Front = 0.07f, Lean = lean, Much = much, Seed = 8 };
+			// (a little more than the pages: their edges are where a hand takes them)
+			CloudFrame(ref bookCloud, book.Root, Vector3.zero, 0f, o, new Vector4(-x - 0.025f, x + BookShape.TabOut * k + 0.015f, -z - 0.02f, z + 0.01f), 0.024f * k);
 		}
 		double ms = w.Elapsed.TotalMilliseconds;
 		cloudMs += ms;
@@ -145,204 +152,306 @@ internal static partial class Backpack
 
 	private static void CloudsSay()
 	{
-		if (cloudFrames > 0)
-		{
-			Plugin.L.LogInfo("Clouds: crate " + CloudSays(crateCloud) + ", book " + CloudSays(bookCloud) + "; " + (cloudMs / cloudFrames).ToString("F3") + " ms a frame, most " + cloudMost.ToString("F2") + ", over " + cloudFrames + " frames");
-		}
-	}
-
-	private static string CloudSays(Cushion c)
-	{
-		if (c == null || Gone(c.C.T))
-		{
-			return "none";
-		}
-		// (their numbers must differ, or they would all lie in one place)
-		var seeds = new HashSet<uint>();
-		int all = 0;
-		foreach (ParticleSystem ps in c.C.Particles)
-		{
-			int n = ps.GetParticles(ringBuf);
-			for (int i = 0; i < n; i++)
-			{
-				seeds.Add(ringBuf[i].m_RandomSeed);
-			}
-			all += n;
-		}
-		return all + " puffs of " + c.Count + " (" + seeds.Count + " different, " + c.C.Particles.Length + " system(s))";
-	}
-
-	private static bool CloudThere(ref Cushion c, Transform under)
-	{
-		if (c != null && !Gone(c.C.T))
-		{
-			return true;
-		}
-		c = null;
-		if (cloudTries >= 3 || Time.unscaledTime < cloudNextAt)
-		{
-			return false;
-		}
-		CloudBack made = MakeCloud(under, Vector3.zero, Vector2.zero, 3000, false, 0, CloudPuffSize);
-		if (made == null)
-		{
-			cloudNextAt = Time.unscaledTime + 1f;
-			if (++cloudTries == 3)
-			{
-				Plugin.L.LogInfo("Clouds: the game's tool wheel cloud isn't there: none");
-			}
-			return false;
-		}
-		c = new Cushion { C = made, Born = Time.unscaledTime };
-		return true;
-	}
-
-	private static void CloudFrame(Cushion c, float much)
-	{
-		// (they come quickly at first, so that the cloud is there with what lies on it)
-		CloudSpeed(c, Time.unscaledTime - c.Born < 0.6f ? 2f : Mathf.Clamp(Plugin.BackpackCloudLife.Value, 0.05f, 2f));
-		int count = Mathf.Max(1, Mathf.RoundToInt(CloudPuffs * much));
-		foreach (ParticleSystem ps in c.C.Particles)
-		{
-			if (c.Count != count)
-			{
-				ParticleSystem.MainModule main = ps.main;
-				main.maxParticles = count;
-				ParticleSystem.EmissionModule em = ps.emission;
-				em.rateOverTime = new ParticleSystem.MinMaxCurve(count * 0.7f);
-			}
-			if (!ps.isPlaying)
-			{
-				// (switched off meanwhile, by a pop-up of the game)
-				ps.Play(true);
-			}
-		}
-		c.Count = count;
-		CloudPuffsPlace(c, 1f, 1f);
-	}
-
-	private static void CloudSpeed(Cushion c, float speed)
-	{
-		if (c.Speed == speed)
+		if (cloudFrames == 0)
 		{
 			return;
 		}
-		c.Speed = speed;
-		foreach (ParticleSystem ps in c.C.Particles)
+		// (without the depth picture nothing fades near something solid)
+		Texture depth = Shader.GetGlobalTexture("_CameraDepthTexture");
+		Plugin.L.LogInfo("Clouds: crate " + CloudSays(crateCloud) + ", book " + CloudSays(bookCloud) + "; " + (cloudMs / cloudFrames).ToString("F3") + " ms a frame, most " + cloudMost.ToString("F2") + ", over " + cloudFrames
+			+ " frames; light " + cloudLight.ToString("F2") + "; " + (cloudOwn ? "the game's soft shader" : "the plain shader") + ", depth picture " + (depth == null ? "none" : depth.name + " " + depth.width + "x" + depth.height));
+	}
+
+	private static string CloudSays(Cushion c) => c?.Shape == null ? "none" : c.Shape.Puffs.Length + " puffs (" + c.Shape.Moved + " moved out of the view, " + c.Shape.InView + " still in it)";
+
+	// free: the flat area over the thing that must stay free to see (x from, to, z from, to), `up` over its underside
+	private static void CloudFrame(ref Cushion c, Transform under, Vector3 at, float middle, CloudShape.Plan o, Vector4 free, float up)
+	{
+		if (c == null || Gone(c.T))
 		{
-			ParticleSystem.MainModule main = ps.main;
-			main.simulationSpeed = speed;
+			c = new Cushion { T = new GameObject("VR_Cloud").transform };
+			c.T.gameObject.layer = 0;
+			c.T.SetParent(under, false);
+		}
+		c.T.localPosition = at;
+		c.Middle = middle;
+		CloudPlan(c, o, free, up);
+		if (c.Shape == null)
+		{
+			return;
+		}
+		c.Grown = Mathf.MoveTowards(c.Grown, 1f, Time.unscaledDeltaTime / CloudGrow);
+		CloudDraw(c);
+	}
+
+	// made on another thread; made anew when its thing or your place has changed, its puffs then glide
+	private static void CloudPlan(Cushion c, CloudShape.Plan o, Vector4 free, float up)
+	{
+		if (c.Making != null)
+		{
+			if (!c.Making.IsCompleted)
+			{
+				return;
+			}
+			CloudShape made = c.Making.GetAwaiter().GetResult();
+			c.Making = null;
+			c.Plan = c.Asked;
+			made.From(c.Shape);
+			c.Shape = made;
+			CloudBuild(c);
+		}
+		Vector3 pot = c.T.InverseTransformPoint(PotCentre);
+		o.HasPot = true;
+		o.PotX = pot.x;
+		o.PotZ = pot.z;
+		// your eyes over the spot where the game stands you, and a little to each side
+		var eye = new Vector3(crateFrom.x, VRRig.I.Head.position.y, crateFrom.z);
+		Vector3 side = Vector3.Cross(Vector3.up, crateWay) * (0.2f * VRRig.S);
+		o.Eyes = new[] { c.T.InverseTransformPoint(eye), c.T.InverseTransformPoint(eye - side), c.T.InverseTransformPoint(eye + side) };
+		if (c.Shape != null && o.Near(c.Plan))
+		{
+			return;
+		}
+		o.Free = CloudShape.FreeOn(free.x, free.y, free.z, free.w, up, o.Lean);
+		c.Asked = o;
+		c.Making = Task.Run(() => new CloudShape(o));
+	}
+
+	private static void CloudBuild(Cushion c)
+	{
+		CloudShape.Puff[] puffs = c.Shape.Puffs;
+		int n = puffs.Length;
+		bool first = c.M == null;
+		if (first)
+		{
+			c.M = new Mesh { name = "VR_Cloud" };
+			c.M.MarkDynamic();
+			c.V = new Il2CppStructArray<Vector3>(n * 4);
+			c.C = new Il2CppStructArray<Color>(n * 4);
+			c.Tri = new Il2CppStructArray<int>(n * 6);
+			c.Tint = new Color[n];
+			c.Near = new float[n];
+			c.M.vertices = c.V;
+			var normals = new Vector3[n * 4];
+			Array.Fill(normals, Vector3.back);
+			c.M.normals = normals;
+		}
+		var uv = new Vector2[n * 4];
+		for (int i = 0; i < n; i++)
+		{
+			c.Tint[i] = CloudShape.Tint(puffs[i]);
+			CloudShape.Where(puffs[i], out float u0, out float u1, out float v0, out float v1);
+			uv[i * 4] = new Vector2(u0, v0);
+			uv[i * 4 + 1] = new Vector2(u1, v0);
+			uv[i * 4 + 2] = new Vector2(u1, v1);
+			uv[i * 4 + 3] = new Vector2(u0, v1);
+		}
+		c.M.uv = uv;
+		CloudColours(c);
+		CloudOrder(c);
+		if (first)
+		{
+			c.T.gameObject.AddComponent<MeshFilter>().sharedMesh = c.M;
+			MeshRenderer r = c.T.gameObject.AddComponent<MeshRenderer>();
+			r.sharedMaterial = cloudMat;
+			r.shadowCastingMode = ShadowCastingMode.Off;
+			r.receiveShadows = false;
+			r.lightProbeUsage = LightProbeUsage.Off;
+			r.reflectionProbeUsage = ReflectionProbeUsage.Off;
 		}
 	}
 
-	// all plain .NET maths, straight in the particles' memory where its layout is as expected (as PlaceRaw does it)
-	private static unsafe void CloudPuffsPlace(Cushion c, float wide, float size)
+	private static unsafe void CloudColours(Cushion c)
 	{
-		int most = Mathf.Max(64, c.Count);
-		if (ringBuf == null || ringBuf.Length < most)
+		Color* p = (Color*)(c.C.Pointer + 4 * IntPtr.Size);
+		for (int i = 0; i < c.Tint.Length; i++, p += 4)
 		{
-			ringBuf = new Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<ParticleSystem.Particle>(most);
+			Color t = c.Tint[i];
+			t.a *= c.Near[i];
+			p[0] = p[1] = p[2] = p[3] = t;
 		}
-		bool raw = RawOk();
-		float t = Time.unscaledTime, lean = c.Lean * MathF.PI / 180f, sin = MathF.Sin(lean), cos = MathF.Cos(lean);
-		float[] grow = c.C.Grow;
-		foreach (ParticleSystem ps in c.C.Particles)
+		c.M.colors = c.C;
+	}
+
+	private static unsafe void CloudOrder(Cushion c)
+	{
+		int* p = (int*)(c.Tri.Pointer + 4 * IntPtr.Size);
+		foreach (int i in c.Shape.Order)
 		{
-			int n = ps.GetParticles(ringBuf);
-			byte* b = (byte*)RawStart(ringBuf);
-			for (int i = 0; i < n; i++, b += ParticleBytes)
+			int v = i * 4;
+			*p++ = v;
+			*p++ = v + 1;
+			*p++ = v + 2;
+			*p++ = v;
+			*p++ = v + 2;
+			*p++ = v + 3;
+		}
+		c.M.triangles = c.Tri;
+		// (setting them measures the mesh anew, as it was a frame ago)
+		c.M.bounds = new Bounds(Vector3.zero, Vector3.one * 3f);
+	}
+
+	private static unsafe void CloudDraw(Cushion c)
+	{
+		Vector3 eye = c.T.InverseTransformPoint(VRRig.I.Head.position);
+		float g = c.Grown * c.Grown * (3f - 2f * c.Grown);
+		bool faded = c.Shape.Corners((float*)(c.V.Pointer + 4 * IntPtr.Size), c.Near, Time.unscaledTime, Mathf.Min(0.05f, Time.unscaledDeltaTime), eye.x, eye.y, eye.z, c.Middle, g);
+		c.M.vertices = c.V;
+		if (faded)
+		{
+			CloudColours(c);
+		}
+		if (c.Shape.Sort(eye.x, eye.y, eye.z))
+		{
+			CloudOrder(c);
+		}
+	}
+
+	// ---- its material
+
+	// false: its picture is still being painted (on another thread)
+	private static bool CloudMaterial()
+	{
+		if (!Gone(cloudMat))
+		{
+			return true;
+		}
+		cloudPicture ??= Task.Run(CloudShape.Picture);
+		if (!cloudPicture.IsCompleted)
+		{
+			return false;
+		}
+		byte[] px = cloudPicture.GetAwaiter().GetResult();
+		var colour = new Color32[px.Length / 4];
+		var shape = new Color32[colour.Length];
+		for (int i = 0; i < colour.Length; i++)
+		{
+			byte a = px[i * 4 + 3];
+			colour[i] = new Color32(px[i * 4], px[i * 4 + 1], px[i * 4 + 2], a);
+			shape[i] = new Color32(a, a, a, a);
+		}
+		Texture2D light = CloudTexture("VR_CloudLight", colour, false);
+		Material m = CloudGameMaterial();
+		cloudOwn = m != null;
+		if (cloudOwn)
+		{
+			m.shaderKeywords = new[] { "_ALBEDOONOFF_ON", "_ALPHAONOFF_ON", "_ALPHASOFTPARTICLESONOFF_ON" };
+			m.SetTexture("_AlbedoMap", light);
+			m.SetTexture("_AlphaMap", CloudTexture("VR_CloudShape", shape, true));
+			foreach (string one in new[] { "_AlbedoIntensity", "_AlphaIntensity", "_Intensity", "_Opacity" })
 			{
-				ParticleSystem.Particle q = default;
-				uint seed;
-				float left, all;
-				if (raw)
+				m.SetFloat(one, 1f);
+			}
+			m.SetFloat("_SoftParticles_Intensity", CloudSoft * VRRig.S);
+			m.renderQueue = 3000;
+		}
+		else
+		{
+			m = Util.MakeUnlitMaterial(Color.white, 3000) ?? throw new InvalidOperationException("no shader for a cloud");
+			m.mainTexture = light;
+		}
+		m.name = "VR_Cloud";
+		m.hideFlags |= HideFlags.DontUnloadUnusedAsset;
+		cloudMat = m;
+		cloudPicture = null;
+		cloudLight = -1f;
+		return true;
+	}
+
+	private static Texture2D CloudTexture(string name, Color32[] px, bool linear)
+	{
+		var t = new Texture2D(CloudShape.Side, CloudShape.Side, TextureFormat.RGBA32, true, linear) { name = name, wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Trilinear };
+		t.hideFlags |= HideFlags.DontUnloadUnusedAsset;
+		t.SetPixels32(Il2(px), 0);
+		t.Apply(true, true);
+		return t;
+	}
+
+	// a copy of what the tool wheel cloud's puffs are drawn with
+	private static Material CloudGameMaterial()
+	{
+		GameObject fx = WheelCloud();
+		if (fx != null)
+		{
+			foreach (ParticleSystemRenderer r in fx.GetComponentsInChildren<ParticleSystemRenderer>(true))
+			{
+				Material m = r.sharedMaterial;
+				if (m != null && m.shader != null && m.shader.name == "VFX/ase_vfx_unlit" && m.HasProperty("_SoftParticles_Intensity"))
 				{
-					seed = *(uint*)(b + 0x64);
-					left = *(float*)(b + 0x6C);
-					all = *(float*)(b + 0x70);
-				}
-				else
-				{
-					q = ringBuf[i];
-					seed = q.m_RandomSeed;
-					left = q.remainingLifetime;
-					all = q.startLifetime;
-				}
-				float angle = Part(ref seed) * 2f * MathF.PI, out2 = Part(ref seed), way = Part(ref seed) * 2f - 1f, large = Part(ref seed), deep = Part(ref seed);
-				angle += way * 0.06f * (t % 3600f);
-				// (more of them towards the rim: the middle is hidden by what lies on it; a rounded rectangle rather than an oval)
-				float far = MathF.Pow(out2, 0.35f), cx = MathF.Cos(angle), cz = MathF.Sin(angle);
-				float square = far / MathF.Sqrt(MathF.Sqrt(cx * cx * cx * cx + cz * cz * cz * cz));
-				out2 = far * far;
-				float across = CloudPuffSize * (0.8f + 0.45f * large) * (1f - 0.15f * out2) * size;
-				float x = cx * square * c.Half.x * wide, z = cz * square * c.Half.y * wide;
-				// down from the underside: by its radius square to it, then straight down, more where the thing leans up high
-				float off = c.Sink - across * 0.5f, down = deep * (c.Thick * (1f - out2) + 0.5f * MathF.Max(0f, z + c.Half.y) * sin);
-				down += 0.004f * (1f + MathF.Sin(t * 0.5f + angle * 3f));
-				var at = new Vector3(c.At.x + x, c.At.y + z * sin + off * cos - down, c.At.z + z * cos - off * sin);
-				// (its start size divided by the effect's own growing at its age, as on the rings)
-				float start = across;
-				if (grow != null && all > 1e-5f)
-				{
-					float age = Math.Clamp(1f - left / all, 0f, 1f) * GrowSteps;
-					int k = Math.Min((int)age, GrowSteps - 1);
-					start = Math.Clamp(across / (grow[k] + (grow[k + 1] - grow[k]) * (age - k)), across * 0.1f, across * 3f);
-				}
-				if (raw)
-				{
-					float* p = (float*)b;
-					p[0] = at.x;
-					p[1] = at.y;
-					p[2] = at.z;
-					p[3] = p[4] = p[5] = 0f;
-					p[0x54 / 4] = p[0x58 / 4] = p[0x5C / 4] = start;
-				}
-				else
-				{
-					q.position = at;
-					q.velocity = Vector3.zero;
-					q.startSize = start;
-					ringBuf[i] = q;
+					return new Material(m);
 				}
 			}
-			ps.SetParticles(ringBuf, n);
 		}
+		Plugin.L.LogInfo("Clouds: the tool wheel cloud's material isn't there: the plain one, without the soft edge at solid things");
+		return null;
 	}
 
-	// the next of a puff's own random parts, 0 to 1
-	private static float Part(ref uint x)
+	// what falls on white paper lying there: the sun or moon and the sky, looked at twice a second
+	private static void CloudBright()
 	{
-		unchecked
+		if (Time.unscaledTime >= cloudLightAt || cloudLight < 0f)
 		{
-			x += 0x9E3779B9u;
-			uint y = x;
-			y = (y ^ (y >> 16)) * 0x85EBCA6Bu;
-			y = (y ^ (y >> 13)) * 0xC2B2AE35u;
-			return ((y ^ (y >> 16)) >> 8) / 16777216f;
+			cloudLightAt = Time.unscaledTime + 0.5f;
+			CloudLight();
+		}
+		float b = cloudLight * Mathf.Clamp(Plugin.PotCloudBright.Value, 0.2f, 2f);
+		if (cloudOwn)
+		{
+			cloudMat.SetFloat("_Intensity", b);
+		}
+		else
+		{
+			cloudMat.SetVector("_Color", new Vector4(b, b, b, 1f));
 		}
 	}
 
-	// ---- away: what lay on it goes, the cloud spreads and thins out
+	private static unsafe void CloudLight()
+	{
+		try
+		{
+			LightProbes.GetInterpolatedProbe(PotCentre, null, out SphericalHarmonicsL2 sky);
+			// (nine numbers for each colour; this is what they give straight up)
+			float* f = (float*)&sky;
+			Vector4 sun = Shader.GetGlobalVector("_MainLightColor"), from = Shader.GetGlobalVector("_MainLightPosition");
+			float all = 0f;
+			for (int i = 0; i < 3; i++, f += 9)
+			{
+				float one = f[0] + f[1] - f[6] - f[8] + sun[i] * Mathf.Clamp01(from.y);
+				all += Mathf.Max(0f, one) * (i == 0 ? 0.2126f : i == 1 ? 0.7152f : 0.0722f);
+			}
+			float want = Mathf.Clamp(all, CloudGlow, 1f);
+			if (cloudLight < 0f)
+			{
+				Plugin.L.LogInfo("Clouds: white paper at the pot gets " + all.ToString("F2") + " of light (sun " + sun.ToString("F2") + " from " + from.ToString("F2") + ")");
+				cloudLight = want;
+			}
+			cloudLight = Mathf.Lerp(cloudLight, want, 0.4f);
+		}
+		catch (Exception ex)
+		{
+			// (as by day, and not asked again on this visit)
+			Warn("the light on the clouds", ex);
+			cloudLight = 1f;
+			cloudLightAt = float.MaxValue;
+		}
+	}
+
+	// ---- away: it shrinks to where it grew from
 
 	private static void CloudLeave(ref Cushion c)
 	{
 		Cushion x = c;
 		c = null;
-		if (x == null || Gone(x.C.T))
+		if (x == null || Gone(x.T))
 		{
 			return;
 		}
-		if (!x.C.T.gameObject.activeInHierarchy)
+		if (x.Shape == null || !x.T.gameObject.activeInHierarchy)
 		{
 			CloudFree(x);
 			return;
 		}
-		x.C.T.SetParent(null, true);
-		x.LeftAt = Time.unscaledTime;
-		foreach (ParticleSystem ps in x.C.Particles)
-		{
-			ps.Stop(true, ParticleSystemStopBehavior.StopEmitting);
-		}
+		x.T.SetParent(null, true);
 		cloudsLeaving.Add(x);
 	}
 
@@ -354,10 +463,10 @@ internal static partial class Backpack
 			Cushion c = cloudsLeaving[i];
 			try
 			{
-				float t = (Time.unscaledTime - c.LeftAt) / CloudGone;
-				if (!Gone(c.C.T) && t < 1f)
+				c.Grown -= Time.unscaledDeltaTime / CloudGrow;
+				if (!Gone(c.T) && c.Grown > 0f)
 				{
-					CloudPuffsPlace(c, 1f + 0.5f * t, 1f - t * t);
+					CloudDraw(c);
 					continue;
 				}
 			}
@@ -372,24 +481,14 @@ internal static partial class Backpack
 
 	private static void CloudFree(Cushion c)
 	{
-		if (Gone(c.C.T))
+		if (!Gone(c.M))
 		{
-			return;
+			Object.Destroy(c.M);
 		}
-		foreach (ParticleSystem ps in c.C.Particles)
+		if (!Gone(c.T))
 		{
-			// (its own copies, made by MakeCloud)
-			ParticleSystemRenderer r = Gone(ps) ? null : ps.GetComponent<ParticleSystemRenderer>();
-			if (r == null)
-			{
-				continue;
-			}
-			foreach (Material m in r.materials)
-			{
-				Object.Destroy(m);
-			}
+			Destroy(c.T);
 		}
-		Destroy(c.C.T);
 	}
 
 	private static void CloudsClear()
@@ -405,8 +504,9 @@ internal static partial class Backpack
 			Warn("the clouds going", ex);
 			crateCloud = bookCloud = null;
 		}
-		cloudTries = cloudFrames = 0;
-		cloudNextAt = cloudSaidAt = 0f;
+		cloudFrames = 0;
+		cloudSaidAt = cloudLightAt = 0f;
+		cloudLight = -1f;
 		cloudMs = cloudMost = 0.0;
 	}
 }

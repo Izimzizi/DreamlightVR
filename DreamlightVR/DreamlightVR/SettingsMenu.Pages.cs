@@ -198,6 +198,7 @@ internal static partial class SettingsMenu
 		Slider("  card: height above the pot (m)", Plugin.PotCardHigh, 0.02f, 0.2f, 0.9f, "0.00");
 		Slider("  card: sway (0: still)", Plugin.PotCardSway, 0.25f, 0f, 2f, "0.00");
 		Slider("  cloud: amount (0: none)", Plugin.PotCloudAmount, 0.25f, 0f, 2f, "0.00");
+		Slider("  cloud: brightness", Plugin.PotCloudBright, 0.1f, 0.3f, 2f, "0.0");
 		Slider("  book and crate: floating (0: still)", Plugin.PotHover, 0.25f, 0f, 2f, "0.00");
 		Slider("  meal: into the bag after (s)", Plugin.PotMealDelay, 0.5f, 1f, 15f, "0.0");
 		Toggle("  cook book at the stove", Plugin.PotBook, "Touch a recipe to open its page; a button there fills the pot.");
