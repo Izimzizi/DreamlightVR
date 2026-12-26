@@ -386,17 +386,19 @@ HandPickup`, on by default. First person only, and not while mounted or in a men
 ### The clouds
 
 `Backpack.Pot.Clouds.cs` (material, mesh, light), `CloudShape.cs` (puffs, picture, colours; plain numbers, so it can be drawn
-outside the game); `PotCloudAmount` (0: none), `PotCloudBright`, `PotHover` (0: still).
+outside the game); `PotCloudAmount` (0: none), `PotCloudParts`, `PotCloudBright`, `PotHover` (0: still).
 
-- One cloud under and round each thing, one mesh, 120 soft puffs. They are there as long as the cloud is and drift by slow sines.
+- One cloud under and round each thing, one mesh of soft puffs: 120 at `PotCloudParts` 1, 47 at 2, 34 at 3. Larger ones move
+  in and down by what they grew, so the whole keeps its outline. Another number of them: the old cloud shrinks away while the new one grows.
+  They are there as long as the cloud is and drift by slow sines.
   Why not the tool wheel's effect: its puffs are a flipbook of 25 pictures over a life of about a second, which looks choppy
   slowed down and can't be one shape. The backpack's rings still use it.
 - Its look is that effect's: pinks, violets and blues in soft patches (the puffs' own colours); the picture, painted once
   on another thread, holds only light and shade.
 - Its material is a copy of the effect's (`VFX/ase_vfx_unlit`) with `_ALPHASOFTPARTICLESONOFF_ON`: alpha times the distance to the
   solid thing behind over `_SoftParticles_Intensity`. The shader takes its alpha from the picture's brightness (`_AlphaMap`). The
-  effect's sparkles have the same shader with an adding blend (`_Src` 1), so the blend and all else is set by us. The other
-  way (`PotCloudDraw` Plain, or when the first fails): Sprites/Default, which cuts. Each way first draws one puff on a small
+  effect's sparkles have the same shader with an adding blend (`_Src` 1), so the blend and all else is set by us. When it
+  fails: Sprites/Default, which cuts. Each way first draws one puff on a small
   picture that is read back: corners untouched, middle covered, else it isn't used; with neither there is no cloud. Vertex colours are linear. Queue 3000, no depth written.
 - Puffs are turned to the eyes' place, never by the head's turn, and drawn back to front; two change places only once they are
   4 cm apart in distance, so nothing flickers.

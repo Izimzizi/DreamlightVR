@@ -17,7 +17,8 @@ namespace DreamlightVR;
 //    a plain one, which cuts there. Each draws one test puff first and is only used when that is right.
 //  - No puff is between you, where the game stands you, and the pages, the tabs or the crate's opening; none is at the pot.
 //  - As bright as white paper is at that place (never below CloudGlow: it is a magic cloud), times [UI] PotCloudBright.
-//  - [UI] PotCloudAmount: how far out and how thick it is (0: none). [UI] PotHover: how much both bob (0: still). A hand near
+//  - [UI] PotCloudAmount: how far out and how thick it is (0: none); PotCloudParts: how few and large its
+//    parts are, the whole as large as before. [UI] PotHover: how much both bob (0: still). A hand near
 //    one stops it where it is, the cloud goes on drifting. The crate only goes up and down; what lies in it rolls in the
 //    crate's own space, so it doesn't notice.
 //  - Its own part of the pot (PotPart): failing, both float without a cloud.
@@ -47,8 +48,7 @@ internal static partial class Backpack
 	private static readonly List<Cushion> cloudsLeaving = new List<Cushion>();
 	private static Task<byte[]> cloudPicture;
 	private static Texture2D cloudLit, cloudForm;
-	// drawn with: 0 the game's shader, 1 the plain one; those made and found good, those that aren't
-	private static readonly Material[] cloudMats = new Material[2];
+	// drawn with: 0 the game's shader, 1 the plain one; which of them isn't good here
 	private static readonly bool[] cloudBad = new bool[2];
 	private static Material cloudMat;
 	private static int cloudWay;
@@ -102,6 +102,7 @@ internal static partial class Backpack
 	private static void CloudsPlace()
 	{
 		float much = Mathf.Clamp(Plugin.PotCloudAmount.Value, 0f, 2f);
+		float part = Mathf.Clamp(Plugin.PotCloudParts.Value, 1f, 3f);
 		var w = Stopwatch.StartNew();
 		bool crateOn = much > 0f && CrateReady && !Gone(crateRoot) && crateBoxes.Count > 0;
 		bool bookOn = much > 0f && book != null && bookLaid && !Gone(book.Root);
@@ -129,14 +130,14 @@ internal static partial class Backpack
 				hi = Vector3.Max(hi, b.Rim + half);
 			}
 			Vector3 size = hi - lo;
-			var o = new CloudShape.Plan { Wide = size.x + 0.01f, Deep = size.z + 0.01f, Lift = Mathf.Min(0.17f, size.y * 0.65f), Much = much, Seed = 5 };
+			var o = new CloudShape.Plan { Wide = size.x + 0.01f, Deep = size.z + 0.01f, Lift = Mathf.Min(0.17f, size.y * 0.65f), Much = much, Part = part, Box = new Vector3(size.x * 0.5f, size.y, size.z * 0.5f), Seed = 5 };
 			CloudFrame(ref crateCloud, crateRoot, new Vector3((lo.x + hi.x) * 0.5f, lo.y, (lo.z + hi.z) * 0.5f), -0.1f, o,
 				new Vector4(-size.x * 0.5f, size.x * 0.5f, -size.z * 0.5f, size.z * 0.5f), size.y);
 		}
 		if (bookOn)
 		{
 			float k = BookScale, lean = Mathf.Clamp(Plugin.PotBookTilt.Value, 0f, 85f) * Mathf.Deg2Rad, x = BookShape.Wide * 0.5f * k, z = BookShape.High * 0.5f * k;
-			var o = new CloudShape.Plan { Wide = 2f * x + 0.02f, Deep = Mathf.Max(0.05f, 2f * z * Mathf.Cos(lean)), Lift = 0.09f, Front = 0.07f, Lean = lean, Much = much, Seed = 8 };
+			var o = new CloudShape.Plan { Wide = 2f * x + 0.02f, Deep = Mathf.Max(0.05f, 2f * z * Mathf.Cos(lean)), Lift = 0.09f, Front = 0.07f, Lean = lean, Much = much, Part = part, Seed = 8 };
 			// (a little more than the pages: their edges are where a hand takes them)
 			CloudFrame(ref bookCloud, book.Root, Vector3.zero, 0f, o, new Vector4(-x - 0.025f, x + BookShape.TabOut * k + 0.015f, -z - 0.02f, z + 0.01f), 0.024f * k);
 		}
@@ -179,32 +180,41 @@ internal static partial class Backpack
 		}
 		c.T.localPosition = at;
 		c.Middle = middle;
-		CloudPlan(c, o, free, up);
+		if (CloudPlan(c, o, free, up) is CloudShape other)
+		{
+			// (another number of parts: this one shrinks away while that one grows)
+			var next = new Cushion { T = new GameObject("VR_Cloud").transform, Shape = other, Plan = c.Plan, Middle = middle };
+			CloudLeave(ref c);
+			c = next;
+			c.T.SetParent(under, false);
+			c.T.localPosition = at;
+			CloudBuild(c);
+		}
 		if (c.Shape == null)
 		{
 			return;
 		}
 		c.Grown = Mathf.MoveTowards(c.Grown, 1f, Time.unscaledDeltaTime / CloudGrow);
-		MeshRenderer r = c.T.GetComponent<MeshRenderer>();
-		if (r.sharedMaterial != cloudMat)
-		{
-			r.sharedMaterial = cloudMat;
-		}
 		CloudDraw(c);
 	}
 
 	// made on another thread; made anew when its thing or your place has changed, its puffs then glide
-	private static void CloudPlan(Cushion c, CloudShape.Plan o, Vector4 free, float up)
+	// (returned instead of taken over when it has another number of puffs)
+	private static CloudShape CloudPlan(Cushion c, CloudShape.Plan o, Vector4 free, float up)
 	{
 		if (c.Making != null)
 		{
 			if (!c.Making.IsCompleted)
 			{
-				return;
+				return null;
 			}
 			CloudShape made = c.Making.GetAwaiter().GetResult();
 			c.Making = null;
 			c.Plan = c.Asked;
+			if (c.Shape != null && c.Shape.Puffs.Length != made.Puffs.Length)
+			{
+				return made;
+			}
 			made.From(c.Shape);
 			c.Shape = made;
 			CloudBuild(c);
@@ -219,11 +229,12 @@ internal static partial class Backpack
 		o.Eyes = new[] { c.T.InverseTransformPoint(eye), c.T.InverseTransformPoint(eye - side), c.T.InverseTransformPoint(eye + side) };
 		if (c.Shape != null && o.Near(c.Plan))
 		{
-			return;
+			return null;
 		}
 		o.Free = CloudShape.FreeOn(free.x, free.y, free.z, free.w, up, o.Lean);
 		c.Asked = o;
 		c.Making = Task.Run(() => new CloudShape(o));
+		return null;
 	}
 
 	private static void CloudBuild(Cushion c)
@@ -321,9 +332,7 @@ internal static partial class Backpack
 	// false: its picture is still being painted (on another thread)
 	private static bool CloudMaterial()
 	{
-		int way = Plugin.PotCloudDraw.Value == "Plain" ? 1 : 0;
-		way = cloudBad[way] ? 1 - way : way;
-		if (way == cloudWay && !Gone(cloudMat))
+		if (!Gone(cloudMat))
 		{
 			return true;
 		}
@@ -337,25 +346,20 @@ internal static partial class Backpack
 			CloudTextures(cloudPicture.GetAwaiter().GetResult());
 			cloudPicture = null;
 		}
-		for (int i = 0; i < 2; i++, way = 1 - way)
+		for (int way = 0; way < 2; way++)
 		{
 			if (cloudBad[way])
 			{
 				continue;
 			}
-			Material m = cloudMats[way];
-			if (Gone(m))
+			Material m = way == 0 ? CloudGameMaterial() : CloudPlainMaterial();
+			if (m == null || !CloudTest(m, way))
 			{
-				m = way == 0 ? CloudGameMaterial() : CloudPlainMaterial();
-				if (m == null || !CloudTest(m, way))
-				{
-					cloudBad[way] = true;
-					continue;
-				}
-				m.name = "VR_Cloud";
-				m.hideFlags |= HideFlags.DontUnloadUnusedAsset;
-				cloudMats[way] = m;
+				cloudBad[way] = true;
+				continue;
 			}
+			m.name = "VR_Cloud";
+			m.hideFlags |= HideFlags.DontUnloadUnusedAsset;
 			cloudMat = m;
 			cloudWay = way;
 			return true;

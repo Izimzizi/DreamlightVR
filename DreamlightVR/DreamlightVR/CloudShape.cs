@@ -28,6 +28,8 @@ internal sealed class CloudShape
 		public float Wide, Deep, Lift, Lean, Front;
 		// 0 to 2: how far out and how thick
 		public float Much;
+		// how much larger its parts are than the least (1), and so how few
+		public float Part;
 		public int Seed;
 		// the pot's axis, and where your eyes may be
 		public bool HasPot;
@@ -35,11 +37,13 @@ internal sealed class CloudShape
 		public Vector3[] Eyes;
 		// what must stay free to see
 		public Vector3[] Free;
+		// a box standing on the underside that you look into: half as wide and deep, how high (0: none)
+		public Vector3 Box;
 
 		public bool Near(Plan o)
 		{
 			bool same = Seed == o.Seed && HasPot == o.HasPot && Eyes?.Length == o.Eyes?.Length && Free?.Length == o.Free?.Length
-				&& Close(Wide, o.Wide, 0.004f) && Close(Deep, o.Deep, 0.004f) && Close(Lift, o.Lift, 0.004f) && Close(Lean, o.Lean, 0.01f) && Close(Much, o.Much, 0.001f)
+				&& Close(Wide, o.Wide, 0.004f) && Close(Deep, o.Deep, 0.004f) && Close(Lift, o.Lift, 0.004f) && Close(Lean, o.Lean, 0.01f) && Close(Much, o.Much, 0.001f) && Close(Part, o.Part, 0.001f)
 				&& Close(PotX, o.PotX, 0.03f) && Close(PotZ, o.PotZ, 0.03f);
 			for (int i = 0; same && Eyes != null && i < Eyes.Length; i++)
 			{
@@ -94,6 +98,8 @@ internal sealed class CloudShape
 		var r = new Rng(o.Seed);
 		float a = o.Wide * 0.5f, b = o.Deep * 0.5f, much = o.Much, large = MathF.Sqrt(much);
 		// (z toward you in here, turned round at the end)
+		float part = Math.Clamp(o.Part, 1f, 3f);
+		int Fewer(int n, float g) => Math.Max(5, (int)MathF.Round(n / MathF.Pow(g, 1.5f)));
 		void Add(float x, float y, float z, float size, float shade, float alpha, int tile = -1)
 		{
 			var p = new Puff { X = x, Y = y, Z = z, Size = size * large, Shade = shade, Alpha = alpha };
@@ -107,31 +113,46 @@ internal sealed class CloudShape
 			p.Lean = (r.Next() - 0.5f) * 0.5f;
 			all.Add(p);
 		}
-		void Ring(int n, float ea, float eb, float y0, float y1, float s0, float s1, float shade, float alpha, int tile = -1)
+		// g: how much larger its parts are; they go in and down by what they grew, so the whole keeps its outline
+		void Ring(float g, int n, float ea, float eb, float y0, float y1, float s0, float s1, float shade, float alpha, int tile = -1)
 		{
+			float more = (s0 + s1) * 0.5f * (g - 1f);
+			n = Fewer(n, g);
+			y1 -= 0.62f * more;
+			y0 = MathF.Min(y0 + 0.18f * more, y1);
 			for (int i = 0; i < n; i++)
 			{
 				float t = (i + r.Next() * 0.6f) / n * Tau, c = MathF.Cos(t), s = MathF.Sin(t);
 				float k = MathF.Pow(MathF.Pow(MathF.Abs(c), 3f) + MathF.Pow(MathF.Abs(s), 3f), -1f / 3f);
-				float y = Mix(y0, y1, r.Next());
-				Add(c * k * (a + ea * much), y < 0f ? y * much : y, s * k * (b + eb * much), Mix(s0, s1, r.Next()), shade, alpha, tile);
+				float y = Mix(y0, y1, r.Next()), inward = 0.62f * more * large;
+				Add(c * k * MathF.Max(a * 0.3f, a + ea * much - inward), y < 0f ? y * much : y, s * k * MathF.Max(b * 0.3f, b + eb * much - inward), Mix(s0, s1, r.Next()) * g, shade, alpha, tile);
 			}
 		}
-		for (int i = 0; i < 16; i++)
+		float under = MathF.Pow(part, 0.45f), rim = 1f + (part - 1f) * 0.6f;
+		for (int i = Fewer(16, part); i > 0; i--)
 		{
 			float t = r.Next() * Tau, q = MathF.Sqrt(r.Next());
-			Add(MathF.Cos(t) * q * a * 0.85f, (-0.11f - 0.08f * (1f - q) - r.Next() * 0.03f) * much, MathF.Sin(t) * q * b * 0.85f, 0.19f + r.Next() * 0.05f, 0.22f + r.Next() * 0.12f, 1f);
+			Add(MathF.Cos(t) * q * a * 0.85f / under, (-0.11f - 0.08f * (1f - q) - r.Next() * 0.03f) * much, MathF.Sin(t) * q * b * 0.85f / under, (0.19f + r.Next() * 0.05f) * under, 0.22f + r.Next() * 0.12f, 1f);
 		}
-		Ring(16, 0.03f, 0.03f, -0.12f, -0.07f, 0.16f, 0.20f, 0.38f, 1f);
-		Ring(24, 0.08f, 0.08f, -0.06f, -0.01f, 0.13f, 0.17f, 0.66f, 1f);
-		Ring(30, 0.085f, 0.085f, o.Lift * 0.2f, o.Lift * 0.6f, 0.085f, 0.125f, 0.97f, 1f);
-		Ring(18, 0.16f, 0.14f, -0.09f, 0.01f, 0.08f, 0.12f, 0.82f, 0.75f);
-		Ring(16, 0.15f, 0.13f, -0.12f, 0.02f, 0.17f, 0.24f, 0.80f, 0.42f, 3);
+		Ring(part, 16, 0.03f, 0.03f, -0.12f, -0.07f, 0.16f, 0.20f, 0.38f, 1f);
+		Ring(part, 24, 0.08f, 0.08f, -0.06f, -0.01f, 0.13f, 0.17f, 0.66f, 1f);
+		Ring(rim, 30, 0.085f, 0.085f, o.Lift * 0.2f, o.Lift * 0.6f, 0.085f, 0.125f, 0.97f, 1f);
+		Ring(part, 18, 0.16f, 0.14f, -0.09f, 0.01f, 0.08f, 0.12f, 0.82f, 0.75f);
+		Ring(part, 16, 0.15f, 0.13f, -0.12f, 0.02f, 0.17f, 0.24f, 0.80f, 0.42f, 3);
 		Puffs = all.ToArray();
 		for (int i = 0; i < Puffs.Length; i++)
 		{
 			ref Puff p = ref Puffs[i];
 			p.Y -= p.Z * MathF.Tan(MathF.Min(o.Lean, 1.05f)) * 0.9f;
+			if (o.Box.y > 0f)
+			{
+				// (else it would stand up through the bottom of the box)
+				float x = MathF.Max(0f, MathF.Abs(p.X) - a), z = MathF.Max(0f, MathF.Abs(p.Z) - b), need = 0.8f * p.Size - 1.1f * MathF.Sqrt(x * x + z * z);
+				if (need > 0f)
+				{
+					p.Y = MathF.Min(p.Y, o.Lift * 0.62f - need);
+				}
+			}
 			if (p.Z > b * 0.3f)
 			{
 				p.Y -= o.Front * Smooth(b * 0.3f, b, p.Z);
@@ -207,6 +228,26 @@ internal sealed class CloudShape
 				t = cc / t;
 				float qx = fx * t - cx, qy = fy * t - cy, qz = fz * t - cz;
 				if (qx * qx + qy * qy + qz * qz < reach)
+				{
+					return true;
+				}
+				if (o.Box.y <= 0f)
+				{
+					continue;
+				}
+				// the same way further on, down to the bottom of the box: is it in there over what lies in it?
+				float gx = fx, gy = -e.y + 0.03f, gz = fz;
+				t = gx * cx + gy * cy + gz * cz;
+				if (t <= cc)
+				{
+					continue;
+				}
+				t = cc / t;
+				qx = gx * t;
+				qy = gy * t;
+				qz = gz * t;
+				if (MathF.Abs(e.x + qx) < o.Box.x && MathF.Abs(e.z + qz) < o.Box.z && e.y + qy > 0f && e.y + qy < o.Box.y
+					&& (qx - cx) * (qx - cx) + (qy - cy) * (qy - cy) + (qz - cz) * (qz - cz) < reach)
 				{
 					return true;
 				}
