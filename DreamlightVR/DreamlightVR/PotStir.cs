@@ -24,13 +24,16 @@ internal sealed class PotStir
 	}
 
 	private const float Tau = 2f * MathF.PI;
-	// from this much of a turn on they move; round at most this fast (radians a second), at a follow of 1
-	private const float Begins = 0.75f * Tau, Fastest = MathF.PI;
+	// from this much of a turn on they move; round at most this fast (radians a second), at a follow of 1; at the wall no sooner
+	// than this (seconds)
+	private const float Begins = 0.42f * Tau, Fastest = 1.2f * Tau, Soonest = 0.4f;
 
 	private enum Step { Free, Round, Back }
 
 	private Step step;
-	private float phi, rate, since, time;
+	private float phi, rate, since, time, grown;
+	/// <summary>How fast they go round already as it begins (radians a second).</summary>
+	public float Swirl;
 	// the way back: from and to which turn, how fast at first, how long
 	private float phi0, phi1, rate0, lasts;
 	private int laid, count;
@@ -51,9 +54,9 @@ internal sealed class PotStir
 	private static float Wrap(float a) => a - Tau * MathF.Round(a / Tau);
 	private static float Ease(float t) => t <= 0f ? 0f : t >= 1f ? 1f : t * t * (3f - 2f * t);
 
-	/// <summary>c: the spoon's going round; held: it is in a hand; follow: how fast they go after it (1: at most half a turn a
-	/// second); reach: how long they take to the wall (seconds). True: it has placed them all; false: they float freely.</summary>
-	public bool Tick(List<Bit> bits, Circling c, bool held, float wide, float follow, float reach, float dt)
+	/// <summary>c: the spoon's going round; held: it is in a hand; follow: how fast they go after it (1: as fast as it, at most
+	/// 1.2 turns a second); full: the turns after which they are at the wall. True: it has placed them all; false: they float freely.</summary>
+	public bool Tick(List<Bit> bits, Circling c, bool held, float wide, float follow, float full, float dt)
 	{
 		Stopped = false;
 		if (dt <= 0f)
@@ -71,7 +74,8 @@ internal sealed class PotStir
 		{
 			if (step == Step.Free)
 			{
-				phi = rate = 0f;
+				phi = 0f;
+				rate = Swirl;
 				foreach (Bit b in bits)
 				{
 					b.Homed = true;
@@ -103,8 +107,10 @@ internal sealed class PotStir
 			{
 				Lay(bits, wide);
 			}
-			float g = Ease(since / MathF.Max(0.1f, reach)), most = Fastest * follow;
-			rate += (Math.Clamp(c.Speed, -most, most) * g - rate) * MathF.Min(1f, dt * 2.5f);
+			// (as far as the spoon has gone, not by the clock)
+			grown = MathF.Min(1f, grown + MathF.Min(MathF.Abs(c.Speed) * dt / MathF.Max(0.5f, full * Tau - Begins), dt / Soonest));
+			float g = Ease(grown), most = Fastest * follow;
+			rate += (Math.Clamp(c.Speed * MathF.Min(1f, follow), -most, most) - rate) * (1f - MathF.Exp(-dt / 0.15f));
 			phi += rate * dt;
 			for (int i = 0; i < bits.Count; i++)
 			{
@@ -156,7 +162,7 @@ internal sealed class PotStir
 	{
 		laid++;
 		count = bits.Count;
-		since = 0f;
+		since = grown = 0f;
 		int n = bits.Count;
 		var angle = new float[n];
 		var half = new float[n];
@@ -214,13 +220,13 @@ internal sealed class PotStir
 		// they roll on the way they went, up to the turn on which each is at its place again
 		phi0 = phi;
 		rate0 = rate;
-		float on = rate * 0.9f;
+		float on = rate * 0.45f;
 		phi1 = Tau * MathF.Round((phi + on) / Tau);
 		if (MathF.Abs(rate) > 0.8f && (phi1 - phi) * MathF.Sign(rate) < 0.35f * MathF.Abs(on))
 		{
 			phi1 += Tau * MathF.Sign(rate);
 		}
-		lasts = Math.Clamp(2f * MathF.Abs(phi1 - phi) / MathF.Max(1f, MathF.Abs(rate)), 1.8f, 2.6f);
+		lasts = Math.Clamp(2f * MathF.Abs(phi1 - phi) / MathF.Max(1f, MathF.Abs(rate)), 1f, 1.3f);
 	}
 
 	// for one that came in meanwhile: where it is farthest from the others' places
@@ -258,7 +264,7 @@ internal sealed class Circling
 	// slower than this (radians a second) for this long it has stopped; turned back by this much it begins anew
 	private const float Slow = 0.35f, Pause = 0.4f, Back = 1.05f;
 	private bool on;
-	private float smoothX, smoothY, midX, midY, x0, y0, large, arc, way, far, quiet = 1f;
+	private float smoothX, smoothY, age, midX, midY, x0, y0, large, arc, way, far, quiet = 1f;
 
 	/// <summary>How far round, one way (radians, clockwise from above over 0), since it began.</summary>
 	public float Turned { get; private set; }
@@ -294,21 +300,28 @@ internal sealed class Circling
 		else if (!on)
 		{
 			on = true;
-			smoothX = midX = x;
-			smoothY = midY = y;
-			x0 = y0 = large = arc = way = 0f;
+			smoothX = x;
+			smoothY = y;
+			// (at first it is taken to go round the pot's middle)
+			midX = midY = 0f;
+			age = 0.3f;
+			x0 = x;
+			y0 = y;
+			large = x * x + y * y;
+			arc = way = 0f;
 		}
 		else
 		{
 			// (the hand's shaking makes a long way of a slow circle)
-			float k = 1f - MathF.Exp(-dt / 0.08f);
+			float k = 1f - MathF.Exp(-dt / 0.05f);
 			x = smoothX += (x - smoothX) * k;
 			y = smoothY += (y - smoothY) * k;
-			k = 1f - MathF.Exp(-dt);
+			age += dt;
+			k = MathF.Max(1f - MathF.Exp(-dt), dt / age);
 			midX += (x - midX) * k;
 			midY += (y - midY) * k;
 			float x1 = x - midX, y1 = y - midY, turn = y0 * x1 - x0 * y1, dx = x1 - x0, dy = y1 - y0;
-			float e = 1f - MathF.Exp(-dt / 0.5f);
+			float e = 1f - MathF.Exp(-dt / 0.35f);
 			large += (x1 * x1 + y1 * y1 - large) * e;
 			arc += (turn - arc) * e;
 			way += (MathF.Sqrt((x1 * x1 + y1 * y1) * (dx * dx + dy * dy)) - way) * e;
@@ -317,7 +330,7 @@ internal sealed class Circling
 			x0 = x1;
 			y0 = y1;
 		}
-		Speed += (q / dt - Speed) * (1f - MathF.Exp(-dt * 8f));
+		Speed += (q / dt - Speed) * (1f - MathF.Exp(-dt * 14f));
 		quiet = MathF.Abs(Speed) > Slow ? 0f : quiet + dt;
 		Turned += q;
 		if (Turned * far < 0f || MathF.Abs(Turned) > MathF.Abs(far))
@@ -359,9 +372,10 @@ internal sealed class ScoopRule
 		underAt = float.MinValue;
 	}
 
-	/// <summary>over: the bowl is over the soup; high: over its surface (metres); level: how far its hollow faces up (1: straight).
+	/// <summary>over: the bowl is over the soup; high: over its surface (metres); level: how far its hollow faces up (1: straight);
+	/// up, side: how fast it goes (metres a second). Only a real lift takes something: up and out of the soup, not sideways.
 	/// Catch comes again each frame until Got.</summary>
-	public Event Tick(bool over, float high, float level, bool stirs, float now, float dt)
+	public Event Tick(bool over, float high, float level, float up, float side, bool stirs, float now, float dt)
 	{
 		if (!Loaded)
 		{
@@ -384,7 +398,7 @@ internal sealed class ScoopRule
 				underAt = float.MinValue;
 				return Event.Missed;
 			}
-			return level > Level ? Event.Catch : Event.None;
+			return high > 0.01f && up > 0.1f && side < 0.6f && side < up * 1.5f && level > Level ? Event.Catch : Event.None;
 		}
 		if (over && high < -0.025f)
 		{

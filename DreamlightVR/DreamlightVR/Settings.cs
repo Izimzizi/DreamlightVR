@@ -64,7 +64,7 @@ public partial class Plugin
 	internal static ConfigEntry<bool> ControllerHints, WatchTimer, Tablet, HandPickup;
 	internal static ConfigEntry<float> PickupNearReach, PickupFarRange, PickupCone, PickupPullTime, PickupStowZone, PickupFlyBack, PickupHoldSide, PickupHoldUp, PickupHoldForward, PickupRing, PickupAmountGrowth;
 	internal static ConfigEntry<bool> HandCooking;
-	internal static ConfigEntry<float> PotZone, PotStirTurns, PotSpoonSize, PotSpoonLean, PotSpoonTurn, PotStirFollow, PotStirOut, PotScoopWithin, PotSlotsUp, PotItemSize, PotItemDeep, PotCardHigh, PotCardSway, PotCloudAmount, PotCloudParts, PotCloudBright, PotHover, PotMealDelay, PotCrateSide, PotCrateForward, PotCrateUp, PotCrateWide, PotCrateThick, PotLeaveAt, PotCrateItem, PotCrateEach, PotCratePush, PotCrateDamp, PotCrateSpeed, PotBookSize, PotBookSide, PotBookForward, PotBookUp, PotBookTilt, PotBookGlow, PotBookPer;
+	internal static ConfigEntry<float> PotZone, PotStirTurns, PotSpoonSize, PotSpoonLean, PotSpoonTurn, PotStirFollow, PotStirSwirl, PotFlickHelp, PotScoopWithin, PotSlotsUp, PotItemSize, PotItemDeep, PotCardHigh, PotCardSway, PotCloudAmount, PotCloudParts, PotCloudBright, PotHover, PotMealDelay, PotCrateSide, PotCrateForward, PotCrateUp, PotCrateWide, PotCrateThick, PotLeaveAt, PotCrateItem, PotCrateEach, PotCratePush, PotCrateDamp, PotCrateSpeed, PotBookSize, PotBookSide, PotBookForward, PotBookUp, PotBookTilt, PotBookGlow, PotBookPer;
 	internal static ConfigEntry<bool> PotCrateRoll, PotCrateFree, PotWalk, PotBook, PotAgain;
 	internal static ConfigEntry<string> PotItems, PotCrateLook;
 	internal static ConfigEntry<float> TabletWidth, TabletTilt3, TabletGripPalm2, TabletGripAlong2, TabletGripHeight, TabletGripTurn2, WatchSwipeStart, TabletButtonPictures, TabletGrabBelow, TabletGrabLeft, TabletGrabForward, TabletGrabSize;
@@ -449,12 +449,13 @@ public partial class Plugin
 		PickupAmountGrowth = ui.Number("PickupAmountGrowth", 1f, "How fast the amount grows as your hands pull a shelf's item apart, after the first few (0: 3 cm for each).");
 		HandCooking = ui.Flag("HandCooking", true, "Cook with your hands (first person): at a stove the pot is the menu. Drop ingredients from the crate or the backpack into it, stir with the spoon to cook, take the meal. Off: the game's cooking menu.");
 		PotZone = ui.Number("PotZone", 0.1f, "How far beside the pot's opening something dropped still falls in (metres).");
-		PotStirTurns = ui.Number("PotStirTurns", 2f, "How many times round the pot the spoon goes to start the cook.");
+		PotStirTurns = ui.Number("PotStirTurns", 2.5f, "How many times round the pot the spoon goes to start the cook.");
 		PotSpoonSize = ui.Number("PotSpoonSize", 0.38f, "The spoon's length (metres).");
 		PotSpoonLean = ui.Number("PotSpoonLean", 20f, "How far the spoon leans in the pot (degrees).");
 		PotSpoonTurn = ui.Number("PotSpoonTurn", 0f, "How far the spoon is turned round its handle where it stands (degrees; 0: its bowl faces the pot's middle).");
-		PotStirFollow = ui.Number("PotStirFollow", 1f, "How fast the ingredients go round after the spoon (1: at most half a turn a second).");
-		PotStirOut = ui.Number("PotStirOut", 2.2f, "How long the stirred ingredients take to the edge of the pot (seconds).");
+		PotStirFollow = ui.Number("PotStirFollow", 1f, "How fast the ingredients go round after the spoon (1: as fast as it, at most 1.2 turns a second).");
+		PotStirSwirl = ui.Number("PotStirSwirl", 1f, "How many turns of the spoon until the ingredients swirl round at the edge of the pot.");
+		PotFlickHelp = ui.Number("PotFlickHelp", 0.5f, "How much an ingredient flicked off the spoon is helped into the pot or the crate (0: not at all, 1: most).");
 		PotScoopWithin = ui.Number("PotScoopWithin", 0.09f, "How far beside the spoon's bowl an ingredient may float that it lifts out of the pot (metres).");
 		PotItems = ui.Choice("PotItems", "InPot", "The ingredients in the pot: InPot = they float in it, AbovePot = in slots over it.", "InPot", "AbovePot");
 		PotItemSize = ui.Number("PotItemSize", 0.1f, "How large an ingredient floating in the pot is (its longest side, metres; never so large that five don't fit).");

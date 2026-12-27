@@ -36,9 +36,9 @@ becomes that version's section, and the release notes on GitHub are taken from i
   (`[UI] PotCrateRoll`). Take them from the crate or the backpack and let go over the pot, or throw them in. What is in
   the pot floats in it: grip it to take it back out (`[UI] PotItems` AbovePot: slots over the pot). A card hanging over
   the pot shows the meal and the coal. Stir round and round with the spoon to cook: the
-  ingredients slowly drift to the edge and go round, and back to their places if you stop early (`[UI] PotStirFollow`,
-  `PotStirOut`, `PotSpoonTurn`). The spoon lifts them out too: hold it under one, lift, then take it off with the other hand or
-  tip it into the crate (`[UI] PotScoopWithin`). Then take
+  ingredients swirl along at the edge, and back to their places if you stop early (`[UI] PotStirFollow`, `PotStirSwirl`,
+  `PotSpoonTurn`). The spoon lifts them out too: then take one off it with the other hand, tip it into the crate, or flick
+  it there or back into the pot (`[UI] PotScoopWithin`, `PotFlickHelp`). Then take
   the meal, or leave it and it flies into the backpack. You walk and turn as usual meanwhile (`[UI] PotWalk`); more than
   2 m from the pot the cooking ends (`[UI] PotLeaveAt`). The crate looks for a free place beside the stove
   (`[UI] PotCrateFree`) and has three looks (`[UI] PotCrateLook`). `[UI] PotCloudAmount`, `PotCloudParts`,

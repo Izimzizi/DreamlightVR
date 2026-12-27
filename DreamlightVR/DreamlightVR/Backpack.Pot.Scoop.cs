@@ -3,11 +3,11 @@ using UnityEngine;
 
 namespace DreamlightVR;
 
-// The spoon takes something out of the pot: with its bowl held still under the soup what floats nearest is drawn over it
-// (a ring shows which), and it lies in it as the bowl comes up with its hollow upwards (ScoopRule, PotStir.cs). Up to 10 cm
-// over the soup it is still in the pot, dipped back in it floats again. Beyond that it is out, as if a hand had taken it out:
-// the other hand takes it off the spoon, or the spoon is tipped over the crate, the pot, or anywhere (it flies back). Let go of
-// the spoon and it goes back into the pot.
+// The spoon takes something out of the pot: lifted out of the soup with its hollow upwards, what floats nearest lies in it
+// (ScoopRule, PotStir.cs); under the soup it only pushes them about. Up to 10 cm over the soup it is still in the pot, dipped
+// back in it floats again. Beyond that it is out, as if a hand had taken it out: the other hand takes it off the spoon, or the
+// spoon is tipped over the crate, the pot, or anywhere (it flies back), or flicked (Flick.cs). Let go of the spoon and it goes
+// back into the pot.
 //
 // Only what has a place in the crate is scooped (that is where it goes). A part of the pot of its own: failing, the spoon only
 // stirs.
@@ -29,8 +29,11 @@ internal static partial class Backpack
 	// under the soup: what would come up with it; where the bowl is (real metres from the soup's middle) and how fast it moves
 	private static PotSpot scoopNear;
 	private static Vector2 scoopAt;
-	private static float scoopSpeed, scoopLevel, scoopGotAt;
-	private static bool ScoopSlow => scoopSpeed < 0.35f;
+	private static float scoopLevel, scoopGotAt;
+	// how fast the bowl goes, and round the hand (real metres a second)
+	private static readonly Flick flick = new Flick();
+	private static Vector3 scoopWas, scoopHandWas, scoopV, scoopWhip;
+	private static bool scoopMoves;
 
 	private static void ScoopTick()
 	{
@@ -42,7 +45,8 @@ internal static partial class Backpack
 		if (!Floats || spoonHand < 0 || Gone(spoon) || Cooking)
 		{
 			scoopNear = null;
-			scoopSpeed = 1f;
+			scoopMoves = false;
+			flick.Reset();
 			PathEnd();
 			ScoopBack();
 			return;
@@ -51,14 +55,28 @@ internal static partial class Backpack
 		SpoonInHand(h, out Vector3 tip, out Quaternion turn);
 		Vector3 bowl = tip + turn * (Vector3.up * BowlAt - spoonHollow * BowlDeep) * (spoonLength * s), off = (bowl - soupAt) / s;
 		float dt = Mathf.Max(1e-4f, Time.unscaledDeltaTime);
-		var flat = new Vector2(off.x, off.z);
-		scoopSpeed += (Mathf.Min(3f, (flat - scoopAt).magnitude / dt) - scoopSpeed) * Mathf.Min(1f, dt * 10f);
-		scoopAt = flat;
+		scoopAt = new Vector2(off.x, off.z);
+		Vector3 hand = HandT(h).position / s, from = bowl / s;
+		float k = 1f - Mathf.Exp(-dt / 0.025f);
+		scoopV = scoopMoves ? Vector3.Lerp(scoopV, (from - scoopWas) / dt, k) : Vector3.zero;
+		scoopWhip = scoopMoves ? Vector3.Lerp(scoopWhip, (from - hand - (scoopWas - scoopHandWas)) / dt, k) : Vector3.zero;
+		scoopWas = from;
+		scoopHandWas = hand;
+		scoopMoves = true;
 		scoopLevel = (turn * spoonHollow).y;
 		bool over = Flat(off) < soupWide * 1.1f;
-		scoopNear = over && !scoop.Loaded && !potStir.Round && CrateReady && off.y < 0.03f ? ScoopFind() : null;
-		ScoopRule.Event what = scoop.Tick(over, off.y, scoopLevel, potStir.Round, Time.unscaledTime, dt);
+		scoopNear = over && !scoop.Loaded && !potStir.Round && CrateReady ? ScoopFind() : null;
+		ScoopRule.Event what = scoop.Tick(over, off.y, scoopLevel, scoopV.y, new Vector2(scoopV.x, scoopV.z).magnitude, potStir.Round, Time.unscaledTime, dt);
 		PathNote(off, turn, what);
+		if (!scoop.Away)
+		{
+			flick.Reset();
+		}
+		else if (flick.Tick(scoopV, scoopWhip.magnitude, Vector3.Dot(scoopV, turn * spoonHollow), dt, out Vector3 thrown))
+		{
+			ScoopFlick(h, thrown);
+			return;
+		}
 		switch (what)
 		{
 			case ScoopRule.Event.Catch:
@@ -89,6 +107,82 @@ internal static partial class Backpack
 				CrateLeave(h, g, slide * 0.25f);
 				break;
 		}
+	}
+
+	// off the spoon at that speed: into the pot or the crate, bent a little towards it; else it flies back once it is seen to miss
+	private static void ScoopFlick(Hand h, Vector3 v)
+	{
+		CrateHold g = scoopHold;
+		float s = VRRig.S, help = Mathf.Clamp01(Plugin.PotFlickHelp.Value), best = float.MaxValue;
+		Vector3 at = g.T.position, pot = PotCentre, go = v;
+		pot.y += potStall.CookingDragAndDropSettings.inOffset;
+		ScoopLost();
+		string where = "misses";
+		float time = 0.6f;
+		Vector3 w = v;
+		if (potIn.Count + potDrops.Count < PotMost && CrateLeft(g.Of.Id) > 0 && Flick.Aim((at - pot) / s, ref w, potStall.CookingDragAndDropSettings.inRadius / s, help, out float miss, out float t))
+		{
+			best = miss;
+			go = w;
+			time = t;
+			where = "into the pot";
+		}
+		foreach (CrateBox b in crateBoxes)
+		{
+			w = v;
+			if (RollOn && Flick.Aim((at - crateRoot.TransformPoint(new Vector3(b.Rim.x, 0f, b.Rim.z))) / s, ref w, Mathf.Min(b.W, b.D) * 0.5f, help, out miss, out t) && miss < best)
+			{
+				best = miss;
+				go = w;
+				time = t;
+				where = "into the crate";
+			}
+		}
+		Plugin.L.LogInfo("Cooking: flicked " + NameOf(g.Of.Id) + " off the spoon at " + v.magnitude.ToString("F1") + " m/s, up " + v.y.ToString("F1") + ": " + where + (where == "misses" ? "" : ", bent by " + (go - v).magnitude.ToString("F1") + " m/s") + ", " + time.ToString("F2") + " s");
+		Controls.Haptic(h, 0.4f, 0.03f);
+		if (where == "into the pot")
+		{
+			CrateLeave(h, g, go, true, time);
+			return;
+		}
+		RollHandOff(h);
+		g.From = at;
+		g.FromTurn = g.T.rotation;
+		g.Fly = go;
+		g.FlyTime = time;
+		g.FlyIn = where == "into the crate";
+		g.BackAt = Time.unscaledTime;
+		crateBack.Add(g);
+		CrateCount();
+	}
+
+	// flying off the spoon; false: it isn't, or no more
+	private static bool ScoopFlies(CrateHold g)
+	{
+		if (g.FlyTime <= 0f)
+		{
+			return false;
+		}
+		float s = VRRig.S, t = Time.unscaledTime - g.BackAt;
+		if (t < g.FlyTime)
+		{
+			g.T.localScale = Vector3.one * (s * g.Small);
+			g.T.SetPositionAndRotation(g.From + (g.Fly * t + Vector3.down * (4.905f * t * t)) * s, Quaternion.AngleAxis(t * 300f, Vector3.Cross(Vector3.up, g.Fly)) * g.FromTurn);
+			return true;
+		}
+		t = g.FlyTime;
+		g.FlyTime = 0f;
+		if (g.FlyIn)
+		{
+			crateBack.Remove(g);
+			g.T.position = g.From + (g.Fly * t + Vector3.down * (4.905f * t * t)) * s;
+			CrateLand(g, Quaternion.Inverse(crateRoot.rotation) * Vector3.ClampMagnitude(g.Fly + Vector3.down * (9.81f * t), 1.5f));
+			return true;
+		}
+		g.From = g.T.position;
+		g.FromTurn = g.T.rotation;
+		g.BackAt = Time.unscaledTime;
+		return false;
 	}
 
 	// from the bowl to its edge

@@ -60,6 +60,10 @@ internal static partial class Backpack
 		public Quaternion FromTurn;
 		// Small: off the spoon, as large as it floated; it grows in the crate
 		public float At, BackAt = -1f, Grow = 1f, Small = 1f;
+		// flicked off the spoon: how fast (real metres a second), how long, and whether it ends in the crate
+		public Vector3 Fly;
+		public float FlyTime;
+		public bool FlyIn;
 		// let go while the VR settings were open: not into the pot
 		public bool Paused;
 	}
@@ -877,12 +881,12 @@ internal static partial class Backpack
 	}
 
 	// out of a hand or off the spoon, at that speed (real metres): into the pot (inPot: from wherever it is), the crate, or back
-	private static void CrateLeave(Hand h, CrateHold g, Vector3 v, bool inPot = false)
+	private static void CrateLeave(Hand h, CrateHold g, Vector3 v, bool inPot = false, float inTime = 0.45f)
 	{
 		CrateCount();
 		RollHandOff(h);
 		string how = "back to the crate";
-		float time = 0.45f;
+		float time = inTime;
 		if (!g.Paused && !Gone(g.T) && (inPot || PotCatches(g.T.position, v, out time)))
 		{
 			bool room = potIn.Count + potDrops.Count < PotMost;
@@ -1007,13 +1011,17 @@ internal static partial class Backpack
 				break;
 			}
 			CrateHold g = crateBack[i];
-			float t = Mathf.Clamp01((Time.unscaledTime - g.BackAt) / Mathf.Max(0.05f, Plugin.PickupFlyBack.Value));
 			if (Gone(g.T))
 			{
 				crateBack.RemoveAt(i);
 				CrateCount();
 				continue;
 			}
+			if (ScoopFlies(g))
+			{
+				continue;
+			}
+			float t = Mathf.Clamp01((Time.unscaledTime - g.BackAt) / Mathf.Max(0.05f, Plugin.PickupFlyBack.Value));
 			// rolling: to just over the rim, from where it falls in
 			Vector3 to = crateAs.Roll ? new Vector3(g.Of.Home.x, crateItemSize * 0.6f, g.Of.Home.z) : g.Of.Home;
 			float e = t * t * (3f - 2f * t);

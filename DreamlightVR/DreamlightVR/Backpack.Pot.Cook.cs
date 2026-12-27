@@ -85,7 +85,7 @@ internal static partial class Backpack
 		Vector3 c = PotCentre;
 		var d = potStall.CookingDragAndDropSettings;
 		// stirring: the bowl inside the pot's opening and in the soup, going round
-		bool dips = Flat(at - c) < d.inRadius * 1.2f && at.y < c.y + 0.02f * VRRig.S && at.y > c.y - 0.4f * VRRig.S;
+		bool dips = Flat(at - c) < d.inRadius * (spoonIn ? 1.6f : 1.2f) && at.y < c.y + (spoonIn ? 0.06f : 0.02f) * VRRig.S && at.y > c.y - 0.4f * VRRig.S;
 		// (not with something lying on it)
 		dips &= !scoop.Loaded;
 		if (dips != spoonIn)
