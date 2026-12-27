@@ -1145,18 +1145,29 @@ internal static partial class Backpack
 	private static bool TakeOut(int id)
 	{
 		SelectedIngredientItem button = null;
+		int leaving = 0;
 		foreach (SelectedIngredientItem x in pot._mcCookingStation._selectedIngredientsContent.GetComponentsInChildren<SelectedIngredientItem>(true))
 		{
-			if (x != null && x.Item.ItemID == id)
+			if (x == null || x.Item.ItemID != id)
 			{
-				button = x;
-				break;
+				continue;
+			}
+			if (x.OnRemove == null)
+			{
+				// (one taken out a moment ago is still shrinking away there: it does nothing any more. The game finds what to take
+				// out by the button's place in the row, so that one goes to its end)
+				leaving++;
+				x.transform.SetAsLastSibling();
+			}
+			else
+			{
+				button ??= x;
 			}
 		}
 		int before = potStall.selectedIngredients.Count;
 		button?.OnRemoveClickHandler();
 		bool out1 = potStall.selectedIngredients.Count < before;
-		Plugin.L.LogInfo("Cooking: take " + NameOf(id) + " out: " + (button == null ? "the flat menu has no button for it" : out1 ? "out" : "the game kept it"));
+		Plugin.L.LogInfo("Cooking: take " + NameOf(id) + " out: " + (button == null ? "the flat menu has no button for it" : out1 ? "out" : "the game kept it") + (leaving > 0 ? ", " + leaving + " of it still leaving the row" : ""));
 		return out1;
 	}
 
