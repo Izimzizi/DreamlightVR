@@ -277,6 +277,7 @@ internal static partial class Backpack
 		cookAt = Time.unscaledTime;
 		cookLeft = false;
 		cookBackAt = -1f;
+		sceneLeftOut = false;
 		Controls.Haptic(h, 0.7f, 0.12f);
 		SkipOn();
 		Plugin.L.LogInfo("Cooking: start: " + potIn.Count + " in the pot -> " + NameOf(cookMeal) + (cookKnown ? "" : " (a new recipe)") + ", " + cookHad + " in the bag before");
@@ -384,14 +385,15 @@ internal static partial class Backpack
 			skipBackAt = Time.unscaledTime + 1.5f;
 			potCardAt = 0f;
 			AgainCooked();
-			Plugin.L.LogInfo("Cooking: cooked " + n + " x " + NameOf(cookMeal) + ", " + since.ToString("F2") + " s after the start" + (cookKnown ? "" : ", a new recipe: the game's own scene and pop-up"));
+			Plugin.L.LogInfo("Cooking: cooked " + n + " x " + NameOf(cookMeal) + ", " + since.ToString("F2") + " s after the start" + (cookKnown ? "" : ", a new recipe"));
 			// (one still waiting from the cook before goes into the bag)
 			MealHome();
 			mealId = cookMeal;
 			mealPrefab = cookPrefab;
 			mealSlot = -1;
 			mealAt = -1f;
-			// (a new recipe: once the game's scene and pop-up, about a second after the start, are over)
+			// (a new recipe: once the game's scene and pop-up, about a second after the start, are over, if they come: MealTick)
+			mealNew = !cookKnown;
 			mealWait = Time.unscaledTime + (cookKnown ? 0.3f : 2f);
 			mealSpot = potStall.EndFlowMealPosition;
 			string text = cookName + (cookStars > 0 ? "\n" + cookStars + (cookStars == 1 ? " star" : " stars") : "") + (cookKnown ? "" : "\nNew recipe");
@@ -413,12 +415,20 @@ internal static partial class Backpack
 	// ---- the meal
 
 	private static float mealWait = -1f;
+	// cooked for the first time: it stays a little longer
+	private static bool mealNew;
+	private const float MealNewStay = 3f;
+	private static float MealStay => Plugin.PotMealDelay.Value + (mealNew ? MealNewStay : 0f);
 	private static Transform mealSpot;
 	private static string mealNote;
 
 	private static void MealTick()
 	{
 		float now = Time.unscaledTime;
+		if (mealNew && sceneLeftOut && mealWait > now + 0.3f)
+		{
+			mealWait = now + 0.3f;
+		}
 		if (mealWait > 0f && now >= mealWait && PotActive)
 		{
 			GameObject prefab = PotPrefab(mealPrefab, out bool ready);
@@ -446,7 +456,11 @@ internal static partial class Backpack
 			}
 			MakeMeal(prefab);
 			mealAt = now;
-			Plugin.L.LogInfo("Cooking: the meal " + NameOf(mealId) + " of slot " + mealSlot + " comes out of the pot at " + mealFrom.ToString("F2") + ", " + mealTall.ToString("F2") + " m high, into the bag in " + Plugin.PotMealDelay.Value.ToString("F1") + " s");
+			if (mealNew && sceneLeftOut)
+			{
+				TuneOn();
+			}
+			Plugin.L.LogInfo("Cooking: the meal " + NameOf(mealId) + " of slot " + mealSlot + " comes out of the pot at " + mealFrom.ToString("F2") + ", " + mealTall.ToString("F2") + " m high, into the bag in " + MealStay.ToString("F1") + " s");
 		}
 		if (Gone(meal))
 		{
@@ -484,7 +498,7 @@ internal static partial class Backpack
 			return;
 		}
 		MealFloat(now - mealAt);
-		if (now - mealAt > MealRise + Plugin.PotMealDelay.Value)
+		if (now - mealAt > MealRise + MealStay)
 		{
 			Plugin.L.LogInfo("Cooking: the meal flies into the bag");
 			MealHome();

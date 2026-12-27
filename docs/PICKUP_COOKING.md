@@ -54,7 +54,8 @@ it came from.
   one that can be lifted out and dipped in again.
 - Result: the game puts the meal in the bag the moment cooking ends. The meal appears on the station as a 3D
   object; taken, it is a normal held bag item; left alone, it flies into the bag after a few seconds. Stars and
-  "new recipe" come as a notice. The game's camera scene is skipped, except for a new recipe.
+  "new recipe" come as a notice. The game's camera scene is skipped, for a new recipe
+  too **(decided)**.
 - The crate and the cook book float beside the stove, each on one big soft purple cloud of our own **(decided)**; they stay at their place.
 - Cook book **(decided)**: a real book with pages that turn. A list of known recipes; a touch on
   one turns to its own page, which shows what goes in and has a button that fills the pot. No held touches.
@@ -141,6 +142,8 @@ Read in `.decomp/`. Everything here is proven from the code unless it is in the 
 - A full bag: the call goes through `InventoryFullInterceptor`, which opens `InventoryFullMenu`, takes its answer and
   sends the same call again. The meal comes after that.
 - The game's "skip cooking result" setting has no effect on a new recipe: its scene and pop-up always show.
+- The recipe is learned with the answer to the cook (`CookWithIngredients.Response.ApplyThis` → `Cookbook.UnlockRecipe`).
+  The scene and `NewRecipePopup` only show; the window also sets `CookingMenu.PreSelectedRecipeItemData` when it closes.
 
 **What holds you at a stove**
 
@@ -337,8 +340,13 @@ HandPickup`, on by default. First person only, and not while mounted or in a men
   bag's menu closes, the meal is waited for 5 s.
 - The meal rises out of the middle of the soup with the game's splash and floats over the pot at its real size (`PotMealHigh`),
   not at `EndFlowMealPosition`: that is inside the pot, which stays on the stove here. The card moves up over it, the resting
-  spoon is out of the way meanwhile, and it goes as soon as the next ingredients are on their way. A new recipe has the game's
-  own scene first. It is our own model; it is in the bag already; taking it holds that bag item.
+  spoon is out of the way meanwhile, and it goes as soon as the next ingredients are on their way. It is our own model; it is in the bag already; taking it holds that bag item.
+- New recipe (`Backpack.Pot.New.cs`): `ResultAnimation` is hooked by its address (its token argument is a struct, which
+  Harmony breaks); at our pot it returns a finished task. The meal then comes as for a known recipe, 3 s longer, with "New
+  recipe" and the stars on the card and the scene's music (`_mCookingMealRating`, `_mCookingSuccess`; at the end
+  `_mCookingDone`). No hook, another stall or another meal: the game's scene runs, and the pot is back after it.
+- Back at the pot from a menu of the game (that scene, a full bag): a B pressed within 0.8 s is the one that closed it and
+  doesn't end the cooking.
 - The spoon, card, crate, clouds and floating items are guarded one by one: one that fails is left out or gets its simpler
   form. Without the spoon, or if nothing is put in its place within a second, the flat menu comes. `HandCooking` off
   brings it too, also in the middle of a visit. There is no button for it.

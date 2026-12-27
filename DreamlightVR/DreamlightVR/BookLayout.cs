@@ -456,11 +456,24 @@ internal sealed class BookLayout
 		Text(text, x + pic, y, w, h, size, bold, -1, c, true);
 	}
 
-	public void CardDone(string name, string icon, bool there, bool again)
+	/// <summary>stars: of a meal cooked for the first time, else -1.</summary>
+	public void CardDone(string name, string icon, bool there, bool again, int stars = -1)
 	{
 		Card();
-		Framed(icon, 190f, 40f, 180f);
-		float y = 232f + Text(name, 46f, 232f, 468f, 104f, 44f, true, 0, Ink) + 4f;
+		float y;
+		if (stars < 0)
+		{
+			Framed(icon, 190f, 40f, 180f);
+			y = 232f + Text(name, 46f, 232f, 468f, 104f, 44f, true, 0, Ink) + 4f;
+		}
+		else
+		{
+			Text("New recipe", 46f, 30f, 468f, 44f, 36f, true, 0, Ink2);
+			Framed(icon, 205f, 82f, 150f);
+			y = 240f + Text(name, 46f, 240f, 468f, 92f, 40f, true, 0, Ink) + 2f;
+			Stars(stars, 280f - StarsWide(stars, 34f) * 0.5f, y, 34f);
+			y += stars > 0 ? 38f : 0f;
+		}
 		Text(there ? "Take your meal" : "is in your bag", 46f, y, 468f, 44f, 34f, false, 0, Ink2);
 		if (again)
 		{

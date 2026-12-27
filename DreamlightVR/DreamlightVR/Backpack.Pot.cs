@@ -95,6 +95,9 @@ internal static partial class Backpack
 	private static Vector3 potWay;
 	private static bool potTurned;
 	private static float potBackAt = -1f;
+	// when a menu of the game that was over the pot closed
+	private static float potCameBack = -10f;
+	private static bool potUnder;
 
 	// the spoon
 	private static Transform spoon;
@@ -149,7 +152,9 @@ internal static partial class Backpack
 		catch (Exception ex)
 		{
 			Plugin.L.LogWarning("Cooking: the patches are not installed, the flat menu stays: " + ex.Message);
+			return;
 		}
+		HookScene();
 	}
 
 	private static void PotPushPost(CookingMenu __instance)
@@ -420,9 +425,11 @@ internal static partial class Backpack
 		potBroken.Clear();
 		potTurned = false;
 		potBackAt = -1f;
+		potUnder = sceneLeftOut = false;
 		cookAt = -1f;
 		WalkReset();
 		MealHome();
+		TuneOff();
 	}
 
 	private static void Destroy(Transform t)
@@ -495,6 +502,7 @@ internal static partial class Backpack
 		WalkTick();
 		if (pot == null && meal == null)
 		{
+			TuneOff();
 			FreeLoads();
 			return;
 		}
@@ -506,6 +514,7 @@ internal static partial class Backpack
 				PotEnd();
 			}
 			MealTick();
+			NewTick();
 			if (pot == null || potFlat)
 			{
 				return;
@@ -528,7 +537,15 @@ internal static partial class Backpack
 				BookHide();
 				spoonHand = -1;
 				cookLeft |= Cooking;
+				potUnder = true;
+				potBackAt = -1f;
 				return;
+			}
+			if (potUnder)
+			{
+				potUnder = false;
+				potCameBack = Time.unscaledTime;
+				Plugin.L.LogInfo("Cooking: back at the pot, the game's other menu closed");
 			}
 			pot.transform.localScale = Vector3.zero;
 			if (Time.unscaledTime >= potHideAt)
@@ -1249,7 +1266,8 @@ internal static partial class Backpack
 	// shows; if nothing has happened half a second later, its own exit is called
 	private static void BackTick()
 	{
-		if (Controls.Pressed(Hand.Main, Btn.Secondary) && !Cooking)
+		// (the press that closes a menu over the pot is still going down when the pot is back: it isn't meant for the cooking)
+		if (Controls.Pressed(Hand.Main, Btn.Secondary) && !Cooking && Time.unscaledTime - potCameBack > 0.8f)
 		{
 			potBackAt = potIn.Count == 0 ? Time.unscaledTime + 0.5f : -1f;
 		}

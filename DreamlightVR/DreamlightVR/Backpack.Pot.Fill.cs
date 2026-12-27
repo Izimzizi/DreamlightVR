@@ -64,6 +64,9 @@ internal static partial class Backpack
 	// the last meal's ingredients
 	private static List<int> cookIds, againIds;
 	private static string cookIcon, againName, againIcon;
+	// it was cooked for the first time; its stars
+	private static bool againNew;
+	private static int againStars;
 	private static bool againEmpty, againShown;
 	private static float againLookAt;
 
@@ -423,6 +426,8 @@ internal static partial class Backpack
 		againIds = cookIds;
 		againName = cookName;
 		againIcon = cookIcon;
+		againNew = !cookKnown;
+		againStars = cookStars;
 		againEmpty = againShown = false;
 		againLookAt = 0f;
 		cookIds = null;
