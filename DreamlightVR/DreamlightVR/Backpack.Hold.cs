@@ -477,7 +477,7 @@ internal static partial class Backpack
 		if (Stirs(h) && Tablet.ToBone(bone, out Matrix4x4 to))
 		{
 			at = to.MultiplyPoint3x4(FistSpot0(h));
-			dir = to.MultiplyVector(spoonAxis).normalized;
+			dir = to.MultiplyVector(spoon.rotation * spoonAlong).normalized;
 			radius = 2f * FingerPad * VRRig.S;
 			return true;
 		}

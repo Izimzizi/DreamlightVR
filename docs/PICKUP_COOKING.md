@@ -356,14 +356,22 @@ HandPickup`, on by default. First person only, and not while mounted or in a men
 - Moved by our own code, not physics, as five discs need no more: they keep off each other, the wall and the spoon; a
   spring moves them up and down. First error: fixed places. Second: the slots for that visit.
 - Dropped in, one changes to its size there, dips and comes up. Cooking, all sink; a refused cook brings them back up.
-- Stirring (`PotStir.cs`, plain numbers): once the spoon has gone round by about 40 degrees within 0.8 s, all glide out to the wall in
-  0.6 s, evenly spread with the spoon in a gap of its own, and go round with it. Out of the soup or slower than 30 degrees a second for 0.4 s, or
-  the spoon let go: it has stopped, they roll out and are back at their places in 1 to 1.3 s, and the stirring counts from 0 again.
-  Poking or creeping round only pushes them aside. Nothing else shows how far the stirring is.
-- The spoon takes them out (`Backpack.Pot.Scoop.cs`; rules in `ScoopRule`): its bowl comes up through the soup with the hollow at least
-  25 degrees up from sideways, and the nearest within `PotScoopWithin` lies in it. In the pot up to 10 cm over the soup; beyond, it is
-  taken out as by a hand. Tipped 50 degrees from its most level, it falls: into the crate, the pot, or it flies back. The
-  other hand can take it. The spoon let go: back into the pot. Only what has a place in the crate is scooped.
+- What counts as stirring (`Circling`, `PotStir.cs`): the bowl going round the middle of its own way, wherever in the pot. Its
+  way over half a second must be round, not flat (the area it sweeps against its length), and at least about 1.5 cm across.
+  Turning back by 60 degrees or pausing 0.4 s starts the count again. To and fro, arcs, figures of eight and poking never add
+  up to it. The cook's count (`PotStirTurns`) is the same number.
+- From three quarters of a turn on, what floats drifts to the wall within `PotStirOut` (2.2 s) and slowly begins to go round,
+  no faster than the spoon and half a turn a second (`PotStirFollow`). Where the spoon passes, it presses them under a little.
+  Stopped, or the spoon let go, they drift back to their places in 1.8 to 2.6 s and the count begins at 0.
+- The spoon takes them out (`Backpack.Pot.Scoop.cs`; rules in `ScoopRule`): held slowly under the soup, the nearest within
+  `PotScoopWithin` isn't pushed off but drawn over its bowl, with a ring and a tick. It lies in the bowl once that comes up with the
+  hollow at least 17 degrees up from sideways. In the pot up to 10 cm over the soup; beyond, it is out as if taken by
+  hand. It falls off when the hollow is under 7 degrees for a quarter of a second: over the crate or the pot into it, else it
+  flies back. The other hand can take it. The spoon let go: back into the pot. Only what has a place in the crate is scooped.
+- The spoon's handle is bent, up to 2.7 cm beside its straight line. The hand grips the drawn handle (`SpoonLine`, read from
+  the mesh). At rest its hollow faces the pot's middle, so that it faces up with the handle lowered; `PotSpoonTurn` turns it.
+- While the spoon is held, its way goes to `BepInEx/dreamlightvr_spoon_record.txt` (`Backpack.Pot.Path.cs`), for tuning; it is
+  removed once that is done.
 - The hand takes what is nearest: an item's surface or the spoon's handle (from 13 cm above its bowl).
 
 ### The crate

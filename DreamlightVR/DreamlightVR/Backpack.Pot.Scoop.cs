@@ -3,10 +3,11 @@ using UnityEngine;
 
 namespace DreamlightVR;
 
-// The spoon takes something out of the pot: its bowl comes up from under the soup, roughly level, and what floats nearest lies
-// in it (ScoopRule, PotStir.cs). Up to 10 cm over the soup it is still in the pot, dipped back in it floats again. Beyond that
-// it is out, as if a hand had taken it out: the other hand takes it off the spoon, or the spoon is tipped over the crate, the
-// pot, or anywhere (it flies back). Let go of the spoon and it goes back into the pot.
+// The spoon takes something out of the pot: with its bowl held still under the soup what floats nearest is drawn over it
+// (a ring shows which), and it lies in it as the bowl comes up with its hollow upwards (ScoopRule, PotStir.cs). Up to 10 cm
+// over the soup it is still in the pot, dipped back in it floats again. Beyond that it is out, as if a hand had taken it out:
+// the other hand takes it off the spoon, or the spoon is tipped over the crate, the pot, or anywhere (it flies back). Let go of
+// the spoon and it goes back into the pot.
 //
 // Only what has a place in the crate is scooped (that is where it goes). A part of the pot of its own: failing, the spoon only
 // stirs.
@@ -25,6 +26,12 @@ internal static partial class Backpack
 	// smaller in the pot than in the crate: they grow once they have landed
 	private static readonly List<(Transform T, float From, float At)> scoopGrows = new List<(Transform, float, float)>();
 
+	// under the soup: what would come up with it; where the bowl is (real metres from the soup's middle) and how fast it moves
+	private static PotSpot scoopNear;
+	private static Vector2 scoopAt;
+	private static float scoopSpeed, scoopLevel, scoopGotAt;
+	private static bool ScoopSlow => scoopSpeed < 0.35f;
+
 	private static void ScoopTick()
 	{
 		float s = VRRig.S;
@@ -34,17 +41,36 @@ internal static partial class Backpack
 		}
 		if (!Floats || spoonHand < 0 || Gone(spoon) || Cooking)
 		{
+			scoopNear = null;
+			scoopSpeed = 1f;
+			PathEnd();
 			ScoopBack();
 			return;
 		}
 		Hand h = (Hand)spoonHand;
 		SpoonInHand(h, out Vector3 tip, out Quaternion turn);
 		Vector3 bowl = tip + turn * (Vector3.up * BowlAt - spoonHollow * BowlDeep) * (spoonLength * s), off = (bowl - soupAt) / s;
-		float level = (turn * spoonHollow).y;
-		switch (scoop.Tick(Flat(off) < soupWide * 1.1f, off.y, level, potStir.Round, Time.unscaledTime))
+		float dt = Mathf.Max(1e-4f, Time.unscaledDeltaTime);
+		var flat = new Vector2(off.x, off.z);
+		scoopSpeed += (Mathf.Min(3f, (flat - scoopAt).magnitude / dt) - scoopSpeed) * Mathf.Min(1f, dt * 10f);
+		scoopAt = flat;
+		scoopLevel = (turn * spoonHollow).y;
+		bool over = Flat(off) < soupWide * 1.1f;
+		scoopNear = over && !scoop.Loaded && !potStir.Round && CrateReady && off.y < 0.03f ? ScoopFind() : null;
+		ScoopRule.Event what = scoop.Tick(over, off.y, scoopLevel, potStir.Round, Time.unscaledTime, dt);
+		PathNote(off, turn, what);
+		switch (what)
 		{
 			case ScoopRule.Event.Catch:
-				ScoopCatch(h, off, level, turn);
+				ScoopCatch(h, turn);
+				break;
+			case ScoopRule.Event.Missed:
+				if (potSpots.Count > 0)
+				{
+					float least = float.MaxValue;
+					potSpots.ForEach(x => least = Mathf.Min(least, ScoopGap(x)));
+					Plugin.L.LogInfo("Cooking: the spoon came up empty: the nearest " + least.ToString("F2") + " m beside its bowl, level " + scoopLevel.ToString("F2"));
+				}
 				break;
 			case ScoopRule.Event.Left:
 				ScoopOut(h);
@@ -65,32 +91,40 @@ internal static partial class Backpack
 		}
 	}
 
-	private static void ScoopCatch(Hand h, Vector3 at, float level, Quaternion turn)
+	// from the bowl to its edge
+	private static float ScoopGap(PotSpot x) => Mathf.Max(0f, (x.P - scoopAt).magnitude - x.R * 0.7f);
+
+	private static PotSpot ScoopFind()
 	{
-		if (!CrateReady)
-		{
-			return;
-		}
 		PotSpot best = null;
 		float near = Mathf.Clamp(Plugin.PotScoopWithin.Value, 0.01f, 0.3f);
 		foreach (PotSpot x in potSpots)
 		{
-			float d = (x.P - new Vector2(at.x, at.z)).magnitude;
+			// (the one it has already, unless another is clearly nearer)
+			float d = ScoopGap(x) + (x.P - scoopAt).magnitude * 0.01f - (x == scoopNear ? 0.02f : 0f);
 			if (d < near && !Gone(x.T) && crate.Exists(c => c.Id == x.Id))
 			{
 				near = d;
 				best = x;
 			}
 		}
-		if (best == null)
+		return best;
+	}
+
+	private static void ScoopCatch(Hand h, Quaternion turn)
+	{
+		PotSpot x = scoopNear;
+		if (x == null)
 		{
 			return;
 		}
-		scoop.Got(level);
-		scoopSpot = best;
-		scoopTurn = Quaternion.Inverse(turn) * best.T.rotation;
+		Plugin.L.LogInfo("Cooking: the spoon lifts " + NameOf(x.Id) + ", " + ScoopGap(x).ToString("F2") + " m beside its bowl, level " + scoopLevel.ToString("F2"));
+		scoop.Got();
+		scoopGotAt = Time.unscaledTime;
+		scoopSpot = x;
+		scoopNear = null;
+		scoopTurn = Quaternion.Inverse(turn) * x.T.rotation;
 		Controls.Haptic(h, 0.35f, 0.03f);
-		Plugin.L.LogInfo("Cooking: the spoon lifts " + NameOf(best.Id) + ", " + near.ToString("F2") + " m beside its bowl, level " + level.ToString("F2"));
 	}
 
 	// still in the pot: it floats again, from where it is
@@ -190,7 +224,7 @@ internal static partial class Backpack
 	private static void ScoopLost()
 	{
 		scoop.Empty();
-		scoopSpot = null;
+		scoopSpot = scoopNear = null;
 		scoopHold = null;
 	}
 
@@ -226,7 +260,7 @@ internal static partial class Backpack
 		{
 			return;
 		}
-		float s = VRRig.S, k = 1f - Mathf.Exp(-30f * Mathf.Min(Time.unscaledDeltaTime, 0.05f));
+		float s = VRRig.S, k = 1f - Mathf.Exp(-Mathf.Lerp(8f, 40f, (Time.unscaledTime - scoopGotAt) / 0.4f) * Mathf.Min(Time.unscaledDeltaTime, 0.05f));
 		Vector3 to = spoon.position + spoon.rotation * (Vector3.up * (BowlAt * spoonLength) + spoonHollow * (scoopSpot.High * 0.45f - BowlDeep * spoonLength)) * s;
 		scoopSpot.T.SetPositionAndRotation(Vector3.Lerp(scoopSpot.T.position, to, k), Quaternion.Slerp(scoopSpot.T.rotation, spoon.rotation * scoopTurn, k));
 		scoopSpot.T.localScale = Vector3.one * (scoopHold != null ? s * scoopHold.Small : s);

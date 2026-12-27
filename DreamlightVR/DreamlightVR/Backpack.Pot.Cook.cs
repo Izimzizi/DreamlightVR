@@ -19,6 +19,46 @@ internal static partial class Backpack
 		return Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg;
 	}
 
+	// The spoon's handle is bent: how far its middle lies beside the straight line through the spoon, from 0.35 of the way up every
+	// 0.05, sideways and towards the side the hollow is on; in its lengths, read from the game's mesh
+	private static readonly float[] bentSide = { -0.0316f, -0.0438f, -0.0500f, -0.0318f, -0.0134f, -0.0132f, -0.0204f, -0.0284f, -0.0317f, -0.0247f, -0.0146f, -0.0038f, 0.0065f };
+	private static readonly float[] bentDeep = { -0.0280f, 0.0094f, 0.0385f, 0.0379f, 0.0371f, 0.0157f, -0.0155f, -0.0477f, -0.0705f, -0.0711f, -0.0620f, -0.0512f, -0.0356f };
+	private static bool spoonBent;
+	// the mesh's side, and the handle's way where it is held, in the spoon's space
+	private static Vector3 spoonSide = Vector3.right, spoonAlong = Vector3.up;
+
+	// the middle of the handle that far up, in the spoon's space (real metres)
+	private static Vector3 SpoonLine(float up)
+	{
+		Vector3 p = Vector3.up * up;
+		if (spoonBent)
+		{
+			float k = Mathf.Clamp((up - 0.35f) / 0.05f, 0f, bentSide.Length - 1.001f);
+			int i = (int)k;
+			p += spoonSide * Mathf.Lerp(bentSide[i], bentSide[i + 1], k - i) + spoonHollow * Mathf.Lerp(bentDeep[i], bentDeep[i + 1], k - i);
+		}
+		return p * spoonLength;
+	}
+
+	private static Vector3 SpoonPoint(float up) => spoon.position + spoon.rotation * SpoonLine(up) * VRRig.S;
+
+	// how far up the handle is nearest to that place (above the bowl)
+	private static float SpoonNearest(Vector3 p)
+	{
+		Vector3 at = Quaternion.Inverse(spoon.rotation) * (p - spoon.position) / VRRig.S;
+		float best = float.MaxValue, up = 0.35f;
+		for (int i = 35; i <= 95; i++)
+		{
+			float d = (SpoonLine(i * 0.01f) - at).sqrMagnitude;
+			if (d < best)
+			{
+				best = d;
+				up = i * 0.01f;
+			}
+		}
+		return up;
+	}
+
 	private static void SpoonTick()
 	{
 		float size = Mathf.Clamp(Plugin.PotSpoonSize.Value, 0.1f, 1f);
@@ -28,7 +68,8 @@ internal static partial class Backpack
 		}
 		if (spoonHand < 0)
 		{
-			spoonSweep = Mathf.MoveTowards(spoonSweep, 0f, Time.unscaledDeltaTime * 720f);
+			circling.Reset();
+			spoonSweep = 0f;
 			return;
 		}
 		Hand h = (Hand)spoonHand;
@@ -50,17 +91,14 @@ internal static partial class Backpack
 		if (dips != spoonIn)
 		{
 			spoonIn = dips;
-			spoonLast = AngleOf(at);
 			Controls.Haptic(h, 0.2f, 0.02f);
 		}
+		circling.Tick(dips && !Cooking, (at.x - c.x) / VRRig.S, (at.z - c.z) / VRRig.S, Time.unscaledDeltaTime);
+		spoonSweep = circling.Turned * Mathf.Rad2Deg;
 		if (!dips || Cooking)
 		{
 			return;
 		}
-		// (over the very middle the angle means nothing)
-		float now = Flat(at - c) > 0.02f * VRRig.S ? AngleOf(at) : spoonLast;
-		spoonSweep += Mathf.DeltaAngle(spoonLast, now);
-		spoonLast = now;
 		if (Mathf.Abs(spoonSweep - spoonTick) >= 30f)
 		{
 			spoonTick = spoonSweep;
@@ -69,6 +107,7 @@ internal static partial class Backpack
 		if (SweepPart() >= 1f)
 		{
 			// (it stays in the hand)
+			circling.Again();
 			spoonSweep = spoonTick = 0f;
 			StartCook(h);
 		}
@@ -98,10 +137,13 @@ internal static partial class Backpack
 			m.localPosition = Vector3.up * (size * 0.5f);
 			// (its hollow is open towards the mesh's +y)
 			spoonHollow = m.localRotation * m.InverseTransformDirection(mesh.GetChild(0).TransformDirection(Vector3.up));
+			spoonSide = m.localRotation * m.InverseTransformDirection(mesh.GetChild(0).TransformDirection(Vector3.right));
+			spoonBent = true;
 		}
 		else
 		{
 			spoonHollow = Vector3.forward;
+			spoonBent = false;
 			Material wood = Util.MakeUnlitMaterial(new Color(0.55f, 0.36f, 0.2f), 2450);
 			WoodPart(PrimitiveType.Cylinder, new Vector3(0f, size * 0.55f, 0f), new Vector3(0.014f, size * 0.45f, 0.014f), wood);
 			WoodPart(PrimitiveType.Sphere, new Vector3(0f, 0.03f, 0f), new Vector3(0.05f, 0.07f, 0.018f), wood);
@@ -146,7 +188,7 @@ internal static partial class Backpack
 			bowl = PotCentre + round * (potStall.CookingDragAndDropSettings.inRadius * 0.45f) + Vector3.down * (0.06f * VRRig.S);
 			turn = Quaternion.AngleAxis(Plugin.PotSpoonLean.Value, Vector3.Cross(Vector3.up, round));
 			// (its hollow inwards: with the handle lowered it faces up)
-			turn *= Quaternion.AngleAxis(Vector3.SignedAngle(spoonHollow, Vector3.ProjectOnPlane(Quaternion.Inverse(turn) * -round, Vector3.up), Vector3.up), Vector3.up);
+			turn *= Quaternion.AngleAxis(Vector3.SignedAngle(spoonHollow, Vector3.ProjectOnPlane(Quaternion.Inverse(turn) * -round, Vector3.up), Vector3.up) + Plugin.PotSpoonTurn.Value, Vector3.up);
 		}
 		if (spoonMoveAt >= 0f)
 		{
@@ -169,18 +211,20 @@ internal static partial class Backpack
 		spoonMoveAt = Time.unscaledTime;
 	}
 
-	// gripped where the hand is along its handle: that spot goes into the fist, turned as it was
+	// gripped where the hand is along its (bent) handle: that spot goes into the fist, turned as it was
 	private static void TakeSpoon(Hand h)
 	{
 		float s = VRRig.S;
 		Transform hand = HandT(h);
 		Vector3 fist = FistSpot0(h);
-		float along = Mathf.Clamp(Vector3.Dot(fist - spoon.position, spoonAxis), spoonLength * 0.35f * s, spoonLength * 0.95f * s);
+		float up = SpoonNearest(fist);
+		spoonAlong = (SpoonLine(Mathf.Min(0.95f, up + 0.05f)) - SpoonLine(Mathf.Max(0.35f, up - 0.05f))).normalized;
 		Quaternion back = Quaternion.Inverse(hand.rotation);
-		spoonAt = back * (fist - spoonAxis * along - hand.position) / s;
+		spoonAt = back * (fist - (SpoonPoint(up) - spoon.position) - hand.position) / s;
 		spoonTurn = back * spoon.rotation;
 		Glide();
 		spoonHand = (int)h;
+		circling.Reset();
 		spoonSweep = spoonTick = 0f;
 		spoonIn = false;
 	}

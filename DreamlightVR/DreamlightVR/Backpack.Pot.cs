@@ -101,7 +101,8 @@ internal static partial class Backpack
 	private static bool spoonBuilt;
 	private static float spoonLength;
 	private static int spoonHand = -1;
-	private static float spoonAngle, spoonSweep, spoonLast, spoonTick;
+	private static float spoonAngle, spoonSweep, spoonTick;
+	private static readonly Circling circling = new Circling();
 	private static bool spoonIn;
 	private static Vector3 spoonAxis = Vector3.up;
 	// how it lies in the hand (the hand's space, real metres), and where it was let go or taken: from there it glides
@@ -1100,8 +1101,7 @@ internal static partial class Backpack
 	// how far from the part of the spoon that is taken (above its bowl)
 	private static float SpoonFrom(Vector3 p)
 	{
-		float s = VRRig.S, along = Mathf.Clamp(Vector3.Dot(p - spoon.position, spoonAxis), spoonLength * 0.35f * s, spoonLength * s);
-		return (spoon.position + spoonAxis * along - p).magnitude;
+		return (SpoonPoint(SpoonNearest(p)) - p).magnitude;
 	}
 
 	/// <summary>That hand is at something of the stove's, or stirs: its grip is the pot's.</summary>

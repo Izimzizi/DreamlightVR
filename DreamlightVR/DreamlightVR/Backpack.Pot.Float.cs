@@ -22,8 +22,7 @@ internal static partial class Backpack
 	// the opening (real metres from its middle)
 	private static float soupWide;
 	private static bool soupKnown, soupThere, floatBroken, floatStill;
-	private static float soupLookAt, floatSize, floatSwirl, floatSpoonWas;
-	private static bool floatSpoonIn;
+	private static float soupLookAt, floatSize;
 	private static readonly PotStir potStir = new PotStir();
 	private static readonly List<PotStir.Bit> floatBits = new List<PotStir.Bit>();
 	private static int potForm = -2, floatFrame, floatFrames;
@@ -115,7 +114,6 @@ internal static partial class Backpack
 		floatRoot = null;
 		floatNear[0] = floatNear[1] = null;
 		FloatRings(false);
-		floatSwirl = 0f;
 	}
 
 	private static void FloatFail()
@@ -257,7 +255,6 @@ internal static partial class Backpack
 		floatFrame = Time.frameCount;
 		if (potSpots.Count == 0 && floatSunk.Count == 0 && !scoop.Loaded)
 		{
-			floatSpoonIn = false;
 			floatNear[0] = floatNear[1] = null;
 			FloatRings(false);
 			return;
@@ -277,14 +274,17 @@ internal static partial class Backpack
 			FloatMove(dt, now);
 		}
 		float deep = Mathf.Clamp01(Plugin.PotItemDeep.Value);
+		bool rod = SpoonAtSoup(out Vector2 rodAt) && potStir.Round;
 		foreach (PotSpot x in potSpots)
 		{
 			if (x == scoopSpot)
 			{
 				continue;
 			}
+			// (going round, the spoon passes: it presses them under a little)
+			float duck = rod ? 0.6f * x.High * (1f - Mathf.SmoothStep(0f, 1f, (x.P - rodAt).magnitude / (x.R + 0.02f))) : 0f;
 			// (a cook on its way: under; refused, they come up again)
-			FloatDraw(x, Cooking ? -x.High * 0.5f - 0.03f : x.High * (0.5f - deep), dt, now, s);
+			FloatDraw(x, Cooking ? -x.High * 0.5f - 0.03f : x.High * (0.5f - deep) - duck, dt, now, s);
 		}
 		for (int i = floatSunk.Count - 1; i >= 0; i--)
 		{
@@ -300,7 +300,7 @@ internal static partial class Backpack
 		for (int i = 0; i < 2; i++)
 		{
 			PotSpot was = floatNear[i];
-			floatNear[i] = !SettingsMenu.Open && PotAt((Hand)i, out PotSpot spot) == 1 ? spot : null;
+			floatNear[i] = SettingsMenu.Open ? null : spoonHand == i ? scoopLevel > ScoopRule.Level ? scoopNear : null : PotAt((Hand)i, out PotSpot spot) == 1 ? spot : null;
 			if (floatNear[i] != null && floatNear[i] != was)
 			{
 				Controls.Haptic((Hand)i, 0.25f, 0.02f);
@@ -349,17 +349,6 @@ internal static partial class Backpack
 
 	private static void FloatMove(float dt, float now)
 	{
-		// the swirl: as fast as the spoon goes round, soon; without it, it dies away slowly
-		bool stirs = spoonHand >= 0 && spoonIn && !Gone(spoon);
-		float round = 0f;
-		if (stirs)
-		{
-			// (over the very middle the angle means nothing)
-			float a = !floatSpoonIn || Flat(spoon.position - PotCentre) > 0.02f * VRRig.S ? AngleOf(spoon.position) : floatSpoonWas;
-			round = floatSpoonIn ? Mathf.Clamp(Mathf.DeltaAngle(floatSpoonWas, a) * Mathf.Deg2Rad / dt, -9f, 9f) : 0f;
-			floatSpoonWas = a;
-		}
-		floatSpoonIn = stirs;
 		floatBits.Clear();
 		foreach (PotSpot x in potSpots)
 		{
@@ -369,23 +358,20 @@ internal static partial class Backpack
 			}
 		}
 		bool gone = potStir.Free;
-		bool placed = potStir.Tick(floatBits, round * dt, stirs ? floatSpoonWas * Mathf.Deg2Rad : float.NaN, spoonHand >= 0, soupWide, dt);
+		bool placed = potStir.Tick(floatBits, circling, spoonHand >= 0, soupWide, Mathf.Clamp(Plugin.PotStirFollow.Value, 0.1f, 3f), Plugin.PotStirOut.Value, dt);
 		if (gone && potStir.Round)
 		{
 			Plugin.L.LogInfo("Cooking: stirring: " + floatBits.Count + " go out to the wall");
 		}
 		if (potStir.Stopped)
 		{
-			Plugin.L.LogInfo("Cooking: the stirring stopped at " + (SweepPart() * 100f).ToString("F0") + "%: they go back to their places");
-			spoonSweep = spoonTick = 0f;
+			Plugin.L.LogInfo("Cooking: the stirring stopped: they go back to their places");
 		}
 		if (placed)
 		{
-			floatSwirl = 0f;
 			FloatSure();
 			return;
 		}
-		floatSwirl += (round * 0.7f - floatSwirl) * Mathf.Min(1f, dt * (stirs ? 2.5f : 0.8f));
 
 		bool rod = SpoonAtSoup(out Vector2 spoonP);
 		int n = floatBits.Count;
@@ -393,10 +379,9 @@ internal static partial class Backpack
 		{
 			var x = (PotSpot)b0;
 			float phase = x.Id % 13;
-			var flow = new Vector2(x.P.y, -x.P.x) * floatSwirl;
-			flow += new Vector2(Mathf.Sin(now * 0.4f + phase), Mathf.Cos(now * 0.31f + phase * 2f)) * 0.006f;
+			var flow = new Vector2(Mathf.Sin(now * 0.4f + phase), Mathf.Cos(now * 0.31f + phase * 2f)) * 0.006f;
 			x.V += (flow - x.V) * Mathf.Min(1f, dt * 3f);
-			x.Yaw += (floatSwirl * 0.8f * Mathf.Rad2Deg + Mathf.Sin(phase) * 6f) * dt;
+			x.Yaw += Mathf.Sin(phase) * 6f * dt;
 		}
 		// (a little room between them, so that each can be taken)
 		for (int i = 0; i < n; i++)
@@ -443,7 +428,12 @@ internal static partial class Backpack
 						}
 					}
 				}
-				if (rod)
+				if (a == scoopNear && ScoopSlow)
+				{
+					// (not pushed off: drawn over the bowl)
+					a.P += Vector2.ClampMagnitude((scoopAt - a.P) * 1.5f, 0.12f) * dt;
+				}
+				else if (rod)
 				{
 					Vector2 d = Apart(a.P - spoonP, i);
 					float in2 = a.R * 0.8f + 0.012f - d.magnitude;
