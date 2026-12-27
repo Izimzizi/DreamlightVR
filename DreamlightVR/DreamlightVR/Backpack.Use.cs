@@ -677,6 +677,7 @@ internal static partial class Backpack
 		bool was = noLabel.gameObject.activeSelf;
 		noLabel.gameObject.SetActive(true);
 		noText.text = why;
+		noStands = false;
 		// the notice behind the whole text (it faces away from you: +z is further), sized to it
 		noBack = Notice.Behind(noBack, noLabel, 4499, noText, was);
 		if (!was)
@@ -707,6 +708,13 @@ internal static partial class Backpack
 			return;
 		}
 		float s = VRRig.S;
+		if (noStands)
+		{
+			// (at the stove: Backpack.Pot.Note.cs)
+			NotePlace();
+			noBack?.Tick(noText);
+			return;
+		}
 		noLabel.localScale = new Vector3(s, s, s);
 		// with the bag
 		noLabel.position = NoSpot();

@@ -53,8 +53,8 @@ it came from.
 - Start **(decided)**: stir the pot with a spoon. Every pot gets one (no station has a knob or a spoon of its own), a real
   one that can be lifted out and dipped in again.
 - Result: the game puts the meal in the bag the moment cooking ends. The meal appears on the station as a 3D
-  object; taken, it is a normal held bag item; left alone, it flies into the bag after a few seconds. Stars and
-  "new recipe" come as a notice. The game's camera scene is skipped, for a new recipe
+  object; taken, it is a normal held bag item; left alone, it flies into the bag after a few seconds. Its stars and
+  "new recipe" are on the pot's card. The game's camera scene is skipped, for a new recipe
   too **(decided)**.
 - The crate and the cook book float beside the stove, each on one big soft purple cloud of our own **(decided)**; they stay at their place.
 - Cook book **(decided)**: a real book with pages that turn. A list of known recipes; a touch on
@@ -364,6 +364,8 @@ HandPickup`, on by default. First person only, and not while mounted or in a men
 - The meal is told of on the card alone. No note before your eyes (that one comes only when the card is missing), no pick-up
   note and no second flight from the hand (`MealShownAtPot`). The game's own picture of a given item (`UiRoot/World/GiveTaskInfo`, a
   `GardeningTaskInfo`: an icon and an amount) runs unseen: it doesn't bring the flat screen to arm's reach (`MealPictureUp`).
+- Messages (`Backpack.Pot.Note.cs`), such as why something was refused, stand still in the world over the card, or over the cook book
+  while you look at that. "Too far from the stove" stands 2 m ahead of you, as you are away from the pot then.
 - The spoon, card, crate, clouds and floating items are guarded one by one: one that fails is left out or gets its simpler
   form. Without the spoon, or if nothing is put in its place within a second, the flat menu comes. `HandCooking` off
   brings it too, also in the middle of a visit. There is no button for it.
@@ -405,8 +407,6 @@ HandPickup`, on by default. First person only, and not while mounted or in a men
   flies back to the crate, as every miss does.
 - The spoon's handle is bent, up to 2.7 cm beside its straight line. The hand grips the drawn handle (`SpoonLine`, read from
   the mesh). At rest its hollow faces the pot's middle, so that it faces up with the handle lowered; `PotSpoonTurn` turns it.
-- While the spoon is held, its way goes to `BepInEx/dreamlightvr_spoon_record.txt` (`Backpack.Pot.Path.cs`), for tuning; it is
-  removed once that is done.
 - The hand takes what is nearest: an item's surface or the spoon's handle (from 13 cm above its bowl).
 
 ### The crate

@@ -47,7 +47,6 @@ internal static partial class Backpack
 			scoopNear = null;
 			scoopMoves = false;
 			flick.Reset();
-			PathEnd();
 			ScoopBack();
 			return;
 		}
@@ -67,7 +66,6 @@ internal static partial class Backpack
 		bool over = Flat(off) < soupWide * 1.1f;
 		scoopNear = over && !scoop.Loaded && !potStir.Round && CrateReady ? ScoopFind() : null;
 		ScoopRule.Event what = scoop.Tick(over, off.y, scoopLevel, scoopV.y, new Vector2(scoopV.x, scoopV.z).magnitude, potStir.Round, Time.unscaledTime, dt);
-		PathNote(h, off, turn, what);
 		if (!scoop.Away)
 		{
 			flick.Reset();

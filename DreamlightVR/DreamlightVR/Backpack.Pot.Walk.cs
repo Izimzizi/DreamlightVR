@@ -170,6 +170,7 @@ internal static partial class Backpack
 		Plugin.L.LogInfo("Cooking: ended, " + far.ToString("F2") + " m from the pot (at most " + most.ToString("F1") + "), " + potIn.Count + " in the pot");
 		NoLabel(Hand.Main, "Too far from the stove: cooking ended");
 		noAway = true;
+		NoteStands(true);
 		pot.OnExitClickHandler();
 	}
 

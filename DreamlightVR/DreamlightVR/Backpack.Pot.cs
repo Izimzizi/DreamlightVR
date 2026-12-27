@@ -1048,6 +1048,7 @@ internal static partial class Backpack
 		Plugin.L.LogInfo("Cooking: refused: " + why);
 		No(h, why);
 		noAway = true;
+		NoteStands(false);
 	}
 
 	/// <summary>Backpack.Grab.cs: something from the ground let go over the pot: it isn't in the bag, so not in the pot.</summary>

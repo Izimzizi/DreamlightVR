@@ -30,28 +30,20 @@ becomes that version's section, and the release notes on GitHub are taken from i
   let go anywhere else and it goes back to its place. The shelves of Goofy's stalls and Remy's realm kitchen work the
   same way: the card shows the price, pulling apart with the other hand sets how many (small numbers slowly, large
   ones faster), and stowing buys. The game's own buttons keep working.
-- **Cook with your hands** (`[UI] HandCooking`, on; first person): at a stove the pot is the menu. A wooden crate
-  floats beside it on a big soft purple cloud, with the ingredients the stove takes, from your backpack and your storage, up to
-  three of each. They are loose: they roll, your hands push them, and one that falls out flies back
-  (`[UI] PotCrateRoll`). Take them from the crate or the backpack and let go over the pot, or throw them in. What is in
-  the pot floats in it: grip it to take it back out (`[UI] PotItems` AbovePot: slots over the pot). A card hanging over
-  the pot shows the meal and the coal. Stir round and round with the spoon to cook: it
-  stays in the soup, the soup turns with it, and the ingredients go to the middle and under, or back to their places if
-  you stop early (`[UI] PotStirThick`, `PotSoupTurn`, `PotStirFollow`, `PotStirSwirl`, `PotSpoonTurn`). Pull the spoon
-  up to take it out; the pot is solid for it, and thrown away it flies back. The spoon lifts them out too: then take one off it with the other hand, tip it into the crate, or flick
-  it there or back into the pot (`[UI] PotScoopWithin`, `PotFlickHelp`). The meal's name and stars are on the card, for a
-  new recipe too, without leaving the pot. The meal
-  rises out of the soup and floats over the pot (`[UI] PotMealHigh`): take it, or leave it and it flies into the backpack. You walk and turn as usual meanwhile (`[UI] PotWalk`); more than
-  2 m from the pot the cooking ends (`[UI] PotLeaveAt`). The crate looks for a free place beside the stove
-  (`[UI] PotCrateFree`) and has three looks (`[UI] PotCrateLook`). `[UI] PotCloudAmount`, `PotCloudParts`,
-  `PotCloudBright` and `PotHover`: how large the clouds are, how large their parts, how bright, how much they bob. Off: the game's cooking menu.
-- **A cook book at the stove** (`[UI] PotBook`, on): a real book floating on a cloud on the other side, with pages you
-  turn by a slide of the finger, by their corner or by taking the edge. Touch a recipe to turn to its page: what it needs
-  is ringed in the crate and ticked as it goes in, and a button there puts it in the pot. The index tabs are the game's
-  own filters.
-  What is under your finger lights up, and a touch counts however fast or deep it goes.
-- **Cook again** (`[UI] PotAgain`, on): after a meal a button on the pot's card puts the same ingredients in again,
-  while you have them.
+- **Cook with your hands** (`[UI] HandCooking`, on; first person): at a stove the pot is the menu. Off: the game's
+  cooking menu.
+  - A wooden crate floats beside the stove on a purple cloud, with the ingredients you have. They are loose and roll;
+    take them, or take them from your backpack, and drop or throw them into the pot. They float in it, and can be
+    taken out again by hand or with the spoon.
+  - Stir round and round with the spoon to cook. The soup turns with it. Lift the spoon to take it out of the pot;
+    thrown away, it flies back.
+  - A card over the pot shows the meal, its stars and the coal. The finished meal floats over the pot: take it, or it
+    flies into your backpack. "Cook again" on the card puts the same ingredients in once more (`[UI] PotAgain`).
+  - A **cook book** floats on the other side (`[UI] PotBook`): turn its pages, touch a recipe to see what it needs, and
+    a button there puts it in the pot.
+  - You can walk meanwhile (`[UI] PotWalk`); more than 2 m from the pot the cooking ends (`[UI] PotLeaveAt`).
+  - The Pick up by hand page of the VR settings has the rest: places, sizes, the clouds, the feel of the soup, other
+    crates, and slots over the pot instead of floating ingredients (`[UI] PotItems`).
 - **Items fly into the backpack** (`[UI] BackpackGainFlight`, on): an item you gain (picked up, harvested, fished,
   given, a reward) flies as its 3D model from where it came from over your shoulder into the bag, with a light buzz.
   Each pick-up gets a **note at the spot** (`[UI] PickupNote`: icon, name and amount) and goes on the **pick-up list
