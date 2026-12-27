@@ -209,9 +209,10 @@ upright VR version is the same bar turned 90°, with the icon at the bottom (`en
 
 One touch behaviour for every surface a finger presses: the watch face, the tablet, the menu screen (panel or tablet).
 
-- The touch point is the drawn index fingertip in its current pose (measured on the drawn skin of the index's two
+- The touch point is the drawn index fingertip as it is once the hand points, also while the finger still stretches; a hand that
+  doesn't point (it holds something, PointNearTouch off): in its current pose (measured on the drawn skin of the index's two
   outer joints; watch32 added the last one, whose few vertices were left out), the only finger you see. A free hand within 12 cm of a touch surface points (index straight, the others closed; [Hands]
-  PointNearTouch). [Hands] ShowTouchPoint draws a dot at the exact point (testing).
+  PointNearTouch), until it is 4 cm farther out for 0.2 s. [Hands] ShowTouchPoint draws a dot at the exact point (testing).
 - Surfaces are solid for the drawn finger: when your finger goes under the surface the drawn hand is held back along
   its normal (eased), so the fingertip rests on the glass. Past 6 cm deep the hold lets go and the touch is cancelled.
 - A touch starts only from in front of the surface, at contact; a finger that arrives from behind or from the side

@@ -335,7 +335,10 @@ HandPickup`, on by default. First person only, and not while mounted or in a men
 - Start: `CanStartCooking`, then `CookingMenu.StartCooking`. A refusal shows the reason from `TryCookWithIngredients`.
 - The game's own "skip cooking result" value is set for the one cook and put back once it is over, never saved. After a full
   bag's menu closes, the meal is waited for 5 s.
-- The meal shows at its real size at `EndFlowMealPosition`. It is in the bag already; taking it holds that bag item.
+- The meal rises out of the middle of the soup with the game's splash and floats over the pot at its real size (`PotMealHigh`),
+  not at `EndFlowMealPosition`: that is inside the pot, which stays on the stove here. The card moves up over it, the resting
+  spoon is out of the way meanwhile, and it goes as soon as the next ingredients are on their way. A new recipe has the game's
+  own scene first. It is our own model; it is in the bag already; taking it holds that bag item.
 - The spoon, card, crate, clouds and floating items are guarded one by one: one that fails is left out or gets its simpler
   form. Without the spoon, or if nothing is put in its place within a second, the flat menu comes. `HandCooking` off
   brings it too, also in the middle of a visit. There is no button for it.
@@ -371,8 +374,10 @@ HandPickup`, on by default. First person only, and not while mounted or in a men
   it, else it flies back. The other hand can take it. The spoon let go: back into the pot. Only what has a place in the crate
   is scooped.
 - A flick throws it off the spoon (`Flick.cs`): the bowl whips round the hand at 1.6 m/s or more, towards its hollow, and then stops or
-  turns off. Carried quickly, the bowl goes with the hand: no flick. It flies on in an arc, bent a little into the pot or
-  the crate if it comes near (`PotFlickHelp`); a miss flies back to the crate.
+  turns off. Carried quickly, the bowl goes with the hand: no flick. One that points at the crate or the pot,
+  within 70 degrees times `PotFlickHelp`, flies as steep as it was thrown and only as fast as it takes to land inside, however
+  strong it was. Of two goals the one it points at more exactly. Nearly straight up is no direction: it lands where it falls or
+  flies back to the crate, as every miss does.
 - The spoon's handle is bent, up to 2.7 cm beside its straight line. The hand grips the drawn handle (`SpoonLine`, read from
   the mesh). At rest its hollow faces the pot's middle, so that it faces up with the handle lowered; `PotSpoonTurn` turns it.
 - While the spoon is held, its way goes to `BepInEx/dreamlightvr_spoon_record.txt` (`Backpack.Pot.Path.cs`), for tuning; it is
@@ -445,7 +450,13 @@ outside the game); `PotCloudAmount` (0: none), `PotCloudParts`, `PotCloudBright`
   turns to its double page. Recipe page: the gold button fills the pot, "Back to the list" goes back.
 - The recipe lying open is the one being cooked: a gold ring on one of each ingredient still to go in (crate and open bag),
   a tick on the page once it is in the pot. Opening a page moves nothing; after the meal the page stays.
-- Turning: a slide of more than 2 cm (the leaf follows; let go past the middle, or with a flick, it falls over), the arrow
+- A touch (`BookTap.cs`) is the fingertip's way between two frames going through the paper from above, in the book's own space.
+  Buttons and tabs count at contact. A recipe, where a slide can start, counts when the finger leaves (up, off the page, or
+  too deep) or after 0.15 s without a sideways way. Up to 1.2 cm beside a place is still its own, the nearest one wins. What is
+  close under the finger lights up. While a page turns, the arrows, the tabs and the new pages can be touched already and follow
+  after; anything else says "One moment". Every touch is in the log ("Cook book touch"), a refused one with its reason.
+- Turning: a slide of more than 3 cm, twice as far sideways as up and down and farther than it went deep, within 0.3 s where it
+  began on a recipe (the leaf follows; let go past the middle, or with a flick, it falls over), the arrow
   in the lower corner, or the outer edge taken by the grip. Up to three leaves in the air. A tab turns three leaves at once.
 - Chapters are the game's filters, "can cook now" first; those with nothing in them are left out. The recipes that can be
   cooked are also asked of `ChooseRecipe`, as a mixture may make another dish. Unknown recipes are left out.

@@ -38,8 +38,8 @@ becomes that version's section, and the release notes on GitHub are taken from i
   the pot shows the meal and the coal. Stir round and round with the spoon to cook: the
   ingredients swirl along at the edge, and back to their places if you stop early (`[UI] PotStirFollow`, `PotStirSwirl`,
   `PotSpoonTurn`). The spoon lifts them out too: then take one off it with the other hand, tip it into the crate, or flick
-  it there or back into the pot (`[UI] PotScoopWithin`, `PotFlickHelp`). Then take
-  the meal, or leave it and it flies into the backpack. You walk and turn as usual meanwhile (`[UI] PotWalk`); more than
+  it there or back into the pot (`[UI] PotScoopWithin`, `PotFlickHelp`). The meal
+  rises out of the soup and floats over the pot (`[UI] PotMealHigh`): take it, or leave it and it flies into the backpack. You walk and turn as usual meanwhile (`[UI] PotWalk`); more than
   2 m from the pot the cooking ends (`[UI] PotLeaveAt`). The crate looks for a free place beside the stove
   (`[UI] PotCrateFree`) and has three looks (`[UI] PotCrateLook`). `[UI] PotCloudAmount`, `PotCloudParts`,
   `PotCloudBright` and `PotHover`: how large the clouds are, how large their parts, how bright, how much they bob. Off: the game's cooking menu.
@@ -47,6 +47,7 @@ becomes that version's section, and the release notes on GitHub are taken from i
   turn by a slide of the finger, by their corner or by taking the edge. Touch a recipe to turn to its page: what it needs
   is ringed in the crate and ticked as it goes in, and a button there puts it in the pot. The index tabs are the game's
   own filters.
+  What is under your finger lights up, and a touch counts however fast or deep it goes.
 - **Cook again** (`[UI] PotAgain`, on): after a meal a button on the pot's card puts the same ingredients in again,
   while you have them.
 - **Items fly into the backpack** (`[UI] BackpackGainFlight`, on): an item you gain (picked up, harvested, fished,

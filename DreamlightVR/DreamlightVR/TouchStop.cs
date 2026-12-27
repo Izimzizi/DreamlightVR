@@ -49,6 +49,9 @@ internal static class TouchStop
 		return Plugin.PointNearTouch.Value && c != null && FullBody.PointingTip(c.position, out Vector3 tip) ? tip : FingerPoint.Of(h);
 	}
 
+	/// <summary>For the touch records: how far the drawn fingertip is from where it is once it points (real metres; 0 while it does).</summary>
+	public static float PoseGap(Hand h) => (Steady(h) - FingerPoint.Of(h)).magnitude / Mathf.Max(1e-4f, VRRig.S);
+
 	/// <summary>How far the hand's drawn finger is held back now (world): the test rig's fingertip.</summary>
 	internal static Vector3 HeldBack(Hand h) => applied[I(h)];
 

@@ -63,7 +63,7 @@ internal sealed class BookTap
 		Deep = MathF.Max(Deep, -off);
 		float mx = MathF.Abs(x - X), mz = MathF.Abs(z - Z);
 		Moved = MathF.Max(Moved, MathF.Sqrt(mx * mx + mz * mz));
-		bool sideways = mx > 2f * mz && mx > 1.2f * Deep, leaves = off > LetGo || beside > 0.03f, slide = !Slides && !Done && mx > Long && sideways && (Nothing || Down <= Quick);
+		bool sideways = mx > 2f * mz && mx > 1.8f * Deep, leaves = off > LetGo || beside > 0.03f, slide = !Slides && !Done && mx > Long && sideways && (Nothing || Down <= Quick);
 		if (leaves)
 		{
 			On = false;

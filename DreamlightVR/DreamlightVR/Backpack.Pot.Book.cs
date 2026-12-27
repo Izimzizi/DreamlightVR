@@ -34,7 +34,6 @@ internal static partial class Backpack
 		// the frame before, in the book's space
 		public Vector3 Last;
 		public bool Known, OnTab, Refused;
-		public string Why;
 		// what it went through, and on which page
 		public BookModel.Sheet On1;
 		public BookLayout.Touch Hit;
@@ -1214,7 +1213,7 @@ internal static partial class Backpack
 		}
 		BookTap t = f.Tap;
 		Plugin.L.LogInfo("Cook book touch: " + h + " hand on " + (f.Hit != null ? "\"" + f.Hit.Do + "\"" : "the page") + " at (" + (t.X * 100f).ToString("F1") + ", " + (t.Z * 100f).ToString("F1") + ") cm, " + what + "; down " + t.Down.ToString("F2") + " s, "
-			+ (Mathf.Max(0f, t.Deep) * 100f).ToString("F1") + " cm deep, " + (t.Moved * 100f).ToString("F1") + " cm along" + (book != null && (book.Leaves.Count > 0 || bookNext.Count > 0) ? "; pages turn" : ""));
+			+ (Mathf.Max(0f, t.Deep) * 100f).ToString("F1") + " cm deep, " + (t.Moved * 100f).ToString("F1") + " cm along, the drawn tip " + (TouchStop.PoseGap(h) * 100f).ToString("F1") + " cm off" + (book != null && (book.Leaves.Count > 0 || bookNext.Count > 0) ? "; pages turn" : ""));
 	}
 
 	private static void BookLeafOff(BookTouch f)
