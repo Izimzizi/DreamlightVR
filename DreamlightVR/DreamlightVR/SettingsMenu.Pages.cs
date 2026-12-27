@@ -192,8 +192,10 @@ internal static partial class SettingsMenu
 		Slider("  spoon: length (m)", Plugin.PotSpoonSize, 0.02f, 0.2f, 0.7f, "0.00");
 		Slider("  spoon: lean (degrees)", Plugin.PotSpoonLean, 5f, 0f, 50f, "0");
 		Slider("  spoon: turned round its handle (degrees)", Plugin.PotSpoonTurn, 15f, -180f, 180f, "0");
-		Slider("  stirring: how fast they follow", Plugin.PotStirFollow, 0.1f, 0.2f, 3f, "0.0");
-		Slider("  stirring: turns until they swirl", Plugin.PotStirSwirl, 0.1f, 0.5f, 5f, "0.0");
+		Slider("  stirring: ingredients carried round", Plugin.PotStirFollow, 0.1f, 0.2f, 3f, "0.0");
+		Slider("  stirring: turns until they are in the middle", Plugin.PotStirSwirl, 0.1f, 0.5f, 5f, "0.0");
+		Slider("  stirring: how thick the soup feels", Plugin.PotStirThick, 0.1f, 0f, 2f, "0.0");
+		Slider("  stirring: how fast the soup turns", Plugin.PotSoupTurn, 0.1f, 0f, 2f, "0.0");
 		Slider("  spoon: flick helps you aim", Plugin.PotFlickHelp, 0.1f, 0f, 1f, "0.0");
 		Slider("  spoon: scoops within (m)", Plugin.PotScoopWithin, 0.01f, 0.02f, 0.2f, "0.00");
 		Options("  pot: ingredients", Plugin.PotItems, "InPot: they float in the pot. AbovePot: in slots over it.");

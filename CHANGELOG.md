@@ -35,9 +35,10 @@ becomes that version's section, and the release notes on GitHub are taken from i
   three of each. They are loose: they roll, your hands push them, and one that falls out flies back
   (`[UI] PotCrateRoll`). Take them from the crate or the backpack and let go over the pot, or throw them in. What is in
   the pot floats in it: grip it to take it back out (`[UI] PotItems` AbovePot: slots over the pot). A card hanging over
-  the pot shows the meal and the coal. Stir round and round with the spoon to cook: the
-  ingredients swirl along at the edge, and back to their places if you stop early (`[UI] PotStirFollow`, `PotStirSwirl`,
-  `PotSpoonTurn`). The spoon lifts them out too: then take one off it with the other hand, tip it into the crate, or flick
+  the pot shows the meal and the coal. Stir round and round with the spoon to cook: it
+  stays in the soup, the soup turns with it, and the ingredients go to the middle and under, or back to their places if
+  you stop early (`[UI] PotStirThick`, `PotSoupTurn`, `PotStirFollow`, `PotStirSwirl`, `PotSpoonTurn`). Pull the spoon
+  up to take it out; the pot is solid for it, and thrown away it flies back. The spoon lifts them out too: then take one off it with the other hand, tip it into the crate, or flick
   it there or back into the pot (`[UI] PotScoopWithin`, `PotFlickHelp`). A new recipe is shown on the card, without
   leaving the pot. The meal
   rises out of the soup and floats over the pot (`[UI] PotMealHigh`): take it, or leave it and it flies into the backpack. You walk and turn as usual meanwhile (`[UI] PotWalk`); more than

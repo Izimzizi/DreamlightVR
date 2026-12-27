@@ -52,7 +52,7 @@ internal static partial class Backpack
 			return;
 		}
 		Hand h = (Hand)spoonHand;
-		SpoonInHand(h, out Vector3 tip, out Quaternion turn);
+		SpoonHeld(out Vector3 tip, out Quaternion turn);
 		Vector3 bowl = tip + turn * (Vector3.up * BowlAt - spoonHollow * BowlDeep) * (spoonLength * s), off = (bowl - soupAt) / s;
 		float dt = Mathf.Max(1e-4f, Time.unscaledDeltaTime);
 		scoopAt = new Vector2(off.x, off.z);
@@ -67,7 +67,7 @@ internal static partial class Backpack
 		bool over = Flat(off) < soupWide * 1.1f;
 		scoopNear = over && !scoop.Loaded && !potStir.Round && CrateReady ? ScoopFind() : null;
 		ScoopRule.Event what = scoop.Tick(over, off.y, scoopLevel, scoopV.y, new Vector2(scoopV.x, scoopV.z).magnitude, potStir.Round, Time.unscaledTime, dt);
-		PathNote(off, turn, what);
+		PathNote(h, off, turn, what);
 		if (!scoop.Away)
 		{
 			flick.Reset();
@@ -311,6 +311,13 @@ internal static partial class Backpack
 			return;
 		}
 		CrateHold g = scoopHold;
+		if (spoonThrown is Vector3 v)
+		{
+			// (thrown with the spoon: as flicked)
+			spoonThrown = null;
+			ScoopFlick(g.H, v);
+			return;
+		}
 		ScoopLost();
 		CrateLeave(g.H, g, Vector3.up * 1.5f, true);
 	}

@@ -12,7 +12,7 @@ namespace DreamlightVR;
 // slots.
 //
 // They move by code of our own, not by physics: discs on the soup that keep off each other, the pot's wall and the spoon,
-// and a spring up and down. Stirred, they go round at the wall, and back to their places when it stops early (PotStir.cs). Everything is in real metres from the soup's middle.
+// and a spring up and down. Stirred, they go to the middle and under, and back to their places when it stops early (PotStir.cs). Everything is in real metres from the soup's middle.
 internal static partial class Backpack
 {
 	private const float FloatWall = 0.92f, SinkTime = 0.7f;
@@ -92,6 +92,7 @@ internal static partial class Backpack
 		soupWide = Mathf.Min(b.extents.x, b.extents.z) * FloatWall / VRRig.S;
 		soupKnown = true;
 		soupThere = soupWide > 0.08f;
+		SoupFound(soup);
 		Plugin.L.LogInfo("Cooking: the soup is " + soup.name + " at " + soupAt.ToString("F3") + ", " + b.size.ToString("F3") + " large; the pot's opening " + soupWide.ToString("F2") + " m round its middle" + (soupThere ? "" : ": too small, the ingredients show above it"));
 	}
 
@@ -284,7 +285,8 @@ internal static partial class Backpack
 			// (going round, the spoon passes: it presses them under a little)
 			float duck = rod ? 0.6f * x.High * (1f - Mathf.SmoothStep(0f, 1f, (x.P - rodAt).magnitude / (x.R + 0.02f))) : 0f;
 			// (a cook on its way: under; refused, they come up again)
-			FloatDraw(x, Cooking ? -x.High * 0.5f - 0.03f : x.High * (0.5f - deep) - duck, dt, now, s);
+			FloatDraw(x, Mathf.Lerp(x.High * (0.5f - deep) - duck, -x.High * 0.5f - 0.04f, Cooking ? 1f : x.Sink), dt, now, s);
+			x.Hid = Mathf.Clamp01((x.Y + x.High * 0.5f) / -0.02f);
 		}
 		for (int i = floatSunk.Count - 1; i >= 0; i--)
 		{
@@ -358,13 +360,12 @@ internal static partial class Backpack
 			}
 		}
 		// they begin to go along as soon as it goes round
-		floatSwirl += (circling.Speed * 0.5f - floatSwirl) * Mathf.Min(1f, dt * (spoonIn ? 4f : 1f));
-		potStir.Swirl = floatSwirl;
+		floatSwirl += (circling.Speed * 0.15f - floatSwirl) * Mathf.Min(1f, dt * (spoonIn ? 4f : 1f));
 		bool gone = potStir.Free;
-		bool placed = potStir.Tick(floatBits, circling, spoonHand >= 0, soupWide, Mathf.Clamp(Plugin.PotStirFollow.Value, 0.1f, 3f), Mathf.Clamp(Plugin.PotStirSwirl.Value, 0.5f, 5f), dt);
+		bool placed = potStir.Tick(floatBits, circling, spoonHand >= 0, soupWide, Mathf.Clamp(Plugin.PotStirFollow.Value, 0.1f, 3f), Mathf.Clamp(Plugin.PotStirSwirl.Value, 0.5f, 5f), Mathf.Max(0.25f, Plugin.PotStirTurns.Value), dt);
 		if (gone && potStir.Round)
 		{
-			Plugin.L.LogInfo("Cooking: stirring: " + floatBits.Count + " go out to the wall");
+			Plugin.L.LogInfo("Cooking: stirring: " + floatBits.Count + " go to the middle and under");
 		}
 		if (potStir.Stopped)
 		{
@@ -499,7 +500,8 @@ internal static partial class Backpack
 		PotSpot at = null;
 		foreach (PotSpot x in potSpots)
 		{
-			float d = Gone(x.T) ? float.MaxValue : Mathf.Max(0f, (x.T.position - p).magnitude - x.R * 0.7f * s);
+			// (one that has gone under is the meal's)
+			float d = Gone(x.T) || x.Sink > 0.6f ? float.MaxValue : Mathf.Max(0f, (x.T.position - p).magnitude - x.R * 0.7f * s);
 			if (d < best)
 			{
 				best = d;

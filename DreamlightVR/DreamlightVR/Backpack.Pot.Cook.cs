@@ -75,40 +75,28 @@ internal static partial class Backpack
 		Hand h = (Hand)spoonHand;
 		if (!Controls.Held(h, Btn.Grip))
 		{
-			Plugin.L.LogInfo("Cooking: the spoon let go at " + (SweepPart() * 100f).ToString("F0") + "%, its bowl " + (spoonIn ? "in the pot" : "out of the pot"));
+			SpoonLeave(h);
 			spoonHand = -1;
 			spoonIn = false;
-			Glide();
 			return;
 		}
-		SpoonInHand(h, out Vector3 at, out _);
-		Vector3 c = PotCentre;
-		var d = potStall.CookingDragAndDropSettings;
-		// stirring: the bowl inside the pot's opening and in the soup, going round
-		bool dips = Flat(at - c) < d.inRadius * (spoonIn ? 1.6f : 1.2f) && at.y < c.y + (spoonIn ? 0.06f : 0.02f) * VRRig.S && at.y > c.y - 0.4f * VRRig.S;
-		// (not with something lying on it)
-		dips &= !scoop.Loaded;
-		if (dips != spoonIn)
-		{
-			spoonIn = dips;
-			Controls.Haptic(h, 0.2f, 0.02f);
-		}
-		circling.Tick(dips && !Cooking, (at.x - c.x) / VRRig.S, (at.z - c.z) / VRRig.S, Time.unscaledDeltaTime);
+		float dt = Time.unscaledDeltaTime;
+		SpoonSolve(h, dt);
+		SpoonFeel(h, dt);
+		// stirring: its bowl in the soup, going round (not with something lying on it)
+		spoonIn = spoonHold.Now == SpoonHold.Step.Soup && !scoop.Loaded;
+		Vector3 bowl = spoonHold.Bowl;
+		circling.Tick(spoonIn && !Cooking, bowl.x, bowl.z, dt);
 		spoonSweep = circling.Turned * Mathf.Rad2Deg;
-		if (!dips || Cooking)
+		if (!spoonIn || Cooking)
 		{
 			return;
-		}
-		if (Mathf.Abs(spoonSweep - spoonTick) >= 30f)
-		{
-			spoonTick = spoonSweep;
-			Controls.Haptic(h, 0.15f + 0.35f * SweepPart(), 0.02f);
 		}
 		if (SweepPart() >= 1f)
 		{
 			// (it stays in the hand)
 			circling.Again();
-			spoonSweep = spoonTick = 0f;
+			spoonSweep = 0f;
 			StartCook(h);
 		}
 	}
@@ -175,34 +163,44 @@ internal static partial class Backpack
 		{
 			return;
 		}
-		Vector3 bowl;
+		float s = VRRig.S;
+		Vector3 tip;
 		Quaternion turn;
 		if (spoonHand >= 0)
 		{
-			SpoonInHand((Hand)spoonHand, out bowl, out turn);
+			// (the hand as it is now, just before drawing)
+			SpoonSolve((Hand)spoonHand, 0f);
+			SpoonHeld(out tip, out turn);
+			TouchStop.Hold((Hand)spoonHand, spoonHold.Behind * s);
 		}
 		else
 		{
-			// its rest: the bowl in the soup, the handle leaning outwards
+			// its rest: the bowl in the soup, the handle leaning outwards, inside the rim
 			Vector3 round = Quaternion.Euler(0f, spoonAngle, 0f) * Vector3.forward;
-			bowl = PotCentre + round * (potStall.CookingDragAndDropSettings.inRadius * 0.45f) + Vector3.down * (0.06f * VRRig.S);
-			turn = Quaternion.AngleAxis(Plugin.PotSpoonLean.Value, Vector3.Cross(Vector3.up, round));
+			turn = Quaternion.AngleAxis(Mathf.Clamp(Plugin.PotSpoonLean.Value, 0f, 27f), Vector3.Cross(Vector3.up, round));
 			// (its hollow inwards: with the handle lowered it faces up)
 			turn *= Quaternion.AngleAxis(Vector3.SignedAngle(spoonHollow, Vector3.ProjectOnPlane(Quaternion.Inverse(turn) * -round, Vector3.up), Vector3.up) + Plugin.PotSpoonTurn.Value, Vector3.up);
+			tip = SoupMid + round * (potStall.CookingDragAndDropSettings.inRadius * 0.45f) + Vector3.down * (SpoonHold.Deep * s) - turn * (Vector3.up * BowlAt - spoonHollow * BowlDeep) * (spoonLength * s);
+			if (SpoonFlies(tip, turn))
+			{
+				spoonAxis = spoon.rotation * Vector3.up;
+				spoon.localScale = Vector3.one * s;
+				return;
+			}
 		}
 		if (spoonMoveAt >= 0f)
 		{
-			float t = Mathf.Clamp01((Time.unscaledTime - spoonMoveAt) / (spoonHand >= 0 ? 0.08f : 0.3f));
+			float t = Mathf.Clamp01((Time.unscaledTime - spoonMoveAt) / 0.3f);
 			float e = t * t * (3f - 2f * t);
-			bowl = Vector3.Lerp(spoonFrom, bowl, e);
+			tip = Vector3.Lerp(spoonFrom, tip, e);
 			turn = Quaternion.Slerp(spoonFromTurn, turn, e);
 			spoonMoveAt = t < 1f ? spoonMoveAt : -1f;
 		}
 		spoonAxis = turn * Vector3.up;
-		spoon.SetPositionAndRotation(bowl, turn);
+		spoon.SetPositionAndRotation(tip, turn);
 		// out of the meal's way while it stands in the pot
 		spoonAside = Mathf.MoveTowards(spoonAside, spoonHand < 0 && !Gone(meal) ? 1f : 0f, Time.unscaledDeltaTime / 0.25f);
-		spoon.localScale = Vector3.one * (VRRig.S * Mathf.Max(0.001f, 1f - spoonAside * spoonAside * (3f - 2f * spoonAside)));
+		spoon.localScale = Vector3.one * (s * Mathf.Max(0.001f, 1f - spoonAside * spoonAside * (3f - 2f * spoonAside)));
 	}
 
 	private static float spoonAside;
@@ -226,18 +224,19 @@ internal static partial class Backpack
 		Quaternion back = Quaternion.Inverse(hand.rotation);
 		spoonAt = back * (fist - (SpoonPoint(up) - spoon.position) - hand.position) / s;
 		spoonTurn = back * spoon.rotation;
-		Glide();
+		spoonUp = up;
+		spoonFly.Stop();
+		spoonMoveAt = -1f;
+		spoonHold.Line = SpoonLine;
+		spoonHold.BowlSpot = (Vector3.up * BowlAt - spoonHollow * BowlDeep) * spoonLength;
+		spoonHold.Take(FromSoup(spoon.position), spoon.rotation, up);
+		spoonWas = spoon.rotation;
+		spoonSpin = Vector3.zero;
+		spoonThrown = null;
 		spoonHand = (int)h;
 		circling.Reset();
-		spoonSweep = spoonTick = 0f;
+		spoonSweep = 0f;
 		spoonIn = false;
-	}
-
-	private static void SpoonInHand(Hand h, out Vector3 bowl, out Quaternion turn)
-	{
-		Transform hand = HandT(h);
-		bowl = hand.position + hand.rotation * spoonAt * VRRig.S;
-		turn = hand.rotation * spoonTurn;
 	}
 
 	// the middle of the drawn fist
@@ -257,6 +256,7 @@ internal static partial class Backpack
 			string why = WhyNot();
 			Plugin.L.LogInfo("Cooking: not started: " + why);
 			PotNo(h, why);
+			potStir.Rise();
 			return;
 		}
 		if (!Gone(ui._btnStartCooking) && !ui._btnStartCooking.IsInteractable)

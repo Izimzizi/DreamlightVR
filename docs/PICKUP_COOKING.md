@@ -333,8 +333,22 @@ HandPickup`, on by default. First person only, and not while mounted or in a men
 - Card (`Backpack.Pot.Card.cs`): a small thing of paper that tells only of the pot: what is still to go in, what stirring
   makes, the meal that came out. Name and stars only for a recipe you know (`Cookbook.IsRecipeUnlocked`), else "New recipe". Coal: cost and amount
   held, with the flat button's icon; nothing where the flat button shows none.
-- The spoon is drawn with the world, so the soup covers its bowl. Gripped, it follows the hand freely; stirring counts
-  while its bowl is in the opening and in the soup; let go, it glides back to its rest.
+- The spoon is drawn with the world, so the soup covers its bowl. In the soup it belongs to the pot
+  (`SpoonHold`, `PotHold.cs`): the bowl's hollow stays 3.5 cm under, goes where the hand would take it, inside the wall and a
+  little behind (`PotStirThick`), and the handle runs through the fist, leaning on the rim at most. It comes out when the fist is
+  9 cm higher than it was stirring, or 5.5 cm and quick (0.3 m/s) or with the bowl clearly over the soup. Out of the soup it lies in the hand as gripped
+  and the pot is solid for it: in only over the rim. The drawn hand stays on the handle (`TouchStop.Hold`); more than 15 cm
+  from the real one, the spoon goes to the hand's side of the wall, over the rim.
+- The numbers were set on the recorded ways of four sessions: no part of the spoon in the wall, every real lift let go, one stir of 21 did
+  (the spoon was nearly out of the soup).
+- The pot's inside is read from the usual pot's mesh (`Pot01_High`; real metres): 0.186 wide at the soup, 0.197 at the rim, the
+  rim 0.138 over the soup, the floor 0.27 under it. Another pot gets a round wall from its soup's width and a 5 cm rim.
+- Let go in the pot, it glides to its rest; outside, it goes back over the rim. Let go faster than `BackpackThrowSpeed`, it flies
+  off (`SpoonFly`) for a second, 3 m, or until it hits something, then back in an arc round the head and the book, into
+  the opening from above. It can be caught. Something in its bowl flies as flicked. Let go while stirring, it is never thrown.
+- The soup turns with the bowl (`SoupTurn`, `PotSoupTurn`) and rests about 1.6 s after. `Pot_Top2` is a flat round disc, its pivot
+  in its middle, its picture still, its normals straight up, drawn solid: it is turned as a whole. Checked with the game's own compiled
+  shader. The bubbles are effects of their own and stay. A pot whose soup is part of its mesh can't turn it.
 - Start: `CanStartCooking`, then `CookingMenu.StartCooking`. A refusal shows the reason from `TryCookWithIngredients`.
 - The game's own "skip cooking result" value is set for the one cook and put back once it is over, never saved. After a full
   bag's menu closes, the meal is waited for 5 s.
@@ -371,10 +385,10 @@ HandPickup`, on by default. First person only, and not while mounted or in a men
   way over a third of a second must be round, not flat (the area it sweeps against its length), and at least about 1.5 cm across.
   Turning back by 60 degrees or pausing 0.4 s starts the count again. To and fro, arcs and poking never add
   up to it; the round halves of a figure of eight can start it, but not cook. The cook's count (`PotStirTurns`) is the same number.
-- They begin to go along as soon as it goes round. From 0.42 of a turn on they go out to the wall, by how far the spoon has gone and
-  not by the clock: there after `PotStirSwirl` turns (1), going round as fast as the spoon, at most 1.2 turns a second
-  (`PotStirFollow`). Where the spoon passes, it presses them under a little. Stopped, or the spoon let go, they roll back to
-  their places in 1 to 1.3 s and the count begins at 0.
+- From 0.42 of a turn on they go to the middle, by how far the spoon has gone and not by the clock: there after `PotStirSwirl`
+  turns (1), beside each other as long as they show, carried round a little (`PotStirFollow`). From three quarters of that way on they go under,
+  the nearest to the middle first, the last just before the cook (`PotStirTurns`). Where the spoon passes, it presses them under a little.
+  Stopped, or the spoon let go, they come up and go back to their places in 1.25 s and the count begins at 0.
 - The spoon takes them out (`Backpack.Pot.Scoop.cs`; rules in `ScoopRule`). In the soup it only pushes them about. Only a real
   lift takes one, decided as the bowl leaves the soup: going up, not sideways, its hollow at least 17 degrees up from
   sideways, and one within `PotScoopWithin`. Not while stirring. In the pot up to 10 cm over the soup; beyond, it is out as

@@ -64,7 +64,7 @@ public partial class Plugin
 	internal static ConfigEntry<bool> ControllerHints, WatchTimer, Tablet, HandPickup;
 	internal static ConfigEntry<float> PickupNearReach, PickupFarRange, PickupCone, PickupPullTime, PickupStowZone, PickupFlyBack, PickupHoldSide, PickupHoldUp, PickupHoldForward, PickupRing, PickupAmountGrowth;
 	internal static ConfigEntry<bool> HandCooking;
-	internal static ConfigEntry<float> PotZone, PotStirTurns, PotSpoonSize, PotSpoonLean, PotSpoonTurn, PotStirFollow, PotStirSwirl, PotFlickHelp, PotScoopWithin, PotSlotsUp, PotItemSize, PotItemDeep, PotCardHigh, PotCardSway, PotCloudAmount, PotCloudParts, PotCloudBright, PotHover, PotMealDelay, PotMealHigh, PotCrateSide, PotCrateForward, PotCrateUp, PotCrateWide, PotCrateThick, PotLeaveAt, PotCrateItem, PotCrateEach, PotCratePush, PotCrateDamp, PotCrateSpeed, PotBookSize, PotBookSide, PotBookForward, PotBookUp, PotBookTilt, PotBookGlow, PotBookPer;
+	internal static ConfigEntry<float> PotZone, PotStirTurns, PotSpoonSize, PotSpoonLean, PotSpoonTurn, PotStirFollow, PotStirSwirl, PotStirThick, PotSoupTurn, PotFlickHelp, PotScoopWithin, PotSlotsUp, PotItemSize, PotItemDeep, PotCardHigh, PotCardSway, PotCloudAmount, PotCloudParts, PotCloudBright, PotHover, PotMealDelay, PotMealHigh, PotCrateSide, PotCrateForward, PotCrateUp, PotCrateWide, PotCrateThick, PotLeaveAt, PotCrateItem, PotCrateEach, PotCratePush, PotCrateDamp, PotCrateSpeed, PotBookSize, PotBookSide, PotBookForward, PotBookUp, PotBookTilt, PotBookGlow, PotBookPer;
 	internal static ConfigEntry<bool> PotCrateRoll, PotCrateFree, PotWalk, PotBook, PotAgain;
 	internal static ConfigEntry<string> PotItems, PotCrateLook;
 	internal static ConfigEntry<float> TabletWidth, TabletTilt3, TabletGripPalm2, TabletGripAlong2, TabletGripHeight, TabletGripTurn2, WatchSwipeStart, TabletButtonPictures, TabletGrabBelow, TabletGrabLeft, TabletGrabForward, TabletGrabSize;
@@ -453,8 +453,10 @@ public partial class Plugin
 		PotSpoonSize = ui.Number("PotSpoonSize", 0.38f, "The spoon's length (metres).");
 		PotSpoonLean = ui.Number("PotSpoonLean", 20f, "How far the spoon leans in the pot (degrees).");
 		PotSpoonTurn = ui.Number("PotSpoonTurn", 0f, "How far the spoon is turned round its handle where it stands (degrees; 0: its bowl faces the pot's middle).");
-		PotStirFollow = ui.Number("PotStirFollow", 1f, "How fast the ingredients go round after the spoon (1: as fast as it, at most 1.2 turns a second).");
-		PotStirSwirl = ui.Number("PotStirSwirl", 1f, "How many turns of the spoon until the ingredients swirl round at the edge of the pot.");
+		PotStirFollow = ui.Number("PotStirFollow", 1f, "How much the ingredients are carried round while they go to the middle (1: a little, 0.1: hardly).");
+		PotStirSwirl = ui.Number("PotStirSwirl", 1f, "How many turns of the spoon until the ingredients are in the middle of the pot; from there they go under.");
+		PotStirThick = ui.Number("PotStirThick", 0.5f, "How thick the soup feels: how far the spoon stays behind your hand in it (0: not at all).");
+		PotSoupTurn = ui.Number("PotSoupTurn", 1f, "How fast the soup turns with the spoon (1: as fast as it, 0: it stays still).");
 		PotFlickHelp = ui.Number("PotFlickHelp", 0.5f, "How far beside the crate or the pot an ingredient flicked off the spoon may point and still land in it (0: no help, 0.5: 35 degrees, 1: 70 degrees).");
 		PotScoopWithin = ui.Number("PotScoopWithin", 0.09f, "How far beside the spoon's bowl an ingredient may float that it lifts out of the pot (metres).");
 		PotItems = ui.Choice("PotItems", "InPot", "The ingredients in the pot: InPot = they float in it, AbovePot = in slots over it.", "InPot", "AbovePot");

@@ -18,15 +18,18 @@ internal static partial class Backpack
 	private static int pathWritten;
 	private static Task pathTask = Task.CompletedTask;
 
-	private static void PathNote(Vector3 bowl, Quaternion turn, ScoopRule.Event what)
+	private static void PathNote(Hand h, Vector3 drawn, Quaternion drawnTurn, ScoopRule.Event what)
 	{
 		if (pathWritten > PathMost || Time.unscaledTime < pathAt && what is ScoopRule.Event.None or ScoopRule.Event.Catch)
 		{
 			return;
 		}
 		pathAt = Time.unscaledTime + 0.032f;
+		SpoonFree(h, out Vector3 tip, out Quaternion turn);
+		// (the hand's, as before; at the end what the pot made of it)
+		Vector3 bowl = FromSoup(tip) + turn * spoonHold.BowlSpot, drawnAxis = drawnTurn * Vector3.up, late = spoonHold.Behind;
 		Vector3 up = turn * spoonHollow, axis = turn * Vector3.up;
-		path.Append(FormattableString.Invariant($"{Time.unscaledTime:F3} bowl {bowl.x:F3} {bowl.y:F3} {bowl.z:F3} hollow {up.x:F2} {up.y:F2} {up.z:F2} handle {axis.x:F2} {axis.y:F2} {axis.z:F2} turned {spoonSweep:F0} speed {circling.Speed:F2} round {circling.Roundness:F2} {(potStir.Round ? "stirs" : potStir.Free ? "free" : "back")} near {(scoopNear != null ? ScoopGap(scoopNear) : -1f):F3} {(scoop.Loaded ? scoop.Away ? "out" : "on" : "empty")} {what}\n"));
+		path.Append(FormattableString.Invariant($"{Time.unscaledTime:F3} bowl {bowl.x:F3} {bowl.y:F3} {bowl.z:F3} hollow {up.x:F2} {up.y:F2} {up.z:F2} handle {axis.x:F2} {axis.y:F2} {axis.z:F2} turned {spoonSweep:F0} speed {circling.Speed:F2} round {circling.Roundness:F2} {(potStir.Round ? "stirs" : potStir.Free ? "free" : "back")} near {(scoopNear != null ? ScoopGap(scoopNear) : -1f):F3} {(scoop.Loaded ? scoop.Away ? "out" : "on" : "empty")} {what} drawn {drawn.x:F3} {drawn.y:F3} {drawn.z:F3} axis {drawnAxis.x:F2} {drawnAxis.y:F2} {drawnAxis.z:F2} {spoonHold.Now} behind {late.magnitude:F3} {(spoonHold.Touches ? "wall" : "-")}\n"));
 		if (path.Length > 100000)
 		{
 			PathEnd();

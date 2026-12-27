@@ -66,6 +66,16 @@ internal static class TouchStop
 		wantFrame[i] = Time.frameCount;
 	}
 
+	private static readonly int[] holdFrame = { -10, -10 };
+	private static readonly Vector3[] hold = new Vector3[2];
+
+	/// <summary>This frame: the hand is drawn that far beside its place (world), at once: it holds something that can't follow it.</summary>
+	public static void Hold(Hand h, Vector3 by)
+	{
+		hold[I(h)] = by;
+		holdFrame[I(h)] = Time.frameCount;
+	}
+
 	/// <summary>Where the hand's fingertip (Tip) is to a touch surface: how far outside its outline (0: over it) and how high above
 	/// it, real metres. Near it, the hand points.</summary>
 	public static void Near(Hand h, float beside, float off)
@@ -90,6 +100,10 @@ internal static class TouchStop
 	public static Vector3 Push(bool left)
 	{
 		int i = left ? 0 : 1;
+		if (Time.frameCount - holdFrame[i] <= 1)
+		{
+			return applied[i] = hold[i];
+		}
 		Vector3 to = Time.frameCount - wantFrame[i] <= 1 ? want[i] : Vector3.zero;
 		applied[i] = Vector3.Lerp(applied[i], to, 1f - Mathf.Exp(-30f * Time.unscaledDeltaTime));
 		if (applied[i].sqrMagnitude < 1e-8f && to == Vector3.zero)

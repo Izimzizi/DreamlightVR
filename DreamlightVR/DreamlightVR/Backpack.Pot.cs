@@ -104,7 +104,7 @@ internal static partial class Backpack
 	private static bool spoonBuilt;
 	private static float spoonLength;
 	private static int spoonHand = -1;
-	private static float spoonAngle, spoonSweep, spoonTick;
+	private static float spoonAngle, spoonSweep;
 	private static readonly Circling circling = new Circling();
 	private static bool spoonIn;
 	private static Vector3 spoonAxis = Vector3.up;
@@ -402,6 +402,8 @@ internal static partial class Backpack
 		potDrops.Clear();
 		potSpots.Clear();
 		FloatReset();
+		SoupHome();
+		spoonFly.Stop();
 		potForm = -2;
 		soupKnown = floatBroken = false;
 		CardClear();
@@ -1327,6 +1329,7 @@ internal static partial class Backpack
 			PotPart("card", CardPlace);
 			potPlaced++;
 			PotPart("spoon", SpoonPlace);
+			PotPart("soup", SoupPlace);
 			PotPart("scoop", ScoopPlace);
 			PotPart("floating", FloatFrame);
 			PotPart("crate", CratePlace);
