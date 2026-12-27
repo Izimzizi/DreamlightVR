@@ -39,8 +39,8 @@ becomes that version's section, and the release notes on GitHub are taken from i
   stays in the soup, the soup turns with it, and the ingredients go to the middle and under, or back to their places if
   you stop early (`[UI] PotStirThick`, `PotSoupTurn`, `PotStirFollow`, `PotStirSwirl`, `PotSpoonTurn`). Pull the spoon
   up to take it out; the pot is solid for it, and thrown away it flies back. The spoon lifts them out too: then take one off it with the other hand, tip it into the crate, or flick
-  it there or back into the pot (`[UI] PotScoopWithin`, `PotFlickHelp`). A new recipe is shown on the card, without
-  leaving the pot. The meal
+  it there or back into the pot (`[UI] PotScoopWithin`, `PotFlickHelp`). The meal's name and stars are on the card, for a
+  new recipe too, without leaving the pot. The meal
   rises out of the soup and floats over the pot (`[UI] PotMealHigh`): take it, or leave it and it flies into the backpack. You walk and turn as usual meanwhile (`[UI] PotWalk`); more than
   2 m from the pot the cooking ends (`[UI] PotLeaveAt`). The crate looks for a free place beside the stove
   (`[UI] PotCrateFree`) and has three looks (`[UI] PotCrateLook`). `[UI] PotCloudAmount`, `PotCloudParts`,

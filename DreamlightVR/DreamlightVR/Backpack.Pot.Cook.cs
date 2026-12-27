@@ -394,6 +394,8 @@ internal static partial class Backpack
 			mealAt = -1f;
 			// (a new recipe: once the game's scene and pop-up, about a second after the start, are over, if they come: MealTick)
 			mealNew = !cookKnown;
+			mealGotAt = Time.unscaledTime;
+			mealTold = CardWorks;
 			mealWait = Time.unscaledTime + (cookKnown ? 0.3f : 2f);
 			mealSpot = potStall.EndFlowMealPosition;
 			string text = cookName + (cookStars > 0 ? "\n" + cookStars + (cookStars == 1 ? " star" : " stars") : "") + (cookKnown ? "" : "\nNew recipe");
@@ -420,7 +422,22 @@ internal static partial class Backpack
 	private const float MealNewStay = 3f;
 	private static float MealStay => Plugin.PotMealDelay.Value + (mealNew ? MealNewStay : 0f);
 	private static Transform mealSpot;
+	// its name and stars as a note before your eyes: only when the card can't tell them
 	private static string mealNote;
+	private static float mealGotAt = -100f;
+	private static bool mealTold;
+
+	// the card over the pot is there to be read
+	private static bool CardWorks => PotActive && potTurned && !Gone(potCard) && !potBroken.Contains("card");
+
+	/// <summary>The meal just cooked, which the pot's card tells of and which comes out of the pot: no note and no
+	/// flight from your hand for it as well (Backpack.Gains.cs).</summary>
+	private static bool MealShownAtPot(int id) =>
+		Cooking && id == cookMeal && CardWorks || id == mealId && mealTold && Time.unscaledTime - mealGotAt < 3f;
+
+	/// <summary>The game's own picture of the meal it gives you (GiveTaskInfo: only an icon and an amount) isn't worth
+	/// bringing the flat screen before you for (WorldPrompts.cs). It runs and ends by itself.</summary>
+	internal static bool MealPictureUp => Cooking && CardWorks || mealTold && Time.unscaledTime - mealGotAt < 8f;
 
 	private static void MealTick()
 	{
@@ -439,8 +456,12 @@ internal static partial class Backpack
 			mealWait = -1f;
 			if (mealNote != null)
 			{
-				NoLabel(Hand.Main, mealNote);
-				noAway = true;
+				if (!CardWorks)
+				{
+					Plugin.L.LogInfo("Cooking: the card isn't there: the meal's name and stars as a note");
+					NoLabel(Hand.Main, mealNote);
+					noAway = true;
+				}
 				mealNote = null;
 			}
 			mealSlot = SlotWith(mealId);

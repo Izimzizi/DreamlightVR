@@ -181,6 +181,15 @@ internal static class WorldPrompts
 				continue;
 			}
 			string type = TypeOf(g);
+			if (type == "GardeningTaskInfo" && Backpack.MealPictureUp)
+			{
+				// the meal you cooked by hand: it is before you already
+				if (logged.Add("meal picture"))
+				{
+					Plugin.L.LogInfo("World prompts: the game's picture of the cooked meal doesn't bring the screen");
+				}
+				continue;
+			}
 			if (OnlyOnScreen(type))
 			{
 				picker = true;

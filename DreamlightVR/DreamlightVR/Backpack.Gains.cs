@@ -355,6 +355,11 @@ internal static partial class Backpack
 		{
 			Watch.PickedUp(g.Id, name, g.Amount, icon);
 		}
+		if (MealShownAtPot(g.Id))
+		{
+			// (cooked by hand: it comes out of the pot, under its card)
+			return;
+		}
 		if (Plugin.PickupNote.Value)
 		{
 			// over the item's spot, above where the flight starts

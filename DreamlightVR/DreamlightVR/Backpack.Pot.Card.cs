@@ -134,7 +134,7 @@ internal static partial class Backpack
 		// the meal just made, until something new goes in or another recipe is opened
 		if (againIds != null && (!againEmpty || potIn.Count == 0 && potDrops.Count == 0 && fillIds.Count == 0))
 		{
-			l.CardDone(againName, againIcon, mealWait > 0f || !Gone(meal), againShown, againNew ? againStars : -1);
+			l.CardDone(againName, againIcon, mealWait > 0f || !Gone(meal), againShown, againNew, againStars);
 			return;
 		}
 		// (named only when you know the recipe, as in the flat menu)

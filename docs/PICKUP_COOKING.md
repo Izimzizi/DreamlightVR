@@ -331,7 +331,7 @@ HandPickup`, on by default. First person only, and not while mounted or in a men
 - Allowed: the item is in the menu's list, carries the kitchen's mark if the menu asks for one, and `GetItemAmount`
   with the menu's `ingredientState` is above what is already in.
 - Card (`Backpack.Pot.Card.cs`): a small thing of paper that tells only of the pot: what is still to go in, what stirring
-  makes, the meal that came out. Name and stars only for a recipe you know (`Cookbook.IsRecipeUnlocked`), else "New recipe". Coal: cost and amount
+  makes, the meal that came out with its stars. Before the cook, name and stars only for a recipe you know (`Cookbook.IsRecipeUnlocked`), else "New recipe". Coal: cost and amount
   held, with the flat button's icon; nothing where the flat button shows none.
 - The spoon is drawn with the world, so the soup covers its bowl. In the soup it belongs to the pot
   (`SpoonHold`, `PotHold.cs`): the bowl's hollow stays 3.5 cm under, goes where the hand would take it, inside the wall and a
@@ -361,6 +361,9 @@ HandPickup`, on by default. First person only, and not while mounted or in a men
   `_mCookingDone`). No hook, another stall or another meal: the game's scene runs, and the pot is back after it.
 - Back at the pot from a menu of the game (that scene, a full bag): a B pressed within 0.8 s is the one that closed it and
   doesn't end the cooking.
+- The meal is told of on the card alone. No note before your eyes (that one comes only when the card is missing), no pick-up
+  note and no second flight from the hand (`MealShownAtPot`). The game's own picture of a given item (`UiRoot/World/GiveTaskInfo`, a
+  `GardeningTaskInfo`: an icon and an amount) runs unseen: it doesn't bring the flat screen to arm's reach (`MealPictureUp`).
 - The spoon, card, crate, clouds and floating items are guarded one by one: one that fails is left out or gets its simpler
   form. Without the spoon, or if nothing is put in its place within a second, the flat menu comes. `HandCooking` off
   brings it too, also in the middle of a visit. There is no button for it.
