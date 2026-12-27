@@ -179,17 +179,9 @@ internal static class FingerSurvey
 			{
 				if (GameControls.ActionName(ia[i].Action) == "Track")
 				{
-					UiRoot root = BaseUiRoot.Instance?.TryCast<UiRoot>();
-					if (root != null && root.ShouldBlockShortcuts)
-					{
-						Plugin.L.LogInfo("Finger tap to track: " + clicked.name + ": the game blocks its hints now, nothing tracked");
-						return false;
-					}
-					Plugin.L.LogInfo("Finger tap to track: " + clicked.name + " in " + ScreenPlace.MainMenuName + ", the hint \"" + Label(sc) + "\" fired");
-					sc.TriggeredEvent?.Invoke();
-					sc.Triggered?.Invoke();
-					sc.SendCommands();
-					return true;
+					bool done = HintTap.Fire(sc, out string how);
+					Plugin.L.LogInfo("Finger tap to track: " + clicked.name + " in " + ScreenPlace.MainMenuName + ", the hint \"" + Label(sc) + "\": " + how);
+					return done;
 				}
 			}
 		}

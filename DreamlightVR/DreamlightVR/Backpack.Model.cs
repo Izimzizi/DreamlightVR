@@ -46,6 +46,11 @@ internal static partial class Backpack
 	private static void ModelEnsure()
 	{
 		HookAvatar();
+		// none yet (it didn't load), or gone with the area the bag was first taken out in
+		if (model == null || model.WasCollected)
+		{
+			modelDirty = true;
+		}
 		if (!modelDirty || loading)
 		{
 			return;

@@ -7,7 +7,8 @@ namespace DreamlightVR;
 
 /// <summary>
 /// The mod's one MonoBehaviour (on a hidden DontDestroyOnLoad object made by Plugin.CreateHost).
-///  - A second after the game's first frame it builds the rig and starts OpenXR (5 tries, 3 s apart).
+///  - A second after the game's first frame it builds the rig and starts OpenXR (5 tries, 3 s apart, then one every
+///    10 s for some minutes while the title is up: a headset or SteamVR that comes on later).
 ///  - Every frame it runs the mod's modules in a fixed order (Steps); the rig's pose update runs later, just before
 ///    Unity draws, and the frame goes to the headset at the end of the frame.
 ///  - If the game destroys it, a new one is made; when the game quits, OpenXR is shut down.
@@ -142,13 +143,23 @@ public class VrHost(IntPtr ptr) : MonoBehaviour(ptr)
 
 	private IEnumerator StartOpenXR()
 	{
-		for (int attempt = 1; attempt <= 5 && !VRRig.Ready; attempt++)
+		const int quick = 5, most = 35;
+		for (int attempt = 1; attempt <= most && !VRRig.Ready; attempt++)
 		{
+			// (a try can hold up a frame: not in flat play)
+			while (attempt > quick && Game.InWorld)
+			{
+				yield return new WaitForSecondsRealtime(3f);
+			}
 			if (VRRig.I != null && VRRig.I.OpenXrStart(attempt))
 			{
 				yield break;
 			}
-			yield return new WaitForSecondsRealtime(3f);
+			if (attempt == quick)
+			{
+				Plugin.L.LogWarning("No headset yet: tried again every 10 s for 5 minutes while the title is up. After that, restart the game with SteamVR running.");
+			}
+			yield return new WaitForSecondsRealtime(attempt < quick ? 3f : 10f);
 		}
 	}
 

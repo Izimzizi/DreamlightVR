@@ -330,13 +330,20 @@ internal static class UiPass
 	// comes from URP's CopyDepth pass, which runs in all of them).
 	private static bool Wanted(Camera eye)
 	{
-		return Plugin.UiAntiAliasing?.Value != "On" && Layer != 0 && eye != null;
+		// (without the helper nothing would lay the UI's pictures over the eyes: no UI at all in the headset)
+		return Plugin.UiAntiAliasing?.Value != "On" && Layer != 0 && eye != null && Dlss.CanComposite;
 	}
 
 	// Game.Tick, every frame: the eyes' culling mask with the UI taken out (or the screen layer put in), and the UI
 	// cameras switched on or off.
 	public static int EyeMask(VRRig rig, int mask)
 	{
+		if (Active && (leftCam == null || rightCam == null))
+		{
+			// gone with their eyes: made again
+			Stop();
+			Active = false;
+		}
 		bool on = rig != null && Wanted(rig.LeftEye);
 		if (on != Active)
 		{

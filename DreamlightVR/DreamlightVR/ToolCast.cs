@@ -43,6 +43,13 @@ internal static class ToolCast
 
 	private static int tipGrab = -1;
 
+	// the rod was grabbed anew with the line out: its direction is known, its tip not yet (taken with the line back in)
+	private static bool tipRough;
+
+	private static int newGrab = -1;
+
+	private static float newGrabAt;
+
 	private static Vector3 tipLocal;
 
 	// when the last bite was answered: the pull's follow-through is not a cancel
@@ -142,16 +149,38 @@ internal static class ToolCast
 		// differently). The game animates the rod's own tip (it bends and whips: 10-50 m/s in the log), so the
 		// motion is measured from your controller, not from it.
 		FishingRod.BobberState state = rod.bobberState;
+		if (tipRough && state == FishingRod.BobberState.None)
+		{
+			tipGrab = -1;
+		}
 		if (c != tipController || HeldItem.GrabVersion != tipGrab)
 		{
 			if (state != FishingRod.BobberState.None)
 			{
+				// The line is out: the tip bends now. Yank and crank only need which way the rod points, which its
+				// handle gives, once the rod has settled in the fist (Resnap eases it in).
+				if (newGrab != HeldItem.GrabVersion)
+				{
+					newGrab = HeldItem.GrabVersion;
+					newGrabAt = now;
+				}
 				havePrev = false;
-				return;
+				if (now - newGrabAt < 0.5f || !HeldItem.RodAxis(out Vector3 axis))
+				{
+					return;
+				}
+				tipLocal = Quaternion.Inverse(c.rotation) * axis.normalized * (tipLocal.sqrMagnitude > 0.01f ? tipLocal.magnitude : 1.5f);
+				tipRough = true;
+				ToolReel.Mark();
+				Plugin.L.LogInfo("Fishing: the rod taken with the line out: yank and crank work from here");
+			}
+			else
+			{
+				tipRough = false;
+				tipLocal = Quaternion.Inverse(c.rotation) * (tipT.position - c.position);
 			}
 			tipController = c;
 			tipGrab = HeldItem.GrabVersion;
-			tipLocal = Quaternion.Inverse(c.rotation) * (tipT.position - c.position);
 			if (tipLocal.magnitude > 1.5f)
 			{
 				tipLocal = tipLocal.normalized * 1.5f;

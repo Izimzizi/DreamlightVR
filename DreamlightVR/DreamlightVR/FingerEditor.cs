@@ -204,7 +204,7 @@ internal static class FingerEditor
 			return;
 		}
 		marker.transform.position = j.position;
-		Material m = mats[(int)kind];
+		Material m = mats[Mathf.Min((int)kind, mats.Length - 1)];
 		Renderer rr = marker.GetComponent<Renderer>();
 		if (m != null && rr.sharedMaterial != m)
 		{

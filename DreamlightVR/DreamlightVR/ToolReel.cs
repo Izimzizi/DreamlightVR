@@ -110,6 +110,20 @@ internal static class ToolReel
 		havePrev = false;
 	}
 
+	/// <summary>A hand there (its controller, the middle of its fist) is at the held rod's reel.</summary>
+	internal static bool InReach(Transform c, Vector3 from)
+	{
+		return Plugin.TwoHandedReel.Value && haveFrame && Time.frameCount - tickFrame <= 2 && c != null && AtReel(c, from, out _);
+	}
+
+	private static bool AtReel(Transform c, Vector3 from, out float d)
+	{
+		// from the middle of the fist (from)
+		d = Mathf.Min((c.position - reelPoint).magnitude, (from - reelPoint).magnitude);
+		// anywhere on the drawn reel counts
+		return d <= Reach || haveModel && (RodModel.NearReel(c.position, 0.06f) || RodModel.NearReel(from, 0.06f));
+	}
+
 	// The off-hand grip was pressed near the held rod: take the reel if it is near enough.
 	internal static bool TryTake(Transform c, bool left, bool main, Vector3 from)
 	{
@@ -117,10 +131,7 @@ internal static class ToolReel
 		{
 			return false;
 		}
-		// from the middle of the fist (from)
-		float d = Mathf.Min((c.position - reelPoint).magnitude, (from - reelPoint).magnitude);
-		// anywhere on the drawn reel counts
-		if (d > Reach && !(haveModel && (RodModel.NearReel(c.position, 0.06f) || RodModel.NearReel(from, 0.06f))))
+		if (!AtReel(c, from, out float d))
 		{
 			Log("grip " + (d * 100f).ToString("0") + " cm from the reel - takes the rod instead");
 			return false;

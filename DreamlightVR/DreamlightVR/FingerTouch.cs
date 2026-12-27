@@ -29,6 +29,9 @@ internal static class FingerTouch
 		// where the press started (the press stays there until the finger slides far enough to drag)
 		public Vector3 PressAt;
 		public Vector2 PressPx;
+		// a hint of the game's under the press (HintTap): fired on letting go, or its button held meanwhile
+		public Shortcut Hint;
+		public Layouts.El HintHold = Layouts.El.None;
 		public Transform Dot;
 		public Material DotMat;
 	}
@@ -178,6 +181,10 @@ internal static class FingerTouch
 		{
 			Drag(f);
 		}
+		if (f.Down && f.HintHold != Layouts.El.None)
+		{
+			HintTap.Hold(f.HintHold);
+		}
 		if (f.Down && front < 0f)
 		{
 			// the drawn finger rests on the screen
@@ -242,7 +249,7 @@ internal static class FingerTouch
 		GameObject pressed = null;
 		GameObject drag = null;
 		GameObject hitGo = target;
-		if ((target == null || ExecuteEvents.GetEventHandler<IPointerClickHandler>(target) == null) && TapShortcut(target, d.position))
+		if ((target == null || ExecuteEvents.GetEventHandler<IPointerClickHandler>(target) == null) && TapShortcut(f, target, d.position))
 		{
 			d.eligibleForClick = false;
 			if (Plugin.Haptics.Value)
@@ -313,11 +320,10 @@ internal static class FingerTouch
 	}
 
 	// A footer hint (the game's Shortcut: "Track Duty", "Reset Filters"...) under the finger: it takes no clicks, only its
-	// buttons (Rewired actions), so a tap does what its button does: as Shortcut.OnAction does once its action fires,
-	// unless the game blocks shortcuts now (UiRoot.ShouldBlockShortcuts) or it is off: its TriggeredEvent, its
-	// Triggered and its commands (SendCommands: e.g. DreamlightMenu's "Track Duty"). Written to the log with the action,
-	// the VR button for it and whether that button's game contexts are on.
-	private static bool TapShortcut(GameObject hit, Vector2 px)
+	// buttons (Rewired actions), so a tap does what its button does (HintTap), on letting go as for a button; a hint
+	// that wants a hold gets it from the finger resting there. Written to the log with the action, the VR button for it
+	// and whether that button's game contexts are on.
+	private static bool TapShortcut(Finger f, GameObject hit, Vector2 px)
 	{
 		Shortcut sc = null;
 		try
@@ -348,16 +354,27 @@ internal static class FingerTouch
 				Layouts.El el = GameControls.ControlFor(id);
 				acts += (acts.Length > 0 ? ", " : "") + GameControls.ActionName(id) + " (" + id + ") on " + el + GameControls.ContextsOf(id);
 			}
-			UiRoot root = BaseUiRoot.Instance?.TryCast<UiRoot>();
-			bool blocked = root != null && root.ShouldBlockShortcuts;
-			Plugin.L.LogInfo("Finger tap on the hint " + Util.Path(sc.transform) + ": " + (acts.Length > 0 ? acts : "no actions") + (blocked ? " - shortcuts blocked now" : " - done"));
-			if (blocked)
+			bool ok = HintTap.Allowed(sc, out string how);
+			if (ok)
 			{
-				return true;
+				bool hold = HintTap.IsHold(sc);
+				Layouts.El el = HintTap.Button(sc);
+				if (!hold)
+				{
+					f.Hint = sc;
+					how = "fires on letting go";
+				}
+				else if (HintTap.IsPad(el))
+				{
+					f.HintHold = el;
+					how = "a hold: its button is held while the finger rests";
+				}
+				else
+				{
+					how = "a hold with no button of ours to hold, nothing done";
+				}
 			}
-			sc.TriggeredEvent?.Invoke();
-			sc.Triggered?.Invoke();
-			sc.SendCommands();
+			Plugin.L.LogInfo("Finger on the hint " + Util.Path(sc.transform) + ": " + (acts.Length > 0 ? acts : "no actions") + " - " + how);
 			return true;
 		}
 		catch (Exception ex)
@@ -400,6 +417,11 @@ internal static class FingerTouch
 		{
 			return;
 		}
+		// a pop-up is on top: what is behind it can't be pressed through it
+		if (ScreenPlace.PopupOnTop && ScreenPlace.TopMenuRef != null && !b.transform.IsChildOf(ScreenPlace.TopMenuRef.transform))
+		{
+			return;
+		}
 		RectTransform rt = b.GetComponent<RectTransform>();
 		Canvas c = b.GetComponentInParent<Canvas>();
 		if (rt == null || c == null)
@@ -415,6 +437,14 @@ internal static class FingerTouch
 		if (!RectTransformUtility.RectangleContainsScreenPoint(rt, px, cam))
 		{
 			return;
+		}
+		// the game hides the menus under the top one by switching their canvases off
+		foreach (Canvas over in b.GetComponentsInParent<Canvas>())
+		{
+			if (over != null && !over.enabled)
+			{
+				return;
+			}
 		}
 		foreach (CanvasGroup g in b.GetComponentsInParent<CanvasGroup>())
 		{
@@ -444,6 +474,7 @@ internal static class FingerTouch
 		if (drag == null || drag.WasCollected)
 		{
 			// slid off the press with nothing to drag: no click on letting go
+			NoHint(f);
 			d.eligibleForClick = false;
 			return;
 		}
@@ -462,10 +493,27 @@ internal static class FingerTouch
 		ExecuteEvents.Execute(drag, d, ExecuteEvents.dragHandler);
 	}
 
+	private static void NoHint(Finger f)
+	{
+		f.Hint = null;
+		f.HintHold = Layouts.El.None;
+	}
+
 	private static void Release(Finger f, GameObject unused)
 	{
 		PointerEventData d = f.Data;
 		f.Down = false;
+		Shortcut hint = f.Hint;
+		NoHint(f);
+		if (hint != null)
+		{
+			bool fired = HintTap.Fire(hint, out string how);
+			Plugin.L.LogInfo("Finger tap on a hint: " + how);
+			if (fired)
+			{
+				TouchStop.Fired(f.Hand);
+			}
+		}
 		GameObject pressed = d.pointerPress;
 		bool click = d.eligibleForClick && !d.dragging && pressed != null && !pressed.WasCollected;
 		if (pressed != null && !pressed.WasCollected)
@@ -505,6 +553,7 @@ internal static class FingerTouch
 		if (f.Down)
 		{
 			d.eligibleForClick = false;
+			NoHint(f);
 			Release(f, null);
 		}
 		if (f.Over != null && !f.Over.WasCollected)

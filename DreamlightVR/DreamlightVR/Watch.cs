@@ -1693,7 +1693,8 @@ internal static partial class Watch
 			{
 				return;
 			}
-			pieces.Clear();
+			// (another HUD: the old one's pieces back to it, or away with it)
+			GiveBackAll();
 		}
 		BuildPages();
 		Take("quest", hud._questTracker, questHolder, false);
@@ -1836,6 +1837,11 @@ internal static partial class Watch
 					{
 						g.alpha = 1f;
 					}
+				}
+				else if (p.T != null && !p.T.WasCollected)
+				{
+					// the HUD it came from is gone (Return to title): left on our canvas it lay under the next one's
+					Object.Destroy(p.T.gameObject);
 				}
 			}
 			catch

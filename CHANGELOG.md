@@ -459,6 +459,32 @@ becomes that version's section, and the release notes on GitHub are taken from i
 
 ### Fixed
 
+- **After a full review of the mod** (#43):
+  - The game's yes / no and OK boxes (a visitor, an invite, a lost connection, an error) were never shown in the headset
+    during play, and seemed to freeze the game. They come up in front of you, also over a present or the pot.
+  - A finger on a pop-up's text or background could press a button of the menu hidden behind it.
+  - A finger on a button hint fires when you let go, not at the touch, and never a hint the game has switched off.
+    Hints that want a hold ("Reset room") get it from the resting finger; a touch fired them at once.
+  - A new item the game shows without a box (the board game's ranking) left you with an invisible present that held both
+    hands. Its items show at once; a box that can't be drawn, or is left alone for a minute, opens by itself.
+  - Cooking: a stir that ended while the pot was still being filled cooked with what was already in it.
+  - Backpack: part of a stack thrown with the bag away wasn't dropped, and dropped by itself when the bag next came out.
+    The bag had no model after leaving the area it was first taken out in. Taking it out could open the wardrobe or the
+    furniture instead. Taking it while it flew back gave none. Flowers and leaves used more and more video memory.
+  - Using a held item with the bag away also opened the tool or emote wheel. The other hand's grip on a tool or the reel
+    could take an item from the ground instead.
+  - Tablet: an outfit changed from it is saved when you put it away. A conversation or a gift is never closed with it, its
+    buttons wait while another menu is up, and Furniture opens in front of you, so letting go doesn't end building. A
+    hand that works a tool or the reel doesn't take it, and no button stays pressed when it goes away.
+  - Fishing: a rod taken after the cast reacts to pulling and cranking.
+  - The map and the decal editor move smoothly with the stick, also with "menu stick steps" on.
+  - The flat HUD shows in the diorama view, and with the watch, its notes or its timer off: nothing else told it there.
+  - Watch: the pick-up list shows over the watch, not on the phone at your chest, and the watch wakes with gestures off.
+  - Without the mod's `ddv_dlss.dll` there was no UI at all in the headset; it is drawn with the world then. DLAA and DLSS
+    on a PC that can't run them trembled; they become TAA.
+  - The headset or SteamVR may come on up to five minutes after the game's title. The seated height is taken again once the
+    headset is worn.
+
 - Backpack: it stopped opening after a while. The game's clean-up of unused assets (as at an area change) could destroy
   a material the mod keeps for the slots; kept ones are now protected and made again if they are gone.
 - Backpack: flowers and leaves had black edges with [Camera] `UiAntiAliasing2` Off. The part of an item that its

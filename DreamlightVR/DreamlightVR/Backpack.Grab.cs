@@ -233,7 +233,7 @@ internal static partial class Backpack
 
 	private static bool GrabFree(Hand h)
 	{
-		if (OwnsHand(h) || held[(int)h] != null || HeldItem.HandHoldsTool(h) || HeldItem.FloatTakes(h, out _) || ToolReel.Held || ToolRing.WheelOpen
+		if (OwnsHand(h) || held[(int)h] != null || HeldItem.HandHoldsTool(h) || HeldItem.FloatTakes(h, out _) || HeldItem.SecondTakes(h) || ToolReel.Held || ToolRing.WheelOpen
 			|| ChestPhone.OwnsHand(h) || PhoneCamera.OwnsTrigger(h) || Gestures.OverShoulder(h, 0f))
 		{
 			return false;

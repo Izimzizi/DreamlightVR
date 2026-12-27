@@ -87,6 +87,12 @@ internal static partial class Backpack
 		spoonIn = spoonHold.Now == SpoonHold.Step.Soup && !scoop.Loaded;
 		Vector3 bowl = spoonHold.Bowl;
 		circling.Tick(spoonIn && !Cooking, bowl.x, bowl.z, dt);
+		// what the pot is being filled with is still on its way: the turns count from when all of it is in (the cook
+		// started with the first vegetable that makes a meal, and the rest was dropped)
+		if (fillIds.Count > 0 || potDrops.Count > 0)
+		{
+			circling.Again();
+		}
 		spoonSweep = circling.Turned * Mathf.Rad2Deg;
 		if (!spoonIn || Cooking)
 		{

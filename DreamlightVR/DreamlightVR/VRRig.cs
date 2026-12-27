@@ -410,6 +410,11 @@ internal class VRRig
 			Plugin.L.LogInfo("Recentre: the OpenXR room changed (reference space change), the view and the floor taken again");
 			RequestRecenter(full: true);
 		}
+		if (OwnXR.TakeFirstFocus())
+		{
+			Plugin.L.LogInfo("Recentre: the headset is on for the first time, the view and the floor taken again");
+			RequestRecenter(full: true);
+		}
 		if (centreWanted && TrackingValid)
 		{
 			centreWanted = false;

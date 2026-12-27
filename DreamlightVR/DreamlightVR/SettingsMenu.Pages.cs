@@ -330,7 +330,7 @@ internal static partial class SettingsMenu
 		Slider("  panel height", Plugin.PanelHeight, 0.05f, -1f, 0.5f);
 		Heading("HUD screen (no menu open)");
 		Options("Flat HUD during play", Plugin.FlatHudInPlay,
-			"Hidden: no flat screen in front of you during play; the watch, hints, notes and timer carry its information. Menus and pop-ups still come up within reach.");
+			"Hidden: no flat screen in front of you during play; the watch, hints, notes and timer carry its information. Shown all the same in the diorama view and with the watch, its notes or its timer off. Menus and pop-ups still come up within reach.");
 		Slider("  distance (m)", Plugin.UIDistance, 0.1f, 0.5f, 4f);
 		Slider("  width (m)", Plugin.UIWidth, 0.1f, 0.4f, 4f);
 		Slider("  height", Plugin.UIHeightOffset, 0.05f, -1f, 1f);

@@ -61,8 +61,9 @@ internal static partial class Watch
 	private static void PlaceScreens()
 	{
 		Transform t = ChestPhone.Screen(out float hw, out float hh);
-		// in a hand it always has them; at the chest unless they're opened over the watch
-		if (t != null && (ChestPhone.Held || !open))
+		// in a hand it always has them; at the chest unless they're opened over the watch, or the pick-up list shows there
+		// (it comes up as you raise the wrist: on the phone at your chest you didn't see it)
+		if (t != null && (ChestPhone.Held || !open && !listUp))
 		{
 			screenHalfW = hw;
 			screenHalfH = hh;

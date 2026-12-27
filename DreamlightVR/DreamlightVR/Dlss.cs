@@ -24,7 +24,25 @@ namespace DreamlightVR;
 // texture, which then goes to the headset as before. Each eye has its own DLSS instance, so its own history.
 internal static class Dlss
 {
-	public static bool Wanted => Plugin.AntiAliasing != null && IsDlss(Plugin.AntiAliasing.Value);
+	/// <summary>DLAA or a DLSS mode is chosen and this PC can run it (or it isn't known yet).</summary>
+	public static bool Wanted => Chosen && !unusable;
+
+	private static bool Chosen => Plugin.AntiAliasing != null && IsDlss(Plugin.AntiAliasing.Value);
+
+	// it can't run here (no RTX card, an old driver, a file missing): the eyes go back to URP's own TAA at full size.
+	// Without that nobody resolved the jitter URP adds for DLSS (the picture trembled), and the DLSS modes' smaller
+	// picture was only stretched.
+	private static bool unusable;
+
+	/// <summary>UiPass: the helper that lays the UI over the eye pictures is there.</summary>
+	public static bool CanComposite => Load();
+
+	private static void Unusable(string why)
+	{
+		unusable = true;
+		Plugin.L.LogWarning("DLSS: " + Plugin.AntiAliasing.Value + " can't run here (" + why + "): TAA instead");
+		Plugin.AntiAliasingAgain();
+	}
 
 	public static bool IsDlss(string mode) => mode == "DLAA" || (mode != null && mode.StartsWith("DLSS"));
 
@@ -34,7 +52,7 @@ internal static class Dlss
 	{
 		get
 		{
-			switch (Plugin.AntiAliasing?.Value)
+			switch (Wanted ? Plugin.AntiAliasing.Value : null)
 			{
 			case "DLSS Quality": return 2f / 3f;
 			case "DLSS Balanced": return 0.58f;
@@ -140,7 +158,9 @@ internal static class Dlss
 	private static readonly Vector2[] jitter = new Vector2[2];
 
 	// native pointers of render textures, fetched once each (GetNativeTexturePtr waits for the render thread)
-	private static readonly Dictionary<IntPtr, (IntPtr ptr, int w, int h)> nativePtrs = new Dictionary<IntPtr, (IntPtr, int, int)>();
+	// (by Unity's instance id, which is never used again: another texture can get a collected one's address, and DLSS
+	// was then given a freed native texture)
+	private static readonly Dictionary<int, (IntPtr ptr, int w, int h)> nativePtrs = new Dictionary<int, (IntPtr, int, int)>();
 
 	private static int depthId, motionId;
 	private static Il2CppSystem.Action<ScriptableRenderContext, Camera> camEndHook;
@@ -308,11 +328,19 @@ internal static class Dlss
 		}
 		if (!Load())
 		{
+			if (Wanted)
+			{
+				Unusable(Dll + " isn't there or doesn't load");
+			}
 			return;
+		}
+		if (Wanted && initIssued && DDV_DLSS_Status() < 0)
+		{
+			Unusable("NVIDIA's DLSS didn't start or stopped, see the lines above");
 		}
 		if (!initIssued && Wanted && !File.Exists(Path.Combine(Plugin.Dir, "nvngx_dlss.dll")))
 		{
-			Problem("nvngx_dlss.dll missing in the plugin folder - DLAA not available");
+			Unusable("nvngx_dlss.dll is missing in the plugin folder");
 		}
 		else if (!initIssued && Wanted && VRRig.Ready && VRRig.I != null && VRRig.I.LeftEye != null && VRRig.I.LeftEye.targetTexture != null)
 		{
@@ -459,18 +487,18 @@ internal static class Dlss
 		}
 	}
 
-	// a render texture about to be destroyed: drop its cached native pointer (a new one may get its address)
+	// a render texture about to be destroyed: drop its cached native pointer
 	public static void Forget(RenderTexture rt)
 	{
 		if (rt != null)
 		{
-			nativePtrs.Remove(rt.Pointer);
+			nativePtrs.Remove(rt.GetInstanceID());
 		}
 	}
 
 	private static IntPtr Native(RenderTexture rt)
 	{
-		IntPtr key = rt.Pointer;
+		int key = rt.GetInstanceID();
 		if (!nativePtrs.TryGetValue(key, out var v) || v.w != rt.width || v.h != rt.height || v.ptr == IntPtr.Zero)
 		{
 			v = (rt.GetNativeTexturePtr(), rt.width, rt.height);

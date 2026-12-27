@@ -542,7 +542,7 @@ public partial class Plugin
 		VRButtonPictures = ui.Flag("VRButtonPictures", true,
 			"Button prompts show the VR controller's own buttons (Steam Frame, or Quest / Index) that do the action right now. Off = the game's Xbox pictures.");
 		FlatHudInPlay = ui.Choice("FlatHudInPlay2", "Hidden",
-			"The flat HUD screen in front of you during play (no menu open). Hidden: not drawn; the watch, hints, notes and timer still work, menus and pop-ups still come up within reach, and the screen comes back for a tutorial or message the game puts up.",
+			"The flat HUD screen in front of you during play (no menu open). Hidden: not drawn; the watch, hints, notes and timer still work, menus and pop-ups still come up within reach, and the screen comes back for a tutorial or message the game puts up, in the diorama view, and while the watch, its notes or its timer are switched off.",
 			"Shown", "Hidden");
 		UIDistance = ui.Number("Distance", 1.6f, "Distance of the HUD screen shown when no menu is open (metres).");
 		UIWidth = ui.Number("Width", 1.6f, "Width of the HUD screen (metres).");
@@ -575,6 +575,9 @@ public partial class Plugin
 
 	// A new anti-aliasing mode needs new eye textures, the right URP asset, the eye cameras' AA set again and a
 	// fresh DLSS state.
+	/// <summary>The eyes' anti-aliasing set up again (Dlss: the chosen one can't run here).</summary>
+	internal static void AntiAliasingAgain() => AntiAliasingChanged(null, null);
+
 	private static void AntiAliasingChanged(object sender, EventArgs e)
 	{
 		VRRig.I?.ApplyEyeTextures();

@@ -167,6 +167,18 @@ internal static partial class HeldItem
 	private static Vector3 reelSideLocal;
 	private static Vector3 rodAxisLocal;
 
+	/// <summary>ToolCast: the way the held rod points now (world), from its handle, not from its bending tip.</summary>
+	internal static bool RodAxis(out Vector3 axis)
+	{
+		axis = Vector3.zero;
+		if (!GrabbedRod(out _, out Transform handle) || reelHandle != handle.Pointer || reelVersion != GrabVersion)
+		{
+			return false;
+		}
+		axis = handle.TransformVector(rodAxisLocal);
+		return axis.sqrMagnitude > 1e-6f;
+	}
+
 	private static void ReelTick(VRRig rig)
 	{
 		if (!GrabbedRod(out FishingRod rod, out Transform handle))

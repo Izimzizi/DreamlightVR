@@ -404,7 +404,16 @@ internal static partial class Backpack
 		{
 			if (!s.HasModel && s.Slot.Id != 0)
 			{
-				TryModel(s);
+				try
+				{
+					TryModel(s);
+				}
+				catch (Exception ex)
+				{
+					// one item that can't be drawn doesn't close the bag
+					s.HasModel = true;
+					Warn("item " + s.Slot.Id, ex);
+				}
 			}
 		}
 		PendingIcons();
@@ -686,7 +695,14 @@ internal static partial class Backpack
 			spot.Count = CountBadge(spot.T, size);
 			SetCount(spot.Count, s.Amount);
 			spot.Shown = s.Amount;
-			SpotMarks(spot, size);
+			try
+			{
+				SpotMarks(spot, size);
+			}
+			catch (Exception ex)
+			{
+				Warn("item marks", ex);
+			}
 			Request(s);
 		}
 		return spot;

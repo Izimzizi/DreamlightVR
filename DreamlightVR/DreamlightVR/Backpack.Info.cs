@@ -200,6 +200,13 @@ internal static partial class Backpack
 
 	private static void Marker(Transform parent, List<MarkerPart> parts, string fallback, Color color, Vector3 at, float size)
 	{
+		if (parts != null && parts.Exists(p => Gone(p.Sprite)))
+		{
+			// the game let go of its inventory's pictures: read again with the next slots
+			questParts = giftParts = null;
+			markerSpritesRead = false;
+			parts = null;
+		}
 		if (parts == null)
 		{
 			TextMeshPro t = Text(parent, fallback, 0.16f, new Vector2(size, size), at);

@@ -264,7 +264,8 @@ logs since, and from the game's exported models. What isn't proven says "inferen
   ingredients can already make another meal: wait until autofilling is over.
 
 - The character is drawn as usual while the menu is open and hidden only during the result scene.
-- The hidden menu doesn't react to B by itself; calling its exit works.
+- The hidden menu does react to B (`CookingMenu.HandleRedirection`): it takes out the last ingredient, and leaves once
+  the pot is empty. Calling its exit leaves at once.
 - Spoon: item 31201214 (`RLM_AliceIP_Alic_010_Spoons`) is one spoon, 0.38 m long, one mesh, its bowl at -z, the hollow
   open to +y, deepest 8.5 cm from the tip.
 - The middle of an item's box is often empty: 5.1 cm to the nearest surface for soil, 5.2 for soft wood, 3.3 for a daisy.

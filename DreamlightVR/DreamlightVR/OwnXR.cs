@@ -701,9 +701,28 @@ internal static unsafe partial class OwnXR
 		return true;
 	}
 
+	// 0: never focused yet, 1: just now, 2: taken
+	private static int firstFocus;
+
+	/// <summary>The headset is worn and shows the game for the first time since the start (VRRig: until then the floor
+	/// and the seated height were taken from a headset lying on the desk).</summary>
+	public static bool TakeFirstFocus()
+	{
+		if (firstFocus != 1)
+		{
+			return false;
+		}
+		firstFocus = 2;
+		return true;
+	}
+
 	private static void OnSessionState(int state)
 	{
 		sessionState = state;
+		if (state == XrT.StateFocused && firstFocus == 0)
+		{
+			firstFocus = 1;
+		}
 		Log("session state " + state switch
 		{
 			XrT.StateIdle => "IDLE",

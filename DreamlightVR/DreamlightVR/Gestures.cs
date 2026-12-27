@@ -32,7 +32,7 @@ internal static class Gestures
 	public static void Update()
 	{
 		VRRig rig = VRRig.I;
-		if (!VRRig.Ready || rig == null || !rig.TrackingValid || !Plugin.GesturesOn.Value || SettingsMenu.Open || FingerEditor.Active)
+		if (!VRRig.Ready || rig == null || !rig.TrackingValid || SettingsMenu.Open || FingerEditor.Active)
 		{
 			WristLook = false;
 			wristSince = -1f;
@@ -55,7 +55,13 @@ internal static class Gestures
 		mainLocal /= scale;
 		offLocal /= scale;
 
+		// (looking at your wrist wakes the watch: that isn't one of the gestures the setting switches off)
 		Wrist(head, off, now);
+		if (!Plugin.GesturesOn.Value)
+		{
+			atMouth[0] = atMouth[1] = atShoulder[0] = atShoulder[1] = false;
+			return;
+		}
 		Shoulder(Hand.Main, mainLocal, now);
 		Shoulder(Hand.Off, offLocal, now);
 		Mouth(mainLocal, offLocal, now);

@@ -15,10 +15,9 @@ namespace DreamlightVR;
 // - Back (the B button, one level back, as the controller's B) and Home (the menu closed, the home page) at the left.
 // - One button per hint the game shows in the open menu (its Shortcut components under the menu), labelled with the
 //   hint's own text and our picture of its button, following the hints as they change (read four times a second).
-//   A tap fires it the way a tap on the hint itself does (FingerTouch.TapShortcut: its Triggered events and
-//   SendCommands, the path proven on the footer hints since watch14). A hint whose action is a hold (its event type
-//   one of the "for time" or repeating kinds) instead holds its button on our controller (GameControls) while the
-//   finger rests, so the game sees the same press as from the controller, with its own hold time and progress.
+//   A tap fires it the way a tap on the hint itself does (HintTap). A hint whose action is a hold instead holds its
+//   button on our controller (GameControls) while the finger rests, so the game sees the same press as from the
+//   controller, with its own hold time and progress.
 // - The map: its zoom comes only from a stick (MapMenu.Update reads axis 147 itself and zooms by it, no hint): Zoom +
 //   and - hold that action's control on our controller pushed while the finger rests. With no control for it in our
 //   layout it is left off and logged.
@@ -161,9 +160,8 @@ internal static partial class Tablet
 				string label = tx != null && !string.IsNullOrWhiteSpace(tx.text) ? tx.text.Trim().Replace('\n', ' ') : null;
 				var ia = sc._inputActions;
 				int id = ia != null && ia.Length > 0 ? ia[0].Action : -1;
-				Layouts.El el = id >= 0 ? GameControls.ControlFor(id) : Layouts.El.None;
-				string kind = ia != null && ia.Length > 0 ? ia[0].ActionEventType.ToString() : "";
-				bool hold = kind.Contains("Time") || kind.Contains("Repeat");
+				Layouts.El el = HintTap.Button(sc);
+				bool hold = HintTap.IsHold(sc);
 				label ??= id >= 0 ? GameControls.ActionName(id) : null;
 				if (label == null)
 				{
@@ -230,7 +228,7 @@ internal static partial class Tablet
 		Plugin.L.LogInfo("Tablet bar: " + ScreenPlace.MainMenuName + ":" + (shown.Length > 0 ? shown.ToString() : " no hints") + (left.Length > 0 ? "; left off:" + left : ""));
 	}
 
-	private static bool IsPad(Layouts.El el) => (int)el >= 5 && (int)el <= 20;
+	private static bool IsPad(Layouts.El el) => HintTap.IsPad(el);
 
 	private static BarButton BarAt(Vector2 local)
 	{
@@ -282,16 +280,16 @@ internal static partial class Tablet
 		{
 			return;
 		}
-		UiRoot ui = BaseUiRoot.Instance?.TryCast<UiRoot>();
-		if (ui != null && ui.ShouldBlockShortcuts)
+		// (the bar is read four times a second: the menu may have changed under the finger)
+		Menu top = ScreenPlace.TopMenuRef;
+		if (top == null || !b.Hint.transform.IsChildOf(top.transform))
 		{
-			Plugin.L.LogInfo("Tablet bar: " + b.Name + ": the game blocks its hints now, nothing done");
+			Plugin.L.LogInfo("Tablet bar: " + b.Name + ": its menu isn't on top any more, nothing done");
 			return;
 		}
-		Plugin.L.LogInfo("Tablet bar: " + b.Name + " fired (its hint " + Util.Path(b.Hint.transform) + ")");
-		b.Hint.TriggeredEvent?.Invoke();
-		b.Hint.Triggered?.Invoke();
-		b.Hint.SendCommands();
+		string path = Util.Path(b.Hint.transform);
+		HintTap.Fire(b.Hint, out string how);
+		Plugin.L.LogInfo("Tablet bar: " + b.Name + " (its hint " + path + "): " + how);
 	}
 
 	private static void ReleaseBar()

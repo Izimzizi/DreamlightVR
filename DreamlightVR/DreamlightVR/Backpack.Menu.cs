@@ -13,8 +13,9 @@ namespace DreamlightVR;
 // Eating (BackpackContent.EatItem), drinking an elixir (ConsumeBuffElixir), using a consumable (ConsumeConsummable)
 // and dropping (DropItem) are methods of the menu's BackpackContent and use its task definitions and sounds; the buy
 // button (InventoryExpandButton) is the menu's too. The game keeps a menu it has opened (Menu.IsRecyclingEnabled), so
-// it is opened once, the first time the bag comes out with no BackpackContent loaded: the HUD's inventory button
-// (HudMenu.OnInventoryClicked), every canvas of the menu switched off the moment it appears, closed again
+// it is opened once, the first time the bag comes out with no BackpackContent loaded: the redirection the HUD's
+// inventory button ends in (RedirectionType.MenuInventory; the button itself opens the wardrobe, the furniture or the
+// mounts instead while the HUD announces something new for them: HudMenu.OnInventoryClickedAsync), every canvas of the menu switched off the moment it appears, closed again
 // (Menu.PopSelf) as soon as it has taken focus, and its canvases switched back on once it is gone. While it is
 // open the game isn't counted as being in a menu (Game, ScreenPlace), so your view and the bag stay as they are.
 // Moving items between slots doesn't need the menu: the game's transaction service (MoveInContainerInventoryAsync,
@@ -59,10 +60,11 @@ internal static partial class Backpack
 		}
 		try
 		{
-			HudMenu hud = UnityEngine.Object.FindObjectOfType<HudMenu>();
-			if (hud == null)
+			// only from play, where the button would open it (not on a boat, not over a menu or a station)
+			UiRoot ui = BaseUiRoot.Instance?.TryCast<UiRoot>();
+			if (ui == null || ui.Redirection == null || ui._menuStack == null || !ui._menuStack.IsHudOnTop || ui.ShouldBlockShortcuts || ui.IsAvatarOnBoat())
 			{
-				Plugin.L.LogInfo("Backpack: the game's inventory isn't loaded and the HUD isn't there to open it");
+				Plugin.L.LogInfo("Backpack: the game's inventory isn't loaded and can't be opened here; the next time the bag comes out");
 				return;
 			}
 			warming = true;
@@ -70,7 +72,7 @@ internal static partial class Backpack
 			warmFocusAt = -1f;
 			warmMenu = null;
 			warmPopped = false;
-			hud.OnInventoryClicked();
+			ui.Redirection.RedirectTask(Il2CppSystem.Threading.CancellationToken.None, RedirectionType.MenuInventory, null, null, null, null, null, false, false, false);
 			Plugin.L.LogInfo("Backpack: opening the game's inventory out of sight (for eating, dropping and buying)");
 		}
 		catch (Exception ex)
@@ -113,6 +115,15 @@ internal static partial class Backpack
 				else if (!warmMenu.isActiveAndEnabled)
 				{
 					WarmDone(Content() != null ? "loaded and closed again" : "closed, but no BackpackContent was left");
+				}
+			}
+			else
+			{
+				// something else came up: it is a menu you see, not ours
+				MenuStack stack = BaseUiRoot.Instance?.TryCast<UiRoot>()?._menuStack;
+				if (stack != null && !stack.IsHudOnTop && stack.Top != null)
+				{
+					WarmDone("another menu came up: " + stack.Top.GetIl2CppType().Name);
 				}
 			}
 			if (warming && Time.unscaledTime > warmUntil)

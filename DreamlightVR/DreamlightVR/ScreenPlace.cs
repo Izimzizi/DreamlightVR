@@ -99,20 +99,52 @@ internal static class ScreenPlace
 	/// <summary>The type name of the main menu stack's top under any pop-up ("" when the HUD is on top).</summary>
 	public static string MainMenuName { get; private set; } = "";
 
-	private static Menu FindTop()
+	/// <summary>What is on top is a pop-up or an alert of the game: the menu under it can't be pressed.</summary>
+	public static bool PopupOnTop { get; private set; }
+
+	// A yes / no or OK box of the game (GenericAlert: entering a house with visitors, an invite, a lost connection, an
+	// error). It is a Menu but on none of the menu stacks: the game asks for its object being active, as here
+	// (UiRoot.IsAnyAlertVisible).
+	private static Menu Alert(GenericAlert a)
 	{
+		return a != null && !a.WasCollected && a.gameObject.activeInHierarchy ? a : null;
+	}
+
+	// The game's pop-up or alert on top, in the order the game lays them; null when there is none.
+	private static Menu FindPopup(UiRoot root)
+	{
+		Menu m = root._systemPromptStack?.Top;
+		if (m != null && m.isActiveAndEnabled)
+		{
+			return m;
+		}
+		m = Alert(root.GenericSystemAlert) ?? Alert(root.GenericAlert);
+		if (m != null)
+		{
+			return m;
+		}
+		m = root._popupStack?.Top;
+		return m != null && m.isActiveAndEnabled ? m : null;
+	}
+
+	// (alertsOnly: a menu of the game is open out of sight for a VR form of ours; an alert still has to be seen)
+	private static Menu FindTop(bool alertsOnly, out bool popup)
+	{
+		popup = false;
 		UiRoot root = BaseUiRoot.Instance?.TryCast<UiRoot>();
 		if (root == null)
 		{
 			return null;
 		}
-		foreach (MenuStack s in new[] { root._systemPromptStack, root._popupStack })
+		Menu over = alertsOnly ? Alert(root.GenericSystemAlert) ?? Alert(root.GenericAlert) : FindPopup(root);
+		if (over != null)
 		{
-			Menu m = s?.Top;
-			if (m != null && m.isActiveAndEnabled)
-			{
-				return m;
-			}
+			popup = true;
+			return over;
+		}
+		if (alertsOnly)
+		{
+			return null;
 		}
 		MenuStack main = root._menuStack;
 		if (main == null || main.IsHudOnTop)
@@ -128,10 +160,11 @@ internal static class ScreenPlace
 	public static void ReadTop()
 	{
 		Menu top = null;
+		bool popup = false;
 		try
 		{
 			// the game's inventory opened out of sight for the backpack (Backpack.Menu.cs) isn't shown
-			top = Backpack.Warming || Backpack.PresentActive || PhoneCamera.Busy ? null : FindTop();
+			top = FindTop(Backpack.Warming || Backpack.PresentActive || PhoneCamera.Busy, out popup);
 			// nor its cooking menu, while the pot is the menu
 			if (Backpack.PotTakes(top))
 			{
@@ -152,6 +185,7 @@ internal static class ScreenPlace
 		{
 			MainMenuName = "";
 		}
+		PopupOnTop = popup && top != null;
 		IntPtr p = top != null ? top.Pointer : IntPtr.Zero;
 		if (p == topMenu)
 		{
@@ -177,7 +211,7 @@ internal static class ScreenPlace
 	};
 
 	/// <summary>The menu on top shows something with the game's camera.</summary>
-	public static bool GameCameraMenu => GameCameraMenus.Contains(topName);
+	public static bool GameCameraMenu => GameCameraMenus.Contains(topName) || (PopupOnTop && GameCameraMenus.Contains(MainMenuName));
 
 	private static bool turnedToSpeaker;
 

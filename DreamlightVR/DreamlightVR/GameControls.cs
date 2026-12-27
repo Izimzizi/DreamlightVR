@@ -532,6 +532,10 @@ internal static class GameControls
 		}
 	}
 
+	// the map and the decal editor move something by the stick itself (MapMenu.Update, DecalLayerContent.Update read it
+	// every frame): in steps the map crawled and a decal could hardly be placed
+	private static bool AnalogMenu => ScreenPlace.MainMenuName == "MapMenu" || ContextOn("DecalCustomization") == true;
+
 	private static void ComputeInto()
 	{
 		if (!VRRig.Ready)
@@ -550,7 +554,7 @@ internal static class GameControls
 		// sticks
 		Vector2 move = Controls.Stick(Hand.Off);
 		Vector2 look = Controls.Stick(Hand.Main);
-		if (menu && !Game.BuildMode && Plugin.MenuStickSteps.Value)
+		if (menu && !Game.BuildMode && Plugin.MenuStickSteps.Value && !AnalogMenu)
 		{
 			move = new Vector2(Step(move.x, ref stepX, ref stepNextX, now), Step(move.y, ref stepY, ref stepNextY, now));
 		}
@@ -584,6 +588,11 @@ internal static class GameControls
 		{
 			button[Tablet.BarEl] = true;
 		}
+		// a finger resting on a hint that wants a hold
+		if (HintTap.HoldEl >= 5 && HintTap.HoldEl < button.Length)
+		{
+			button[HintTap.HoldEl] = true;
+		}
 		if (calibrating)
 		{
 			return;
@@ -603,9 +612,10 @@ internal static class GameControls
 			TapOrHold(1, Controls.Held(Hand.Off, Btn.Secondary), Layouts.El.Y, Layouts.El.Menu, now);
 		}
 		// a hand holding the backpack keeps its trigger (it lets the bag float)
+		// (as does one holding an item with the bag away: its trigger uses the item)
 		// (and the hand holding the phone while its camera is open: its shutter)
-		Set(Layouts.El.LeftTrigger, Controls.Held(Hand.Off, Btn.Trigger) && !Backpack.OwnsHand(Hand.Off) && !PhoneCamera.OwnsTrigger(Hand.Off));
-		Set(Layouts.El.RightTrigger, Controls.Held(Hand.Main, Btn.Trigger) && !Backpack.OwnsHand(Hand.Main) && !PhoneCamera.OwnsTrigger(Hand.Main));
+		Set(Layouts.El.LeftTrigger, Controls.Held(Hand.Off, Btn.Trigger) && !Backpack.OwnsHand(Hand.Off) && !Backpack.HandHolds(Hand.Off) && !PhoneCamera.OwnsTrigger(Hand.Off));
+		Set(Layouts.El.RightTrigger, Controls.Held(Hand.Main, Btn.Trigger) && !Backpack.OwnsHand(Hand.Main) && !Backpack.HandHolds(Hand.Main) && !PhoneCamera.OwnsTrigger(Hand.Main));
 
 		// stick clicks: both together open the VR settings menu, main grip + main click switches the view
 		bool l3 = Controls.Held(Hand.Off, Btn.StickClick);

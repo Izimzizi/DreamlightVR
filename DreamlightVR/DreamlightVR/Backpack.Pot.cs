@@ -676,6 +676,9 @@ internal static partial class Backpack
 			}
 			CountOut();
 			potRebuild = true;
+			// a full stir from here (an item thrown into a pot being stirred cooked at once)
+			circling.Again();
+			spoonSweep = 0f;
 			Plugin.L.LogInfo("Cooking: in the pot: " + (n == 0 ? "nothing" : string.Join(", ", potIn.Select(NameOf))));
 			potCardAt = 0f;
 			CrateCount(true);
