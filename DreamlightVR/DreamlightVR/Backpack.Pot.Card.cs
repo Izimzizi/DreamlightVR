@@ -25,7 +25,7 @@ internal static partial class Backpack
 	private static BookLayout.Touch cardButton;
 	// each finger's depth in the card the frame before
 	private static readonly float[] cardLast = { float.NaN, float.NaN };
-	private static float cardSway = 1f;
+	private static float cardSway = 1f, cardHigh;
 
 	private static Texture coalIcon;
 	private static Rect coalUv = new Rect(0f, 0f, 1f, 1f);
@@ -46,6 +46,7 @@ internal static partial class Backpack
 		cardPrint = null;
 		cardButton = null;
 		cardWaits = false;
+		cardHigh = 0f;
 		cardLast[0] = cardLast[1] = float.NaN;
 		coalIcon = null;
 	}
@@ -201,6 +202,10 @@ internal static partial class Backpack
 			// (the slots are over the pot too: above them)
 			high = Mathf.Max(high, Plugin.PotSlotsUp.Value + 0.16f);
 		}
+		// (over the meal while that floats there)
+		high = Mathf.Lerp(high, Mathf.Max(high, Mathf.Clamp(Plugin.PotMealHigh.Value, 0.05f, 0.6f) + mealTall + 0.04f + CardWide * 0.5f), MealShare);
+		cardHigh = Mathf.Lerp(cardHigh <= 0f ? high : cardHigh, high, 1f - Mathf.Exp(-6f * Time.unscaledDeltaTime));
+		high = cardHigh;
 		// with a hand near it, it comes to rest
 		bool near = false;
 		foreach (Hand h in new[] { Hand.Main, Hand.Off })

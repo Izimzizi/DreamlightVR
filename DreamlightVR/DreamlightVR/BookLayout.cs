@@ -58,7 +58,7 @@ internal sealed class BookLayout
 	private readonly Measure measure;
 	private readonly string pressed;
 
-	/// <summary>pressed: the place under a finger ("open 2"), drawn gold.</summary>
+	/// <summary>pressed: the place under a finger ("open 2"), drawn gold; "~open 2": a finger is close over it.</summary>
 	public BookLayout(Measure m, string pressed = null)
 	{
 		measure = m;
@@ -75,6 +75,23 @@ internal sealed class BookLayout
 				.Append((o.C.r * 3f + o.C.g * 5f + o.C.b * 7f + o.C.a * 11f).ToString("F2")).Append(';');
 		}
 		return b.ToString();
+	}
+
+	/// <summary>The place at that point of a page, or the nearest within spare; the one on top where two lie over each other.</summary>
+	public static Touch Nearest(List<Touch> on, float x, float y, float spare)
+	{
+		Touch best = null;
+		float least = spare;
+		foreach (Touch t in on)
+		{
+			float dx = MathF.Max(0f, MathF.Max(t.At.x - x, x - t.At.x - t.At.width)), dy = MathF.Max(0f, MathF.Max(t.At.y - y, y - t.At.y - t.At.height)), d = MathF.Sqrt(dx * dx + dy * dy);
+			if (d <= least)
+			{
+				least = d;
+				best = t;
+			}
+		}
+		return best;
 	}
 
 	// ---- pieces
@@ -153,10 +170,13 @@ internal sealed class BookLayout
 	// gold: a button, always
 	private void Pill(string text, float x, float y, float w, float h, float size, bool gold, string act)
 	{
-		bool on = pressed == act;
+		bool on = pressed == act, over = pressed == "~" + act;
 		Box(x, y + 4f, w, h, h * 0.5f, new Color(Ink.r, Ink.g, Ink.b, 0.35f));
-		Box(x, y, w, h, h * 0.5f, gold ? Ink2 : Locked);
-		Box(x + 3f, y + 3f, w - 6f, h - 6f, h * 0.5f - 3f, on ? GoldLo : gold ? GoldHi : Lavender);
+		// (pressed, it goes down onto its shadow)
+		y += on ? 4f : 0f;
+		Box(x, y, w, h, h * 0.5f, over ? GoldHi : gold ? Ink2 : Locked);
+		float edge = over ? 6f : 3f;
+		Box(x + edge, y + edge, w - 2f * edge, h - 2f * edge, h * 0.5f - edge, on ? OffWhite : over ? GoldLo : gold ? GoldHi : Lavender);
 		Text(text, x + h * 0.35f, y, w - h * 0.7f, h, size, true, 0, Ink, true);
 		Touches.Add(new Touch { At = new Rect(x - 6f, y - 6f, w + 12f, h + 12f), Do = act });
 	}
@@ -173,9 +193,14 @@ internal sealed class BookLayout
 	private void Turn(bool right)
 	{
 		float x = right ? PageW - 66f : 66f, y = PageH - 46f;
+		string act = right ? "next" : "back";
+		if (pressed == act || pressed == "~" + act)
+		{
+			Shape("disc", x, y, 76f, pressed == act ? GoldHi : GoldLo);
+		}
 		Op o = Add(Kind.Shape, "arrow", x - 17f, y - 17f, 34f, 34f, Ink2);
 		o.Flip = !right;
-		Touches.Add(new Touch { At = new Rect(right ? PageW - 130f : 0f, PageH - 92f, 130f, 92f), Do = right ? "next" : "back" });
+		Touches.Add(new Touch { At = new Rect(right ? PageW - 130f : 0f, PageH - 92f, 130f, 92f), Do = act });
 	}
 
 	// ---- a page of a chapter
@@ -195,6 +220,11 @@ internal sealed class BookLayout
 			if (pressed == act)
 			{
 				Box(40f, y + 5f, 666f, h - 10f, 20f, GoldHi);
+				Box(47f, y + 12f, 652f, h - 24f, 14f, GoldLo);
+			}
+			else if (pressed == "~" + act)
+			{
+				Box(40f, y + 5f, 666f, h - 10f, 20f, GoldLo);
 				Box(47f, y + 12f, 652f, h - 24f, 14f, Paper);
 			}
 			else if (i > 0)
@@ -332,7 +362,7 @@ internal sealed class BookLayout
 		{
 			float y = i * TabH;
 			string act = "tab " + i;
-			Box(-20f, y, TabW + 40f, TabH, 0f, i == open || pressed == act ? GoldHi : Periwinkle);
+			Box(-20f, y, TabW + 40f, TabH, 0f, i == open || pressed == act ? GoldHi : pressed == "~" + act ? GoldLo : Periwinkle);
 			// (an edge line, so neighbours don't run together)
 			Box(-20f, y + TabH - 3f, TabW + 40f, 3f, 0f, Ink2);
 			Text(names[i], 18f, y, TabW - 26f, TabH - 4f, 29f, true, 0, Ink, true);

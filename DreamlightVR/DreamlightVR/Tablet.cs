@@ -675,9 +675,9 @@ internal static partial class Tablet
 		bool onHomeButton = inside && (new Vector2(local.x, local.y) - hb).magnitude < 80f;
 		BarButton onBar = menu && inside && !onHomeButton ? BarAt(new Vector2(local.x, local.y)) : null;
 		bool mine = menu ? onHomeButton || onBar != null : inside;
-		if (inside && front < 0.12f && front > -0.1f)
+		if (ready)
 		{
-			TouchStop.Near(Hand.Main);
+			TouchStop.Near(Hand.Main, Mathf.Max(0f, Mathf.Max((Mathf.Abs(local.x) - half.x) * root.lossyScale.x, (Mathf.Abs(local.y) - half.y) * root.lossyScale.y)) / s, front);
 		}
 		Vector3 surface = tip - normal * front * s;
 		if (!down)

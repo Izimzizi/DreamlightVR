@@ -131,6 +131,10 @@ internal static class Fingers
 		public readonly Transform[] D = new Transform[3];
 		public readonly Quaternion[] DWas = new Quaternion[3];
 		public bool DSet;
+		/// <summary>The index's two joints as they are pointing near a touch surface, and when it last could.</summary>
+		public readonly Quaternion[] PointTurn = new Quaternion[2];
+		public readonly Vector3[] PointAt = new Vector3[2];
+		public int PointFrame = -10;
 	}
 
 	// The phone's cradle (watch51), fitted offline on the character's hand (.decomp/avatar export, this code replayed;
@@ -148,6 +152,26 @@ internal static class Fingers
 		new Quaternion(0f, 0f, -0.08261f, 0.99658f), new Quaternion(0f, 0f, -0.32918f, 0.94427f), new Quaternion(0f, 0f, -0.32220f, 0.94667f)
 	};
 	private static readonly float[] DistalHook = { 0f, -30f, -26f };
+
+	/// <summary>The index finger's two joints in their parents, stretched as when pointing at a touch surface. False: that hand holds
+	/// something, or isn't posed.</summary>
+	public static bool Stretched(bool left, out Vector3 p1, out Quaternion q1, out Vector3 p2, out Quaternion q2)
+	{
+		p1 = p2 = Vector3.zero;
+		q1 = q2 = Quaternion.identity;
+		foreach (HandRig h in rigs.Values)
+		{
+			if (h != null && h.Ok && h.LeftBone == left && Time.frameCount - h.PointFrame <= 2 && h.Bone != null && !h.Bone.WasCollected)
+			{
+				p1 = h.PointAt[0];
+				q1 = h.PointTurn[0];
+				p2 = h.PointAt[1];
+				q2 = h.PointTurn[1];
+				return true;
+			}
+		}
+		return false;
+	}
 
 	private static readonly Dictionary<IntPtr, HandRig> rigs = new Dictionary<IntPtr, HandRig>();
 
@@ -376,6 +400,12 @@ internal static class Fingers
 			{
 				open = Follow(open, opens[i + 2]);
 				Quaternion straight = Straight(open) * Tw(PoseKind.Point, i);
+				if (!onHandle && !onTablet && !onItem)
+				{
+					h.PointFrame = Time.frameCount;
+					h.PointTurn[i - 2] = Side(straight, h.LeftBone);
+					h.PointAt[i - 2] = h.Pos[i] + Moved(h, i, Move[(int)PoseKind.Point, i]);
+				}
 				open *= Tw(PoseKind.Open, i);
 				if (h.Point > 0.001f)
 				{
@@ -452,14 +482,7 @@ internal static class Fingers
 			}
 			if (mm.sqrMagnitude > 1e-6f || h.Moved[i])
 			{
-				// along the joint's rest axes (fingers run along -x: + along = toward the tip), in the parent's
-				Quaternion rest = h.LeftBone ? h.Rest[i] : Side(h.Rest[i], false);
-				Vector3 p = rest * new Vector3(-mm.x, mm.y, mm.z) * 0.001f;
-				if (!h.LeftBone)
-				{
-					p.z = -p.z;
-				}
-				h.J[i].localPosition = h.Pos[i] + p;
+				h.J[i].localPosition = h.Pos[i] + Moved(h, i, mm);
 				h.Moved[i] = mm.sqrMagnitude > 1e-6f;
 			}
 		}
@@ -713,6 +736,18 @@ internal static class Fingers
 	// local -x (the next joint sits on it), so a finger is straight when its -x lines up with its parent's: the bend
 	// round z is taken out, the clip's small sideways turn is kept. Replayed on the recording, straight fingers stretch
 	// the skin over the knuckles at most 1.7x.
+	// (millimetres) along the joint's rest axes (fingers run along -x: + along = toward the tip), in the parent's
+	private static Vector3 Moved(HandRig h, int i, Vector3 mm)
+	{
+		Quaternion rest = h.LeftBone ? h.Rest[i] : Side(h.Rest[i], false);
+		Vector3 p = rest * new Vector3(-mm.x, mm.y, mm.z) * 0.001f;
+		if (!h.LeftBone)
+		{
+			p.z = -p.z;
+		}
+		return p;
+	}
+
 	private static Quaternion Straight(Quaternion local)
 	{
 		Vector3 d = local * Vector3.left;

@@ -26,7 +26,7 @@ namespace DreamlightVR;
 //  - a paper card over the pot (Backpack.Pot.Card.cs): what is in it, what it makes (named only for a recipe you know), the coal.
 //  - a spoon stands in the pot: gripped and stirred round, a ring fills; full, the cook starts as the flat menu's
 //    button starts it.
-//  - the meal lies where the game puts it (EndFlowMealPosition): take it, or it flies into the bag by itself.
+//  - the meal rises out of the soup and floats over the pot: take it, or it flies into the bag by itself.
 //  - a cook book floats on the other side, as the crate does on a cloud (Backpack.Pot.Clouds.cs) (Backpack.Pot.Book.cs); its button, or "Cook again" on the card after a meal, fills the
 //    pot for you (Backpack.Pot.Fill.cs).
 // The way back: the setting off brings the flat menu, at once too; so does an error in what cooking needs.
@@ -1056,7 +1056,7 @@ internal static partial class Backpack
 		}
 		Vector3 p = HandT(h).position;
 		float s = VRRig.S;
-		if (!Gone(meal) && meal.gameObject.activeSelf && (meal.position - p).magnitude < 0.18f * s)
+		if (!Gone(meal) && meal.gameObject.activeSelf && MealFrom(p) < 0.08f)
 		{
 			return 3;
 		}
@@ -1091,7 +1091,7 @@ internal static partial class Backpack
 		{
 			return 1;
 		}
-		if (!Gone(spoon) && SpoonFrom(p) < 0.08f * s)
+		if (!Gone(spoon) && spoonAside < 0.5f && SpoonFrom(p) < 0.08f * s)
 		{
 			return 2;
 		}

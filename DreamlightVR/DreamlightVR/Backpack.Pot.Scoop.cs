@@ -114,31 +114,32 @@ internal static partial class Backpack
 	{
 		CrateHold g = scoopHold;
 		float s = VRRig.S, help = Mathf.Clamp01(Plugin.PotFlickHelp.Value), best = float.MaxValue;
-		Vector3 at = g.T.position, pot = PotCentre, go = v;
+		Vector3 at = g.T.position, pot = PotCentre, go = v, w;
 		pot.y += potStall.CookingDragAndDropSettings.inOffset;
 		ScoopLost();
 		string where = "misses";
 		float time = 0.6f;
-		Vector3 w = v;
-		if (potIn.Count + potDrops.Count < PotMost && CrateLeft(g.Of.Id) > 0 && Flick.Aim((at - pot) / s, ref w, potStall.CookingDragAndDropSettings.inRadius / s, help, out float miss, out float t))
+		float beside = 180f;
+		if (potIn.Count + potDrops.Count < PotMost && CrateLeft(g.Of.Id) > 0 && Flick.Aim((at - pot) / s, v, potStall.CookingDragAndDropSettings.inRadius / s, help, out w, out float t, out float off))
 		{
-			best = miss;
+			best = off;
 			go = w;
 			time = t;
 			where = "into the pot";
 		}
 		foreach (CrateBox b in crateBoxes)
 		{
-			w = v;
-			if (RollOn && Flick.Aim((at - crateRoot.TransformPoint(new Vector3(b.Rim.x, 0f, b.Rim.z))) / s, ref w, Mathf.Min(b.W, b.D) * 0.5f, help, out miss, out t) && miss < best)
+			bool goes = Flick.Aim((at - crateRoot.TransformPoint(new Vector3(b.Rim.x, 0f, b.Rim.z))) / s, v, Mathf.Min(b.W, b.D) * 0.5f, help, out w, out t, out off);
+			beside = Mathf.Min(beside, off);
+			if (RollOn && goes && off < best)
 			{
-				best = miss;
+				best = off;
 				go = w;
 				time = t;
 				where = "into the crate";
 			}
 		}
-		Plugin.L.LogInfo("Cooking: flicked " + NameOf(g.Of.Id) + " off the spoon at " + v.magnitude.ToString("F1") + " m/s, up " + v.y.ToString("F1") + ": " + where + (where == "misses" ? "" : ", bent by " + (go - v).magnitude.ToString("F1") + " m/s") + ", " + time.ToString("F2") + " s");
+		Plugin.L.LogInfo("Cooking: flicked " + NameOf(g.Of.Id) + " off the spoon at " + v.magnitude.ToString("F1") + " m/s, up " + v.y.ToString("F1") + ": " + where + (where == "misses" ? "" : " at " + go.magnitude.ToString("F1") + " m/s") + ", " + beside.ToString("F0") + " degrees beside the crate" + ", " + time.ToString("F2") + " s");
 		Controls.Haptic(h, 0.4f, 0.03f);
 		if (where == "into the pot")
 		{

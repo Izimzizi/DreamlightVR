@@ -227,6 +227,33 @@ internal static partial class FullBody
 		return true;
 	}
 
+	/// <summary>Where that hand's index tip is while it points at a touch surface, whatever its fingers do now; false when it wouldn't
+	/// point (it holds something) or can't be told.</summary>
+	public static bool PointingTip(Vector3 controller, out Vector3 tip)
+	{
+		tip = default;
+		if (!HandsOn || armL == null || armR == null || armL.Hand == null || armR.Hand == null)
+		{
+			return false;
+		}
+		Arm a = Nearest(controller);
+		Transform g = a.GameFinger[1, 1];
+		if (g == null || !cloneOf.TryGetValue(g.Pointer, out Transform end) || end == null || !Fingers.Stretched(a.Left, out Vector3 p1, out Quaternion q1, out Vector3 p2, out Quaternion q2))
+		{
+			return false;
+		}
+		Transform root = end.parent, palm = root != null ? root.parent : null;
+		Vector3[] ends = palm != null ? FingerEnds(a) : null;
+		if (ends == null)
+		{
+			return false;
+		}
+		// (from the last bent joint on, the finger is stiff)
+		Vector3 t = p2 + q2 * Vector3.Scale(end.localScale, end.InverseTransformPoint(ends[1]));
+		tip = palm.TransformPoint(p1 + q1 * Vector3.Scale(root.localScale, t));
+		return true;
+	}
+
 	/// <summary>The test rig: the drawn index tip of that side's hand (not the one nearest a point).</summary>
 	internal static bool IndexTipOf(bool left, out Vector3 tip)
 	{

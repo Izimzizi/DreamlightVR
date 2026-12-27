@@ -200,8 +200,12 @@ internal static partial class Backpack
 		}
 		spoonAxis = turn * Vector3.up;
 		spoon.SetPositionAndRotation(bowl, turn);
-		spoon.localScale = Vector3.one * VRRig.S;
+		// out of the meal's way while it stands in the pot
+		spoonAside = Mathf.MoveTowards(spoonAside, spoonHand < 0 && !Gone(meal) ? 1f : 0f, Time.unscaledDeltaTime / 0.25f);
+		spoon.localScale = Vector3.one * (VRRig.S * Mathf.Max(0.001f, 1f - spoonAside * spoonAside * (3f - 2f * spoonAside)));
 	}
+
+	private static float spoonAside;
 
 	// from where it is drawn now to where it belongs
 	private static void Glide()
@@ -430,14 +434,19 @@ internal static partial class Backpack
 				mealNote = null;
 			}
 			mealSlot = SlotWith(mealId);
-			if (prefab == null || Gone(mealSpot) || mealSlot < 0)
+			if (potDrops.Count > 0 || fillIds.Count > 0)
+			{
+				Plugin.L.LogInfo("Cooking: the meal isn't shown, the next ingredients are on their way; it is in the bag");
+				return;
+			}
+			if (prefab == null || Gone(potStall) || mealSlot < 0)
 			{
 				Plugin.L.LogInfo("Cooking: the meal isn't shown (" + (prefab == null ? "no model" : mealSlot < 0 ? "not in the bag any more" : "no place") + "); it is in the bag");
 				return;
 			}
 			MakeMeal(prefab);
 			mealAt = now;
-			Plugin.L.LogInfo("Cooking: the meal " + NameOf(mealId) + " of slot " + mealSlot + " by the stove at " + meal.position.ToString("F2") + ", into the bag in " + Plugin.PotMealDelay.Value.ToString("F1") + " s");
+			Plugin.L.LogInfo("Cooking: the meal " + NameOf(mealId) + " of slot " + mealSlot + " comes out of the pot at " + mealFrom.ToString("F2") + ", " + mealTall.ToString("F2") + " m high, into the bag in " + Plugin.PotMealDelay.Value.ToString("F1") + " s");
 		}
 		if (Gone(meal))
 		{
@@ -447,6 +456,7 @@ internal static partial class Backpack
 		if (SettingsMenu.Open)
 		{
 			mealAt += Time.unscaledDeltaTime;
+			MealFloat(now - mealAt);
 			return;
 		}
 		foreach (Hand h in new[] { Hand.Main, Hand.Off })
@@ -467,14 +477,48 @@ internal static partial class Backpack
 			meal = null;
 			return;
 		}
-		if (now - mealAt > Plugin.PotMealDelay.Value)
+		if (potDrops.Count > 0 || fillIds.Count > 0)
+		{
+			Plugin.L.LogInfo("Cooking: the meal makes room for the next ingredients");
+			MealHome();
+			return;
+		}
+		MealFloat(now - mealAt);
+		if (now - mealAt > MealRise + Plugin.PotMealDelay.Value)
 		{
 			Plugin.L.LogInfo("Cooking: the meal flies into the bag");
 			MealHome();
 		}
 	}
 
-	// at its real size, standing on the game's spot
+	// where it came out (world), its height (real metres), how far it is up
+	private static Vector3 mealFrom;
+	private static float mealTall, mealUp;
+	private static Vector3 mealHalf;
+	private const float MealRise = 1.1f;
+
+	/// <summary>How far the meal is up, 0 to 1 (0: none).</summary>
+	private static float MealShare => Gone(meal) ? 0f : mealUp;
+
+	// out of the soup, growing to its size, then floating there
+	private static void MealFloat(float since)
+	{
+		float t = Mathf.Clamp01(since / MealRise), s = VRRig.S;
+		mealUp = t * t * (3f - 2f * t);
+		float high = Mathf.Clamp(Plugin.PotMealHigh.Value, 0.05f, 0.6f) + mealTall * 0.5f, sway = 0.007f * HoverMuch * Mathf.Sin(since * 2f * Mathf.PI / 5.3f) * t;
+		meal.position = mealFrom + Vector3.up * ((high * mealUp + sway) * s);
+		// (a plate is wider than the pot: it is full size once it is out)
+		meal.localScale = Vector3.one * (s * Mathf.Lerp(0.25f, 1f, Mathf.Clamp01(mealUp * 1.25f)));
+	}
+
+	// how far a place is from the meal (real metres)
+	private static float MealFrom(Vector3 p)
+	{
+		Vector3 l = Quaternion.Inverse(meal.rotation) * (p - meal.position) / VRRig.S;
+		return new Vector3(Mathf.Max(0f, Mathf.Abs(l.x) - mealHalf.x), Mathf.Max(0f, Mathf.Abs(l.y) - mealHalf.y), Mathf.Max(0f, Mathf.Abs(l.z) - mealHalf.z)).magnitude;
+	}
+
+	// at its real size, in the middle of the soup
 	private static void MakeMeal(GameObject prefab)
 	{
 		meal = NewPart("VR_PotMeal", null);
@@ -489,8 +533,23 @@ internal static partial class Backpack
 		Bounds b = modelBox;
 		m.localScale = Vector3.one * (Mathf.Max(b.size.x, Mathf.Max(b.size.y, b.size.z)) / s);
 		meal.localScale = Vector3.one * s;
-		meal.SetPositionAndRotation(mealSpot.position + Vector3.up * (b.size.y * 0.5f), mealSpot.rotation);
-		ToPanelLayer(meal);
+		mealFrom = soupKnown && soupThere ? soupAt : PotCentre;
+		mealHalf = b.size * (0.5f / s);
+		mealTall = b.size.y / s;
+		Vector3 way = Gone(mealSpot) ? potWay : Vector3.ProjectOnPlane(mealSpot.forward, Vector3.up);
+		meal.rotation = Quaternion.LookRotation(way.sqrMagnitude > 1e-4f ? way : Vector3.forward, Vector3.up);
+		MealFloat(0f);
+		try
+		{
+			// the game's own splash, as when something falls in
+			potStall.CookingDragAndDropSettings.Success(null);
+		}
+		catch (Exception ex)
+		{
+			Warn("the meal's splash", ex);
+		}
+		// (with the world: the soup covers what is still in it)
+		InWorld(meal, m);
 	}
 
 	// into the bag (it is there already: only what you see)

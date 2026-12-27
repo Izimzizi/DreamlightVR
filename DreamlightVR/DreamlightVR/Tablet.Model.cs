@@ -267,10 +267,7 @@ internal static partial class Tablet
 		if (front > 0f)
 		{
 			bodyAbove = front < 0.12f;
-			if (bodyAbove)
-			{
-				TouchStop.Near(Hand.Main);
-			}
+			TouchStop.Near(Hand.Main, 0f, front);
 			return;
 		}
 		if (bodyAbove && front > -TouchStop.MaxDepth)

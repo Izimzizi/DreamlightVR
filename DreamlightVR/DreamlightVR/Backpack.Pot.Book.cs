@@ -25,18 +25,28 @@ namespace DreamlightVR;
 //  - Its own part of the pot (PotPart): failing, only the book goes.
 internal static partial class Backpack
 {
-	// real metres: a slide longer than this turns a page and is no touch any more
-	private const float BookSlide = 0.02f;
+	// real metres: a touch this far beside a line or button is still its own
+	private const float BookSpare = 0.012f;
 
 	private sealed class BookTouch
 	{
-		public bool Above, On, Behind, Slides, OnTab;
-		public Vector2 From;
-		public float LastX, Speed, Travel;
+		public readonly BookTap Tap = new BookTap();
+		// the frame before, in the book's space
+		public Vector3 Last;
+		public bool Known, OnTab, Refused;
+		public string Why;
+		// what it went through, and on which page
 		public BookModel.Sheet On1;
 		public BookLayout.Touch Hit;
+		// lit up: the page (null: the tabs) and its place
+		public BookModel.Sheet LitOn;
+		public string Lit, Over;
+		public float LitUntil, OverSince;
+		// how near it came to a place without touching it
+		public float Least = 1f;
+		public string LeastAt;
 		public BookModel.Leaf Leaf;
-		public float Reach;
+		public float Reach, LastX, Speed;
 	}
 
 	private sealed class BookTab
@@ -70,6 +80,8 @@ internal static partial class Backpack
 	private static readonly Queue<BookRecipe> bookVerify = new Queue<BookRecipe>();
 	// turns still to start
 	private static readonly Queue<Action> bookNext = new Queue<Action>();
+	// a tab touched while a page turned: then
+	private static int bookTabAsked = -1, bookSaid;
 
 	// the page last open (this session)
 	private static string bookLastTab;
@@ -163,7 +175,7 @@ internal static partial class Backpack
 			bookListDirty = bookKnown;
 		}
 		bookPer = per;
-		if (bookListDirty && book.Leaves.Count == 0 && bookNext.Count == 0 && !bookTouch[0].On && !bookTouch[1].On)
+		if (bookListDirty && book.Leaves.Count == 0 && bookNext.Count == 0 && !bookTouch[0].Tap.On && !bookTouch[1].Tap.On)
 		{
 			BookSort();
 		}
@@ -179,6 +191,15 @@ internal static partial class Backpack
 			IconsAsk();
 		}
 		BookVerify();
+		if (bookTabAsked >= 0 && book.Leaves.Count == 0 && bookNext.Count == 0)
+		{
+			int tab = bookTabAsked;
+			bookTabAsked = -1;
+			if (tab < bookTabs.Count)
+			{
+				BookChapter(tab);
+			}
+		}
 		if (bookNext.Count > 0 && bookLaid)
 		{
 			bookNext.Peek()();
@@ -846,120 +867,256 @@ internal static partial class Backpack
 		return (p.y - (tabs ? book.TabsY : high)) * BookScale;
 	}
 
+	// why that hand can't touch the book now (null: it can)
+	private static string BookBlocked(Hand h)
+	{
+		return !bookLaid || !book.IsOpen ? "the book isn't open yet" : Stirs(h) ? "this hand has the spoon" : crateHeld[(int)h] != null ? "this hand has an ingredient" : bookGrip[(int)h] != null ? "this hand turns a page" : !PotFree(h) ? "this hand holds something" : null;
+	}
+
 	private static void BookFinger(Hand h)
 	{
 		BookTouch f = bookTouch[(int)h];
+		BookTap tap = f.Tap;
 		bookNear[(int)h] = false;
-		if (!BookShows || !bookLaid || !book.IsOpen || !PotFree(h) || crateHeld[(int)h] != null || bookGrip[(int)h] != null || Stirs(h) || !TouchStop.Tip(h, out Vector3 tip))
+		if (!BookShows || book.RestRight == null || !TouchStop.Tip(h, out Vector3 tip))
 		{
+			if (tap.On && !tap.Done && !tap.Slides)
+			{
+				BookSay(h, f, "refused: the hand was lost");
+			}
 			BookFingerOff(f);
 			return;
 		}
 		float s = VRRig.S, k = BookScale;
-		Vector3 p = book.Tilt.InverseTransformPoint(tip);
-		float off = BookOver(p, out float along, out bool tabs), past = (f.On ? 0.03f : 0.004f) / k, right = tabs || p.x > BookShape.W ? BookShape.W + BookShape.TabOut : BookShape.W;
-		if (p.x > right + past || p.x < -BookShape.W - past || Mathf.Abs(p.z) > BookShape.H * 0.5f + past || off > 0.12f || off < -0.1f)
+		Vector3 p = book.Tilt.InverseTransformPoint(tip), was = f.Last;
+		f.Last = p;
+		float off = BookOver(p, out _, out bool tabs), right = tabs || p.x > BookShape.W ? BookShape.W + BookShape.TabOut : BookShape.W;
+		float beside = Mathf.Max(0f, Mathf.Max(Mathf.Max(p.x - right, -BookShape.W - p.x), Mathf.Abs(p.z) - BookShape.H * 0.5f)) * k;
+		if (!f.Known || beside > 0.3f || Mathf.Abs(off) > 0.3f)
 		{
+			// (new here, or far off)
 			BookFingerOff(f);
+			f.Known = true;
+			f.Last = p;
+			tap.Tick(p.x * k, p.z * k, off, -1f, beside, 0f);
 			return;
 		}
-		bookNear[(int)h] = true;
-		TouchStop.Near(h);
-		Vector3 normal = book.Tilt.up, onPage = tip - normal * (off * s);
-		if (!f.On)
+		string why = BookBlocked(h);
+		if (why == null)
 		{
-			if (off > 0f)
-			{
-				f.Above = true;
-				f.Behind = false;
-				if (off < 0.02f)
-				{
-					TouchStop.Ring(h, onPage, normal, off);
-				}
-				return;
-			}
-			if (!f.Above || f.Behind || off < -0.03f)
-			{
-				// (up through the book from under it: never a touch)
-				f.Behind = true;
-				return;
-			}
-			BookTouched(f, p, along, tabs);
-			TouchStop.Contact(h, onPage, normal);
-			if (f.Hit != null)
-			{
-				Controls.Haptic(h, 0.2f, 0.02f);
-			}
-			return;
+			TouchStop.Near(h, beside, off);
+			bookNear[(int)h] = beside < (tap.On ? 0.03f : 0.004f) && off < 0.12f && off > -0.1f;
 		}
-		var here = new Vector2(p.x, p.z);
-		f.Travel = Mathf.Max(f.Travel, (here - f.From).magnitude * k);
-		f.Speed = Mathf.Lerp(f.Speed, (p.x - f.LastX) * k / Mathf.Max(0.001f, Time.unscaledDeltaTime), 0.4f);
-		f.LastX = p.x;
+		else if (tap.On && !tap.Done && !tap.Slides)
+		{
+			// (it took hold of something)
+			BookSay(h, f, "refused: " + why);
+			tap.Done = true;
+		}
+		Vector3 normal = book.Tilt.up, onPage = tip - normal * (off * s);
+		// (over the same piece as now: beside the page the tabs lie lower)
+		BookTap.Event e = tap.Tick(p.x * k, p.z * k, off, BookOver(was, tabs), beside, Time.unscaledDeltaTime);
+		switch (e)
+		{
+			case BookTap.Event.Contact:
+				BookContact(h, f, tabs, why, onPage, normal);
+				break;
+			case BookTap.Event.Bounce:
+				BookHit(tap.X / k, tap.Z / k, tabs, out f.On1, out f.Hit);
+				BookSay(h, f, "refused: a tremble of the touch before");
+				f.Hit = null;
+				break;
+			case BookTap.Event.Count:
+				BookCount(h, f, !tap.On ? off > BookTap.LetGo ? "as it left" : "as it went off the book" : "after its stay");
+				break;
+			case BookTap.Event.Slide:
+				BookSlides(h, f, p);
+				break;
+		}
+		if (f.Leaf != null)
+		{
+			f.Speed = Mathf.Lerp(f.Speed, (p.x - f.LastX) * k / Mathf.Max(0.001f, Time.unscaledDeltaTime), 0.4f);
+			f.LastX = p.x;
+		}
 		if (f.Leaf != null)
 		{
 			// (its spot on the leaf stays under the finger; the leaf rises, so may the finger)
 			f.Leaf.Want = Mathf.Acos(Mathf.Clamp(p.x / f.Reach, -1f, 1f)) / Mathf.PI;
-			if (off > 0.05f || off < -TouchStop.MaxDepth)
+			if (off > 0.05f || off < -TouchStop.MaxDepth || beside > 0.03f)
 			{
-				BookFingerOff(f);
+				BookLeafOff(f);
 			}
-			else if (off < 0f)
-			{
-				TouchStop.Want(h, normal * (-off * s));
-			}
-			return;
 		}
-		if (off > 0.004f)
-		{
-			BookLayout.Touch hit = f.Slides ? null : f.Hit;
-			BookFingerOff(f);
-			f.Above = true;
-			if (hit != null)
-			{
-				TouchStop.Fired(h);
-				if (hit.Do.StartsWith("tab "))
-				{
-					BookChapter(hit.N);
-				}
-				else
-				{
-					BookDo(h, hit);
-				}
-			}
-			return;
-		}
-		if (off < -TouchStop.MaxDepth)
-		{
-			BookFingerOff(f);
-			f.Behind = true;
-			return;
-		}
-		if (off < 0f)
+		if (tap.On && why == null && off < 0f && off > -TouchStop.MaxDepth)
 		{
 			TouchStop.Want(h, normal * (-off * s));
 		}
-		if (f.Slides || f.Travel <= BookSlide)
+		BookLight(h, f, p, off, beside, tabs, why == null);
+		if (!tap.On && why == null && off > 0f && off < 0.02f && beside <= 0f)
+		{
+			TouchStop.Ring(h, onPage, normal, off);
+		}
+	}
+
+	private static float BookOver(Vector3 p, bool tabs)
+	{
+		BookShape.Under(p.x >= 0f ? book.RestRight : book.RestLeft, Mathf.Abs(p.x), out _, out float high);
+		return (p.y - (tabs ? book.TabsY : high)) * BookScale;
+	}
+
+	// the line, button or tab there, or the nearest one close beside it
+	private static void BookHit(float px, float pz, bool tabs, out BookModel.Sheet sheet, out BookLayout.Touch hit)
+	{
+		float spare = BookSpare / BookScale;
+		sheet = null;
+		hit = null;
+		if (tabs)
+		{
+			int i = book.TabAt(pz);
+			i = i >= 0 ? i : book.TabAt(pz - spare) >= 0 ? book.TabAt(pz - spare) : book.TabAt(pz + spare);
+			if (i >= 0 && px < BookShape.W + BookShape.TabOut + spare)
+			{
+				hit = new BookLayout.Touch { Do = "tab " + i, N = i };
+			}
+			return;
+		}
+		if (Mathf.Abs(px) > BookShape.W + spare || Mathf.Abs(pz) > BookShape.H * 0.5f + spare)
 		{
 			return;
 		}
-		// a slide: a page turn, never a touch
-		f.Slides = true;
-		BookUnpress(f);
-		Vector2 way = here - f.From;
-		if (f.OnTab || Mathf.Abs(way.x) <= Mathf.Abs(way.y))
+		bool right = px >= 0f;
+		BookShape.Under(right ? book.RestRight : book.RestLeft, Mathf.Abs(px), out float along, out _);
+		float x = along / BookShape.W;
+		sheet = book.Lying(right);
+		if (sheet != null)
+		{
+			hit = BookLayout.Nearest(sheet.Touches, (right ? x : 1f - x) * BookLayout.PageW, (0.5f - pz / BookShape.H) * BookLayout.PageH, spare / BookShape.W * BookLayout.PageW);
+		}
+	}
+
+	private static void BookContact(Hand h, BookTouch f, bool tabs, string why, Vector3 at, Vector3 normal)
+	{
+		BookTap tap = f.Tap;
+		float k = BookScale, px = tap.X / k, pz = tap.Z / k;
+		f.OnTab = tabs && px > BookShape.W * 0.98f;
+		f.Refused = false;
+		if (f.Leaf != null)
+		{
+			// (still turning a page)
+			tap.Done = true;
+			f.Hit = null;
+			return;
+		}
+		f.Least = 1f;
+		BookHit(px, pz, f.OnTab, out f.On1, out f.Hit);
+		if (why != null)
+		{
+			tap.Done = true;
+			if (f.Hit != null)
+			{
+				BookSay(h, f, "refused: " + why);
+			}
+			f.Hit = null;
+			return;
+		}
+		if (Mathf.Abs(pz) < BookShape.H * 0.5f + 0.01f / k && px > -BookShape.W - 0.01f / k && px < BookShape.W + BookShape.TabOut + 0.01f / k)
+		{
+			TouchStop.Contact(h, at, normal);
+		}
+		if (f.Hit == null)
+		{
+			tap.Nothing = true;
+			return;
+		}
+		Controls.Haptic(h, 0.2f, 0.02f);
+		string act = f.Hit.Do;
+		if (act.StartsWith("open"))
+		{
+			// (its pages, while the finger is still down)
+			BookRecipe r = f.Hit.N < bookList.Count ? bookList[f.Hit.N] : null;
+			if (r != null)
+			{
+				book.Of("recipe " + r.Id, true, false);
+				book.Of("recipe " + r.Id, false, false);
+			}
+			return;
+		}
+		// buttons and tabs: at once
+		tap.Done = true;
+		BookCount(h, f, "at contact");
+	}
+
+	private static void BookCount(Hand h, BookTouch f, string when)
+	{
+		BookLayout.Touch t = f.Hit;
+		if (t == null)
 		{
 			return;
 		}
-		bool forward = way.x < 0f, under = forward == f.From.x > 0f && Mathf.Abs(f.From.x) > 0.05f;
+		string no = BookAct(h, f, t);
+		BookSay(h, f, no == null ? "counts " + when : "refused: " + no);
+		if (no == null)
+		{
+			TouchStop.Fired(h);
+		}
+		else
+		{
+			f.Refused = true;
+			PotNo(h, "One moment");
+		}
+	}
+
+	// null: done, or it will be once the pages are down
+	private static string BookAct(Hand h, BookTouch f, BookLayout.Touch t)
+	{
+		bool turns = book.Leaves.Count > 0 || bookNext.Count > 0;
+		if (f.OnTab)
+		{
+			if (turns)
+			{
+				bookTabAsked = t.N;
+			}
+			else
+			{
+				BookChapter(t.N);
+			}
+			return null;
+		}
+		if (bookNext.Count >= 3)
+		{
+			return "three pages wait to turn already";
+		}
+		// (what is printed on a page that is just leaving isn't meant for the new one)
+		if (turns && t.Do != "next" && t.Do != "back" && (bookNext.Count > 0 || f.On1 == null || f.On1.Page != BookKey(bookView)))
+		{
+			return "that page is turning away";
+		}
+		BookDo(h, t);
+		return null;
+	}
+
+	// sideways over a page: it turns
+	private static void BookSlides(Hand h, BookTouch f, Vector3 p)
+	{
+		BookTap tap = f.Tap;
+		f.Hit = null;
+		if (f.OnTab)
+		{
+			return;
+		}
+		float k = BookScale, from = tap.X / k;
+		bool forward = p.x < from, under = forward == from > 0f && Mathf.Abs(from) > 0.05f;
 		BookView? to = BookBeside(forward);
+		BookSay(h, f, "a slide " + (forward ? "on" : "back") + (to == null ? ": there is no page" : ""));
 		if (to == null)
 		{
 			return;
 		}
-		if (under && book.Leaves.Count == 0 && bookNext.Count == 0)
+		if (tap.On && under && book.Leaves.Count == 0 && bookNext.Count == 0)
 		{
-			f.Reach = Mathf.Abs(f.From.x);
+			f.Reach = Mathf.Abs(from);
+			f.LastX = p.x;
+			f.Speed = 0f;
 			f.Leaf = BookLeaf(to.Value, forward, 1, "a slide");
 		}
 		if (f.Leaf == null)
@@ -968,79 +1125,123 @@ internal static partial class Backpack
 		}
 	}
 
-	private static void BookTouched(BookTouch f, Vector3 p, float along, bool tabs)
+	// what the finger is close over lights up; what it touches is pressed down, for a moment at least
+	private static void BookLight(Hand h, BookTouch f, Vector3 p, float off, float beside, bool tabs, bool free)
 	{
-		f.On = true;
-		f.Slides = false;
-		f.OnTab = tabs;
-		f.From = new Vector2(p.x, p.z);
-		f.LastX = p.x;
-		f.Travel = f.Speed = 0f;
-		f.Hit = null;
-		f.On1 = null;
-		if (book.Leaves.Count > 0 || bookNext.Count > 0)
+		float now = Time.unscaledTime;
+		BookTap tap = f.Tap;
+		if (tap.On && f.Hit != null && !f.Refused && !tap.Slides && free)
 		{
-			// (the pages are on their way: only a slide counts)
+			f.LitUntil = now + 0.15f;
+			BookLit(f, f.OnTab ? null : f.On1, f.Hit.Do);
 			return;
 		}
-		if (tabs)
+		BookModel.Sheet on = null;
+		BookLayout.Touch over = null;
+		if (!tap.On && free && off > 0f && off < 0.035f && beside < BookSpare)
 		{
-			int i = book.TabAt(p.z);
-			if (i >= 0)
+			BookHit(p.x, p.z, tabs, out on, out over);
+		}
+		string name = over?.Do;
+		if (over != null && off < f.Least)
+		{
+			f.Least = off;
+			f.LeastAt = name;
+		}
+		if (f.Least < 0.015f && off > 0.05f)
+		{
+			// (came close and went away again: what a touch that fell short looks like)
+			if (bookSaid++ < 400)
 			{
-				f.Hit = new BookLayout.Touch { Do = "tab " + i, N = i };
-				BookTabsInk(f.Hit.Do);
+				Plugin.L.LogInfo("Cook book touch: " + h + " hand came within " + (f.Least * 100f).ToString("F1") + " cm of \"" + f.LeastAt + "\" and left, no contact");
 			}
+			f.Least = 1f;
+		}
+		if (off > 0.05f)
+		{
+			f.Least = 1f;
+		}
+		if (name != f.Over)
+		{
+			f.Over = name;
+			f.OverSince = now;
+		}
+		if (now < f.LitUntil || name != null && now - f.OverSince < 0.04f)
+		{
 			return;
 		}
-		bool right = p.x >= 0f;
-		float x = Mathf.Clamp01(along / BookShape.W);
-		var at = new Vector2((right ? x : 1f - x) * BookLayout.PageW, (0.5f - p.z / BookShape.H) * BookLayout.PageH);
-		f.On1 = book.Lying(right);
-		// (the arrow in the corner lies on top)
-		f.Hit = f.On1.Touches.FindLast(t => t.At.Contains(at));
-		if (f.Hit != null)
-		{
-			book.Press(f.On1, f.Hit.Do);
-			BookRecipe r = f.Hit.Do.StartsWith("open") && f.Hit.N < bookList.Count ? bookList[f.Hit.N] : null;
-			if (r != null)
-			{
-				// (its pages, while the finger is still down)
-				book.Of("recipe " + r.Id, true, false);
-				book.Of("recipe " + r.Id, false, false);
-			}
-		}
+		BookLit(f, on, name != null ? "~" + name : null);
 	}
 
-	private static void BookUnpress(BookTouch f)
+	private static void BookLit(BookTouch f, BookModel.Sheet on, string what)
 	{
-		if (f.Hit != null && book != null)
+		if (f.Lit == what && f.LitOn == on)
 		{
-			if (f.OnTab)
+			return;
+		}
+		if (f.Lit != null && (what == null || f.LitOn != on))
+		{
+			if (f.LitOn == null)
 			{
 				BookTabsInk(null);
 			}
 			else
 			{
-				book.Press(f.On1, null);
+				book.Press(f.LitOn, null);
 			}
 		}
-		f.Hit = null;
+		f.Lit = what;
+		f.LitOn = what != null ? on : null;
+		if (what == null)
+		{
+			return;
+		}
+		if (on == null)
+		{
+			BookTabsInk(what);
+		}
+		else
+		{
+			book.Press(on, what);
+		}
+	}
+
+	private static void BookSay(Hand h, BookTouch f, string what)
+	{
+		if (bookSaid++ >= 400)
+		{
+			return;
+		}
+		BookTap t = f.Tap;
+		Plugin.L.LogInfo("Cook book touch: " + h + " hand on " + (f.Hit != null ? "\"" + f.Hit.Do + "\"" : "the page") + " at (" + (t.X * 100f).ToString("F1") + ", " + (t.Z * 100f).ToString("F1") + ") cm, " + what + "; down " + t.Down.ToString("F2") + " s, "
+			+ (Mathf.Max(0f, t.Deep) * 100f).ToString("F1") + " cm deep, " + (t.Moved * 100f).ToString("F1") + " cm along" + (book != null && (book.Leaves.Count > 0 || bookNext.Count > 0) ? "; pages turn" : ""));
+	}
+
+	private static void BookLeafOff(BookTouch f)
+	{
+		if (f.Leaf != null && book != null)
+		{
+			bool quick = Mathf.Abs(f.Speed) > 0.25f;
+			book.LetGo(f.Leaf, quick ? f.Leaf.Forward == f.Speed < 0f : f.Leaf.Forward ? f.Leaf.T > 0.5f : f.Leaf.T < 0.5f);
+		}
+		f.Leaf = null;
 	}
 
 	private static void BookFingerOff(BookTouch f)
 	{
-		if (f.On)
+		if (book != null)
 		{
-			BookUnpress(f);
-			if (f.Leaf != null && book != null)
-			{
-				bool quick = Mathf.Abs(f.Speed) > 0.25f;
-				book.LetGo(f.Leaf, quick ? f.Leaf.Forward == f.Speed < 0f : f.Leaf.Forward ? f.Leaf.T > 0.5f : f.Leaf.T < 0.5f);
-			}
+			BookLit(f, null, null);
 		}
-		f.Leaf = null;
-		f.On = f.Above = f.Behind = f.Slides = false;
+		BookLeafOff(f);
+		f.Tap.Lost();
+		f.Known = false;
+		f.Hit = null;
+		f.On1 = null;
+		f.Lit = f.Over = null;
+		f.LitOn = null;
+		f.LitUntil = 0f;
+		f.Least = 1f;
 	}
 
 	// ---- the grip at a page's outer edge
@@ -1220,6 +1421,7 @@ internal static partial class Backpack
 		bookLaid = false;
 		bookView = default;
 		bookNext.Clear();
+		bookTabAsked = -1;
 		if (bookKnown)
 		{
 			BookTabsInk(null);

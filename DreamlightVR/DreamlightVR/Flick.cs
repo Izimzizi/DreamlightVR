@@ -42,39 +42,48 @@ internal sealed class Flick
 		return false;
 	}
 
-	/// <summary>Where it would land. p: from where, x, y, z off the goal's opening; v: its speed; wide: how far the opening reaches
-	/// from its middle; help: 0 to 1, how far it may be bent to go in. False: it misses. miss: by how much; v, time: its flight.</summary>
-	public static bool Aim(Vector3 p, ref Vector3 v, float wide, float help, out float miss, out float time)
+	/// <summary>
+	/// Where a throw should go. p: from where, off the middle of the goal's opening; v: its speed; wide: how far the opening reaches;
+	/// help: 0 to 1, up to 70 degrees beside it is still meant for it. True: go, time: the flight that ends in it, as steep as it was
+	/// thrown and only as strong as it takes. off: how many degrees it points beside the goal (0: it goes in as it is).
+	/// </summary>
+	public static bool Aim(Vector3 p, Vector3 v, float wide, float help, out Vector3 go, out float time, out float off)
 	{
-		miss = time = 0f;
-		for (float more = 0f; more <= help * 1.5f + 1e-3f; more += 0.1f)
+		go = v;
+		off = 180f;
+		float under = v.y * v.y + 2f * Gravity * p.y, flat = MathF.Sqrt(v.x * v.x + v.z * v.z), far = MathF.Sqrt(p.x * p.x + p.z * p.z);
+		time = under > 0f ? (v.y + MathF.Sqrt(under)) / Gravity : 0f;
+		float x = p.x + v.x * time, z = p.z + v.z * time;
+		bool lands = time > 0.03f && x * x + z * z < wide * wide * 0.8f;
+		if (flat > 1e-3f && far > 1e-3f)
 		{
-			float vy = v.y + more, under = vy * vy + 2f * Gravity * p.y;
-			if (under < 0f)
-			{
-				continue;
-			}
-			float t = (vy + MathF.Sqrt(under)) / Gravity;
-			if (t < 0.05f)
-			{
-				continue;
-			}
-			float x = p.x + v.x * t, z = p.z + v.z * t, off = MathF.Sqrt(x * x + z * z), into = wide * 0.7f;
-			if (off > wide + help * (0.25f + 0.4f * t * MathF.Sqrt(v.x * v.x + v.z * v.z)))
-			{
-				continue;
-			}
-			if (off > into)
-			{
-				// (to the near side of the opening)
-				v.x -= x * (1f - into / off) / t;
-				v.z -= z * (1f - into / off) / t;
-			}
-			v.y = vy;
-			miss = MathF.Max(0f, off - into) + more * 0.2f;
-			time = t;
+			off = MathF.Acos(Math.Clamp(-(p.x * v.x + p.z * v.z) / (flat * far), -1f, 1f)) * 180f / MathF.PI;
+		}
+		if (lands)
+		{
+			off = 0f;
 			return true;
 		}
-		return false;
+		// (nearly straight up, or from over the opening itself: it has no direction to go by)
+		if (help <= 0f || far < wide || flat < 0.3f * MathF.Sqrt(flat * flat + v.y * v.y) || off > help * 70f)
+		{
+			return false;
+		}
+		// it turns only as far as it takes to come down inside
+		float dx = v.x / flat, dz = v.z / flat, beside = p.x * dz - p.z * dx, keep = Math.Clamp(beside, -wide * 0.5f, wide * 0.5f);
+		float tx = dz * keep - p.x, tz = -dx * keep - p.z, range = MathF.Sqrt(tx * tx + tz * tz), steep = v.y / flat, falls = range * steep + p.y;
+		if (falls < 0.02f)
+		{
+			return false;
+		}
+		float speed = range * MathF.Sqrt(Gravity / (2f * falls));
+		// (a weak one is helped on only a little)
+		if (speed > flat * (1f + help))
+		{
+			return false;
+		}
+		time = range / speed;
+		go = new Vector3(tx / range * speed, steep * speed, tz / range * speed);
+		return true;
 	}
 }
