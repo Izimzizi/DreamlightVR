@@ -24,7 +24,7 @@ internal static partial class Backpack
 	private static State state;
 	private static Hand holder;
 	private static Transform root;
-	private static bool hooked;
+	private static bool hooked, placeHooked;
 	private static int warns;
 
 	// the pendulum: the bag's bottom, now and a frame ago (world)
@@ -39,14 +39,16 @@ internal static partial class Backpack
 	/// <summary>The bag is out (in a hand or left in the world).</summary>
 	public static bool Out => state != State.Away;
 
-	/// <summary>That hand holds an item from the bag (also with the bag put away).</summary>
-	public static bool HandHolds(Hand h) => held[(int)h] != null;
+	/// <summary>That hand holds an item from the bag (also with the bag put away), the ground or a shelf.</summary>
+	public static bool HandHolds(Hand h) => held[(int)h] != null || GrabHas(h) || Stirs(h);
 
 	/// <summary>That hand's grip and trigger belong to the bag: it holds it, or it is near the bag left in the world.</summary>
 	public static bool OwnsHand(Hand h)
 	{
-		// a present open in your hands (Backpack.Present.cs) has both
-		if (PresentActive)
+		// a present open in your hands (Backpack.Present.cs) has both; an item from the ground or a shelf its own
+		// (Backpack.Grab.cs)
+		// and one at the pot (Backpack.Pot.cs)
+		if (PresentActive || GrabHas(h) || PotHas(h))
 		{
 			return true;
 		}
@@ -220,8 +222,21 @@ internal static partial class Backpack
 			return;
 		}
 		hooked = true;
-		VRRig.PoseUpdated += Place;
+		HookPlace();
 		HookEvents();
+	}
+
+	// Place puts everything of the bag's, the pot's and the flying items where it belongs. Hooked when the first of them
+	// is there, not when the bag first comes out: a stove can come before that.
+	// (Not at the start: it comes after the drawn body's own handler, FullBody.Pose.)
+	private static void HookPlace()
+	{
+		if (!placeHooked && VRRig.I != null)
+		{
+			placeHooked = true;
+			VRRig.PoseUpdated += Place;
+			Plugin.L.LogInfo("Backpack: placing hooked");
+		}
 	}
 
 	/// <summary>Each frame (VrHost): the grip moves the bag between hand, world and away.</summary>
@@ -230,6 +245,12 @@ internal static partial class Backpack
 		WarmTick();
 		GainTick();
 		PresentTick();
+		MaskTick();
+		if (!placeHooked && (pot != null || meal != null || flying.Count > 0 || held[0] != null || held[1] != null))
+		{
+			HookPlace();
+		}
+		PotTick();
 		if (state == State.Away)
 		{
 			ModelTick();
@@ -295,7 +316,7 @@ internal static partial class Backpack
 				foreach (Hand h in new[] { Hand.Main, Hand.Off })
 				{
 					// a hand that holds an item or is at one takes that, not the bag (nor while a present from it is out)
-					if (!PresentActive && flyStart < 0f && Controls.Pressed(h, Btn.Grip) && NearBag(h) && !UsesHand(h))
+					if (!PresentActive && flyStart < 0f && Controls.Pressed(h, Btn.Grip) && NearBag(h) && !UsesHand(h) && !GrabHas(h) && !PotHas(h))
 					{
 						Hold(h);
 						Controls.Haptic(h, 0.4f, 0.05f);
@@ -336,6 +357,7 @@ internal static partial class Backpack
 	private static void Place()
 	{
 		WarmTick();
+		PotPlace();
 		if (state == State.Away || root == null || root.WasCollected)
 		{
 			// items still in your hands with the bag away (or flying over the shoulder into it)

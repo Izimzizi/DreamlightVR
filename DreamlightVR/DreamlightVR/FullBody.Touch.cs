@@ -34,7 +34,10 @@ internal static partial class FullBody
 		}
 		try
 		{
-			gapMesh ??= new Mesh();
+			if (gapMesh == null)
+			{
+				gapMesh = Util.Keep(new Mesh());
+			}
 			r.BakeMesh(gapMesh, true);
 			Vector3[] v = gapMesh.vertices;
 			Transform rt = r.transform;

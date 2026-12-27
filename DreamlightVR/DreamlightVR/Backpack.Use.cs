@@ -126,10 +126,10 @@ internal static partial class Backpack
 		return sp != null && sp.Slot.Id != 0;
 	}
 
-	// how many of that slot the hands hold
+	// how many of that slot the hands hold, or are in the pot at a stove (Backpack.Pot.cs)
 	private static int HeldFrom(int slot, Hand except = (Hand)(-1))
 	{
-		int n = 0;
+		int n = PotOut(slot);
 		for (int i = 0; i < 2; i++)
 		{
 			if (held[i] != null && held[i].Slot == slot && i != (int)except)
@@ -149,6 +149,11 @@ internal static partial class Backpack
 		{
 			int i = (int)h;
 			Trail(h, now);
+			if (GrabHas(h) || Stirs(h))
+			{
+				// (it holds something from the ground or a shelf, or the pot's spoon)
+				continue;
+			}
 			Held hd = held[i];
 			if (!Free(h))
 			{
@@ -327,8 +332,12 @@ internal static partial class Backpack
 		bool outwards = Vector3.Dot(v, away) > 0f;
 		float speed = v.magnitude;
 		Spot sp = SpotAtHand(h);
-		string how;
-		if (speed > Plugin.BackpackThrowSpeed.Value && outwards)
+		string how = PotLetGo(h, hd, v);
+		if (how != null)
+		{
+			// (at a stove: into the pot, refused by it, or thrown beside it)
+		}
+		else if (speed > Plugin.BackpackThrowSpeed.Value && outwards)
 		{
 			how = Drop(h, hd);
 		}
@@ -448,6 +457,11 @@ internal static partial class Backpack
 	// at the mouth (once per touch): eat / drink one; the trigger of the holding hand: use / open one
 	private static void Mouth(Hand h, Held hd)
 	{
+		// (at a stove the game is busy with the cooking: nothing is eaten or used there)
+		if (PotActive)
+		{
+			return;
+		}
 		int i = (int)h;
 		if (Controls.Pressed(h, Btn.Trigger))
 		{
@@ -607,6 +621,8 @@ internal static partial class Backpack
 	private static bool noSoundLogged;
 	// the notice behind it, in the shared look and timing (Notice.cs)
 	private static Notice noBack;
+	// shown with the bag away too (a refused grab: Backpack.Grab.cs)
+	private static bool noAway;
 	private const float NoPulse = 0.06f, NoGap = 0.08f, ShakeTime = 0.3f;
 	private const string NotReady = "Not ready yet";
 
@@ -614,6 +630,7 @@ internal static partial class Backpack
 	// instead, on a notice in the game's toast look in your view for a moment (wherever you threw)
 	private static void No(Hand h, string why)
 	{
+		noAway = false;
 		Controls.Haptic(h, 0.8f, NoPulse);
 		noPulseAt[(int)h] = Time.unscaledTime + NoPulse + NoGap;
 		NoSound();
@@ -660,6 +677,7 @@ internal static partial class Backpack
 		bool was = noLabel.gameObject.activeSelf;
 		noLabel.gameObject.SetActive(true);
 		noText.text = why;
+		noStands = false;
 		// the notice behind the whole text (it faces away from you: +z is further), sized to it
 		noBack = Notice.Behind(noBack, noLabel, 4499, noText, was);
 		if (!was)
@@ -684,12 +702,19 @@ internal static partial class Backpack
 		{
 			return;
 		}
-		if (noBack == null || noBack.Done || state == State.Away)
+		if (noBack == null || noBack.Done || state == State.Away && !noAway)
 		{
 			noLabel.gameObject.SetActive(false);
 			return;
 		}
 		float s = VRRig.S;
+		if (noStands)
+		{
+			// (at the stove: Backpack.Pot.Note.cs)
+			NotePlace();
+			noBack?.Tick(noText);
+			return;
+		}
 		noLabel.localScale = new Vector3(s, s, s);
 		// with the bag
 		noLabel.position = NoSpot();
@@ -708,7 +733,7 @@ internal static partial class Backpack
 	{
 		float s = VRRig.S;
 		Vector3 head = VRRig.I.Head.position;
-		if (root == null || root.WasCollected)
+		if (root == null || root.WasCollected || state == State.Away)
 		{
 			return head + VRRig.I.Head.forward * (0.6f * s);
 		}

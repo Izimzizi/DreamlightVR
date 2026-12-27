@@ -25,6 +25,25 @@ becomes that version's section, and the release notes on GitHub are taken from i
   unlocks, currency, new items) buzz your left wrist and rise from the watch when you look at it, oldest first; a
   badge counts those waiting. They no longer show on the flat screen (the game still plays their sounds). Off: the
   flat pop-ups are back. The obstacle course timer is projected above the watch while it runs (`[UI] WatchTimer`).
+- **Pick up and shop by hand** (`[UI] HandPickup`, on; first person): grip an item on the ground, or point an empty
+  hand at it from up to 2 m and grip to pull it in. Let go over your shoulder or over the open backpack to pick it up;
+  let go anywhere else and it goes back to its place. The shelves of Goofy's stalls and Remy's realm kitchen work the
+  same way: the card shows the price, pulling apart with the other hand sets how many (small numbers slowly, large
+  ones faster), and stowing buys. The game's own buttons keep working.
+- **Cook with your hands** (`[UI] HandCooking`, on; first person): at a stove the pot is the menu. Off: the game's
+  cooking menu.
+  - A wooden crate floats beside the stove on a purple cloud, with the ingredients you have. They are loose and roll;
+    take them, or take them from your backpack, and drop or throw them into the pot. They float in it, and can be
+    taken out again by hand or with the spoon.
+  - Stir round and round with the spoon to cook. The soup turns with it. Lift the spoon to take it out of the pot;
+    thrown away, it flies back.
+  - A card over the pot shows the meal, its stars and the coal. The finished meal floats over the pot: take it, or it
+    flies into your backpack. "Cook again" on the card puts the same ingredients in once more (`[UI] PotAgain`).
+  - A **cook book** floats on the other side (`[UI] PotBook`): turn its pages, touch a recipe to see what it needs, and
+    a button there puts it in the pot.
+  - You can walk meanwhile (`[UI] PotWalk`); more than 2 m from the pot the cooking ends (`[UI] PotLeaveAt`).
+  - The Pick up by hand page of the VR settings has the rest: places, sizes, the clouds, the feel of the soup, other
+    crates, and slots over the pot instead of floating ingredients (`[UI] PotItems`).
 - **Items fly into the backpack** (`[UI] BackpackGainFlight`, on): an item you gain (picked up, harvested, fished,
   given, a reward) flies as its 3D model from where it came from over your shoulder into the bag, with a light buzz.
   Each pick-up gets a **note at the spot** (`[UI] PickupNote`: icon, name and amount) and goes on the **pick-up list
@@ -275,6 +294,9 @@ becomes that version's section, and the release notes on GitHub are taken from i
 - **Title screen room:** before the game world (intros, title / start menu, loading) you stand in a quiet room
   with a starry sky, in front of a big fixed screen with the game's menus. `[UI] MenuTheater` (on by default),
   `TheaterScreenDistance`, `TheaterScreenWidth`; also in the VR settings menu under Screen. (#15)
+- **A recorder for picking things up and cooking by hand** (`[Diagnostics] PickupRecord`, off): writes purchases at
+  Scrooge's store and new kinds of stoves to `BepInEx\dreamlightvr_pickup_record.txt` (4 MB at most), to find out how
+  they work. It only reads and changes nothing in the game.
 
 ### Changed
 
@@ -437,6 +459,10 @@ becomes that version's section, and the release notes on GitHub are taken from i
 
 ### Fixed
 
+- Backpack: it stopped opening after a while. The game's clean-up of unused assets (as at an area change) could destroy
+  a material the mod keeps for the slots; kept ones are now protected and made again if they are gone.
+- Backpack: flowers and leaves had black edges with [Camera] `UiAntiAliasing2` Off. The part of an item that its
+  material cuts out now stays see-through.
 - Tablet: the map had no zoom buttons. The bar looked for an action named "Zoom" among the map's stick actions;
   none is named so. The game's MapMenu.Update zooms by action 147: Zoom + and - now hold that (watch43).
 

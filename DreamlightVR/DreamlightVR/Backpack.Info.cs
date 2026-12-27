@@ -34,6 +34,8 @@ internal static partial class Backpack
 		public string Name = "";
 		public string Description = "";
 		public int Energy, Stars, Price;
+		// a price in words ("free", another currency), without the coin icon
+		public string Cost;
 		// the inventory picture's address (IItemData.IconAddress)
 		public string Icon;
 	}
@@ -390,24 +392,7 @@ internal static partial class Backpack
 			{
 				return t;
 			}
-			{
-				t.Name = Localized(d.DisplayName);
-				t.Icon = d.IconAddress;
-				t.Description = Localized(d.TryCast<IBackpackItem>()?.Description);
-				if (ManaRecovered.TryGetManaRecovered(s.Item, s.State, out int mana) && mana > 0)
-				{
-					t.Energy = mana;
-				}
-				MealItemData meal = d.TryCast<MealItemData>();
-				t.Stars = meal != null ? meal.StarRating : 0;
-				// what the inventory shows: the price with your sell buff (thousandths) on top
-				t.Price = ItemPriceDatabases.GetSoftCurrencySellPrice(s.Item, s.State, 1);
-				ProfilePlayer pl = BackpackContent.FullProfile?.Player;
-				if (pl != null && t.Price > 0)
-				{
-					t.Price += t.Price * pl.GetBuff(BuffType.SoftCurrencyMultiplier) / 1000;
-				}
-			}
+			FillText(t, s.Item, s.State);
 			GameInfo(s, t);
 		}
 		catch (Exception ex)
@@ -421,6 +406,31 @@ internal static partial class Backpack
 				+ " | \"" + t.Description + "\"");
 		}
 		return t;
+	}
+
+	private static void FillText(ItemText t, Item item, ItemState state)
+	{
+		IItemData d = ItemDatabase.Instance.GetItemData(item);
+		if (d == null)
+		{
+			return;
+		}
+		t.Name = Localized(d.DisplayName);
+		t.Icon = d.IconAddress;
+		t.Description = Localized(d.TryCast<IBackpackItem>()?.Description);
+		if (ManaRecovered.TryGetManaRecovered(item, state, out int mana) && mana > 0)
+		{
+			t.Energy = mana;
+		}
+		MealItemData meal = d.TryCast<MealItemData>();
+		t.Stars = meal != null ? meal.StarRating : 0;
+		// what the inventory shows: the price with your sell buff (thousandths) on top
+		t.Price = ItemPriceDatabases.GetSoftCurrencySellPrice(item, state, 1);
+		ProfilePlayer pl = BackpackContent.FullProfile?.Player;
+		if (pl != null && t.Price > 0)
+		{
+			t.Price += t.Price * pl.GetBuff(BuffType.SoftCurrencyMultiplier) / 1000;
+		}
 	}
 
 	// the game's own item info (BackpackContent's, hidden with its menu) filled for an item with energy and a price,
@@ -716,9 +726,12 @@ internal static partial class Backpack
 	{
 		// [UI] BackpackItemCard: over the item, or over the watch's face (when the watch is there)
 		bool onWatch = UiLook.ItemCard == "Watch" && Watch.Shown;
-		Spot over = (UiLook.ItemCard == "AboveItem" || onWatch) && hovered != null && hovered.Slot.Id != 0 ? hovered : null;
-		Watch.ItemCardUp = over != null && onWatch;
-		if (over == null)
+		bool cards = UiLook.ItemCard == "AboveItem" || onWatch;
+		Spot over = cards && state != State.Away && hovered != null && hovered.Slot.Id != 0 ? hovered : null;
+		// or an item out in the world a hand is at or points at (Backpack.Grab.cs)
+		CardWish wish = cards && over == null ? cardWish : null;
+		Watch.ItemCardUp = (over != null || wish != null) && onWatch;
+		if (over == null && wish == null)
 		{
 			if (infoCard != null && !infoCard.WasCollected && infoCard.gameObject.activeSelf)
 			{
@@ -734,12 +747,21 @@ internal static partial class Backpack
 			infoCard = g.transform;
 			infoShown = 0;
 		}
-		if (over.Slot.Id != infoShown || Plugin.BackpackCardStyle.Value != infoStyle || Plugin.BackpackCardOpacity.Value != infoOpacity)
+		int shows = over != null ? over.Slot.Id : -1;
+		if (shows != infoShown || wish != null && wish.Key != infoWish || Plugin.BackpackCardStyle.Value != infoStyle || Plugin.BackpackCardOpacity.Value != infoOpacity)
 		{
-			infoShown = over.Slot.Id;
+			infoShown = shows;
+			infoWish = wish?.Key;
 			infoStyle = Plugin.BackpackCardStyle.Value;
 			infoOpacity = Plugin.BackpackCardOpacity.Value;
-			BuildCard(TextsOf(over.Slot.Index, over.Slot.Id), over.Slot.Quest ? "QUEST ITEM" : over.Slot.Gift ? "LIKED GIFT" : "ITEM");
+			if (wish != null)
+			{
+				BuildCard(wish.Text, "ITEM");
+			}
+			else
+			{
+				BuildCard(TextsOf(over.Slot.Index, over.Slot.Id), over.Slot.Quest ? "QUEST ITEM" : over.Slot.Gift ? "LIKED GIFT" : "ITEM");
+			}
 		}
 		ArtTick();
 		if (iconsWhyAt == float.MaxValue)
@@ -756,6 +778,10 @@ internal static partial class Backpack
 		{
 			p = Watch.CardBase;
 		}
+		else if (wish != null)
+		{
+			p = wish.At + Vector3.up * (0.02f * sc);
+		}
 		else
 		{
 			p = over.T.position + Vector3.up * (Plugin.BackpackItemSize.Value * CardHeight * sc);
@@ -767,7 +793,8 @@ internal static partial class Backpack
 		// turned to face you, sideways too; tipped towards your eyes by at most CardTilt (down when the bag is high,
 		// up when low)
 		infoCard.rotation = UiLook.FacingYou(p, head, VRRig.I.Head.forward, CardTilt);
-		float k = sc * CardScale;
+		// (one further off is larger, so it can be read)
+		float k = sc * CardScale * (wish != null && !onWatch ? Mathf.Clamp((p - head).magnitude / (0.7f * sc), 1f, 3f) : 1f);
 		infoCard.localScale = new Vector3(k, k, k);
 	}
 
@@ -823,6 +850,10 @@ internal static partial class Backpack
 		{
 			vals.Add((coinIcon, coinUv, coinIcon != null ? t.Price.ToString() : t.Price + " coins", UiLook.CoinInk));
 		}
+		if (!string.IsNullOrEmpty(t.Cost))
+		{
+			vals.Add((null, default, t.Cost, UiLook.CoinInk));
+		}
 		if (vals.Count > 0)
 		{
 			y = ValuesRow(vals, y);
@@ -857,13 +888,13 @@ internal static partial class Backpack
 
 	// icon + amount pairs in one centred row, its top at y, shrunk to fit the card's inner width; a pair without a text is
 	// an icon alone (the stars), packed closer
-	private static float ValuesRow(List<(Texture tex, Rect uv, string text, Color color)> vals, float y)
+	private static float ValuesRow(List<(Texture tex, Rect uv, string text, Color color)> vals, float y, Transform body = null)
 	{
 		const float icon = 0.012f, gap = 0.003f, between = 0.012f, size = 0.065f;
 		GameObject rg = new GameObject("Row");
 		rg.layer = UiPass.Layer;
 		Transform row = rg.transform;
-		row.SetParent(infoBody, false);
+		row.SetParent(body != null ? body : infoBody, false);
 		List<TextMeshPro> texts = new List<TextMeshPro>();
 		float total = 0f;
 		bool iconsOnly = true;
@@ -932,7 +963,7 @@ internal static partial class Backpack
 	private static Gameloft.UI.AsyncRawImage artLoader;
 	private static string artWanted;
 	private static bool artLogged;
-	private static string infoStyle;
+	private static string infoStyle, infoWish;
 	private static float infoOpacity;
 
 	private static void LoadArt(string address)

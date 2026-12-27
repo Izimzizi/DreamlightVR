@@ -1895,9 +1895,9 @@ internal static partial class Watch
 		float swipe = Mathf.Max(0f, Plugin.WatchSwipeStart.Value) * 0.01f;
 		bool zone = Mathf.Abs(at.x) < hw + 0.006f + swipe && Mathf.Abs(at.y) < hh + 0.006f;
 		inside = zone;
-		if (ready && inside && off < 0.12f && off > -0.1f)
+		if (ready)
 		{
-			TouchStop.Near(th);
+			TouchStop.Near(th, Mathf.Max(0f, Mathf.Max(Mathf.Abs(at.x) - (hw + 0.006f + swipe), Mathf.Abs(at.y) - (hh + 0.006f))), off);
 		}
 		switch (contact)
 		{

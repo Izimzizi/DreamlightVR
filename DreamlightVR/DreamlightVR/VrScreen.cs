@@ -527,6 +527,13 @@ internal sealed class ScreenView
 		return true;
 	}
 
+	/// <summary>How far outside its outline a point is (world; 0: over it).</summary>
+	public float Beside(Vector3 p)
+	{
+		Vector3 l = Quad.InverseTransformPoint(p), size = Quad.lossyScale;
+		return Mathf.Max(0f, Mathf.Max((Mathf.Abs(l.x) - 0.5f) * size.x, (Mathf.Abs(l.y) - 0.5f) * size.y));
+	}
+
 	/// <summary>A texture point (0..1) back on the quad, in the world.</summary>
 	public Vector3 OnQuad(Vector2 uv)
 	{

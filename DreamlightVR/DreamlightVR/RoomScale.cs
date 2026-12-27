@@ -31,8 +31,8 @@ internal static class RoomScale
 	{
 		VRRig rig = VRRig.I;
 		PlayerAvatarAccess();
-		if (!Plugin.RoomScale.Value || rig == null || !VRRig.Ready || !rig.TrackingValid || !Game.FirstPerson || !Game.Driving || Game.InMenu
-			|| Game.BuildMode || Game.CutsceneOn || Game.PlayerRoot == null || HeldItem.PlayerBusy())
+		if (!Plugin.RoomScale.Value || rig == null || !VRRig.Ready || !rig.TrackingValid || !Game.FirstPerson || !Game.Driving || Game.InMenu || Backpack.PotActive && !Backpack.PotWalks
+			|| Game.BuildMode || Game.CutsceneOn || Game.PlayerRoot == null || !Backpack.PotWalks && HeldItem.PlayerBusy())
 		{
 			following = false;
 			return;

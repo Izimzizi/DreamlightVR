@@ -1031,7 +1031,8 @@ internal static partial class Backpack
 			Object.Destroy(g.LabelT.gameObject);
 		}
 		g.LabelT = null;
-		if (g.MatHandle.IsValid())
+		// (null, not empty, for anything but a garment: the handle is a class here)
+		if (g.MatHandle != null && g.MatHandle.IsValid())
 		{
 			try
 			{

@@ -424,7 +424,7 @@ internal static class ToolSwing
 		{
 			earlyTool = null;
 		}
-		if (rig == null || !rig.TrackingValid || !HeldItem.Active || !Game.Driving || SettingsMenu.Open || ItemCalibration.Active || !SwingTool(out bool pickaxe) || Game.PlayerRoot == null)
+		if (rig == null || !rig.TrackingValid || !HeldItem.Active || !Game.Driving || Backpack.PotActive || SettingsMenu.Open || ItemCalibration.Active || !SwingTool(out bool pickaxe) || Game.PlayerRoot == null)
 		{
 			havePrev = false;
 			swinging = false;

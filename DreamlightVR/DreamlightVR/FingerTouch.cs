@@ -100,6 +100,10 @@ internal static class FingerTouch
 		bool ready = TouchStop.Tip(f.Hand, out Vector3 tip);
 		bool over = VrScreen.Main.Over(tip, out float front, out Vector2 uv);
 		front /= Mathf.Max(1e-4f, VRRig.S);
+		if (ready && VrScreen.Main.Shown)
+		{
+			TouchStop.Near(f.Hand, VrScreen.Main.Beside(tip) / Mathf.Max(1e-4f, VRRig.S), front);
+		}
 		if (!ready || !over || front > Near || front < -TouchStop.MaxDepth)
 		{
 			if (f.Down)
@@ -115,7 +119,6 @@ internal static class FingerTouch
 			ShowDot(f, false, Vector3.zero, false);
 			return;
 		}
-		TouchStop.Near(f.Hand);
 		if (front < 0f && !f.Down && !f.Behind && f.Data == null)
 		{
 			// came in from behind or the side: not a press until it has been in front again

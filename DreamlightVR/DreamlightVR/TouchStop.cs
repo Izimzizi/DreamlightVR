@@ -8,7 +8,9 @@ namespace DreamlightVR;
 // in and out (FullBody.HandTarget adds Push), so the drawn fingertip rests on the glass while your hand goes on. The
 // surfaces measure your fingertip without that (Tip: the drawn tip minus the push it was drawn with), in their own
 // space, so a contact holds while the watch arm moves. Past 6 cm deep the hold lets go and the touch is cancelled.
-// A hand within 12 cm of a surface, holding nothing, points (Near; Fingers.cs, [Hands] PointNearTouch). The approach
+// A hand within 12 cm of a surface, holding nothing, points (Near; Fingers.cs, [Hands] PointNearTouch), until it is
+// clearly farther away. What touches is the tip of the stretched finger, stretched or not yet (Steady), else the pose
+// would move the very point it depends on: at a surface's edge the hand opened and pointed in turns. The approach
 // ring, the contact flash and the ticks are here too (one look for every surface), and the "show the finger touch
 // point" dot ([Hands] ShowTouchPoint). No touch starts while the drawn fingertip is far from its controller (the body
 // not placed yet).
@@ -16,7 +18,10 @@ internal static class TouchStop
 {
 	public const float MaxDepth = 0.06f;
 	private static readonly Vector3[] want = new Vector3[2], applied = new Vector3[2];
-	private static readonly int[] wantFrame = { -10, -10 }, nearFrame = { -10, -10 };
+	private static readonly int[] wantFrame = { -10, -10 };
+	private static readonly float[] nearAt = { -10f, -10f };
+	// pointing goes on this much farther out (real metres), and this long after (seconds)
+	private const float NearMore = 0.04f, NearHold = 0.2f;
 	private static readonly Transform[] rings = new Transform[2], flashes = new Transform[2], points = new Transform[2];
 	private static readonly SpriteRenderer[] ringR = new SpriteRenderer[2], flashR = new SpriteRenderer[2];
 	private static readonly float[] flashAt = { -10f, -10f };
@@ -30,11 +35,22 @@ internal static class TouchStop
 	/// is far from its controller (the body not placed).</summary>
 	public static bool Tip(Hand h, out Vector3 tip)
 	{
-		tip = FingerPoint.Of(h) - applied[I(h)];
+		tip = Steady(h) - applied[I(h)];
 		VRRig rig = VRRig.I;
 		Transform c = rig == null ? null : (h == Hand.Main ? rig.MainHand : rig.OffHand);
 		return c != null && (tip - c.position).sqrMagnitude < 0.25f * 0.25f * VRRig.S * VRRig.S;
 	}
+
+	// where the drawn fingertip is, or will be once it points (the hand holds something, or never points here: as drawn)
+	private static Vector3 Steady(Hand h)
+	{
+		VRRig rig = VRRig.I;
+		Transform c = rig == null ? null : (h == Hand.Main ? rig.MainHand : rig.OffHand);
+		return Plugin.PointNearTouch.Value && c != null && FullBody.PointingTip(c.position, out Vector3 tip) ? tip : FingerPoint.Of(h);
+	}
+
+	/// <summary>For the touch records: how far the drawn fingertip is from where it is once it points (real metres; 0 while it does).</summary>
+	public static float PoseGap(Hand h) => (Steady(h) - FingerPoint.Of(h)).magnitude / Mathf.Max(1e-4f, VRRig.S);
 
 	/// <summary>How far the hand's drawn finger is held back now (world): the test rig's fingertip.</summary>
 	internal static Vector3 HeldBack(Hand h) => applied[I(h)];
@@ -50,21 +66,44 @@ internal static class TouchStop
 		wantFrame[i] = Time.frameCount;
 	}
 
-	/// <summary>This frame: the hand is near a touch surface (it points).</summary>
-	public static void Near(Hand h) => nearFrame[I(h)] = Time.frameCount;
+	private static readonly int[] holdFrame = { -10, -10 };
+	private static readonly Vector3[] hold = new Vector3[2];
+
+	/// <summary>This frame: the hand is drawn that far beside its place (world), at once: it holds something that can't follow it.</summary>
+	public static void Hold(Hand h, Vector3 by)
+	{
+		hold[I(h)] = by;
+		holdFrame[I(h)] = Time.frameCount;
+	}
+
+	/// <summary>Where the hand's fingertip (Tip) is to a touch surface: how far outside its outline (0: over it) and how high above
+	/// it, real metres. Near it, the hand points.</summary>
+	public static void Near(Hand h, float beside, float off)
+	{
+		int i = I(h);
+		float more = Time.unscaledTime - nearAt[i] <= NearHold ? NearMore : 0f;
+		if (beside <= more && off < 0.12f + more && off > -0.1f - more)
+		{
+			nearAt[i] = Time.unscaledTime;
+		}
+	}
 
 	/// <summary>Fingers.cs: the hand on that controller (0 left, 1 right) points.</summary>
 	public static bool Pointing(int controller)
 	{
 		int i = controller == 1 ? 1 : 0;
 		// (Hand.Main is the right controller)
-		return Plugin.PointNearTouch.Value && Time.frameCount - nearFrame[i] <= 2;
+		return Plugin.PointNearTouch.Value && Time.unscaledTime - nearAt[i] <= NearHold;
 	}
 
 	/// <summary>FullBody.HandTarget: the hold-back for the drawn hand on that side, eased.</summary>
 	public static Vector3 Push(bool left)
 	{
 		int i = left ? 0 : 1;
+		if (Time.frameCount - holdFrame[i] <= 1)
+		{
+			return applied[i] = hold[i];
+		}
 		Vector3 to = Time.frameCount - wantFrame[i] <= 1 ? want[i] : Vector3.zero;
 		applied[i] = Vector3.Lerp(applied[i], to, 1f - Mathf.Exp(-30f * Time.unscaledDeltaTime));
 		if (applied[i].sqrMagnitude < 1e-8f && to == Vector3.zero)
@@ -176,7 +215,7 @@ internal static class TouchStop
 			r.color = new Color(1f, 0.2f, 0.9f, 1f);
 		}
 		Hand h = i == 0 ? Hand.Off : Hand.Main;
-		Vector3 p = FingerPoint.Of(h);
+		Vector3 p = Steady(h);
 		points[i].gameObject.SetActive(true);
 		Transform head = VRRig.I.Head;
 		points[i].SetPositionAndRotation(p, Quaternion.LookRotation(p - head.position));

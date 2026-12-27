@@ -54,7 +54,10 @@ public class VrHost(IntPtr ptr) : MonoBehaviour(ptr)
 		new Step("tick: Watch", PerfDiag.HandHud, Watch.Tick),
 		new Step("tick: ControllerHints", PerfDiag.HandHud, ControllerHints.Tick),
 		new Step("tick: TabletRecord", PerfDiag.HandHud, TabletRecord.Tick),
+		new Step("tick: PickupRecord", PerfDiag.HandHud, PickupRecord.Tick),
 		new Step("tick: Tablet", PerfDiag.HandHud, Tablet.Tick),
+		// (after everything else that takes a grip: those go first)
+		new Step("tick: GrabTick", PerfDiag.HandHud, Backpack.GrabTick),
 		new Step("tick: TouchStop", PerfDiag.HandHud, TouchStop.Tick),
 		new Step("tick: tools", PerfDiag.ToolSwing, () => { ToolSwing.Tick(); ToolPour.Tick(); }),
 		new Step("tick: BodyFacing", PerfDiag.OtherTicks, BodyFacing.Tick),

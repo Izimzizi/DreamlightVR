@@ -28,7 +28,7 @@ public partial class Plugin
 	internal static ConfigEntry<float> GrassDistance, DetailDistance;
 
 	// [Diagnostics]
-	internal static ConfigEntry<bool> PerfLog, ToolDiag, ToolGripDiag;
+	internal static ConfigEntry<bool> PerfLog, ToolDiag, ToolGripDiag, PickupRecord;
 
 	// [Gestures]
 	internal static ConfigEntry<bool> GesturesOn /* Enabled */;
@@ -61,7 +61,12 @@ public partial class Plugin
 	internal static ConfigEntry<float> BackpackCompanionX, BackpackCompanionY, BackpackCompanionZ, BackpackCompanionTurn, BackpackCompanionTilt, BackpackCardOpacity, BackpackSplitPull, BackpackCloudRadius /* BackpackCloudRadius2 */, BackpackCloudBand /* BackpackCloudBand2 */, BackpackCloudPuff /* BackpackCloudPuff2 */, BackpackCloudCount /* BackpackCloudCount2 */, BackpackCloudSpeed /* BackpackCloudSpeed2 */, BackpackCloudLife, BackpackCloudEvery;
 	internal static ConfigEntry<string> BackpackHold, BackpackHoldTurn, BackpackItemsPlace /* BackpackItemsPlace2 */, BackpackItemCard, BackpackCardStyle, BackpackCompanionPlace, BackpackFlyBack, BackpackHoverMotion, BackpackMarkerPlace, NoticeLook, BackpackSlotLook /* BackpackSlotLook2 */, BackpackLayout /* BackpackLayout2 */;
 	internal static ConfigEntry<float> BackpackSlotsPerPage /* BackpackSlotsPerPage4 */, BackpackSlotsPerRow /* BackpackSlotsPerRow3 */, BackpackPanelGap;
-	internal static ConfigEntry<bool> ControllerHints, WatchTimer, Tablet;
+	internal static ConfigEntry<bool> ControllerHints, WatchTimer, Tablet, HandPickup;
+	internal static ConfigEntry<float> PickupNearReach, PickupFarRange, PickupCone, PickupPullTime, PickupStowZone, PickupFlyBack, PickupHoldSide, PickupHoldUp, PickupHoldForward, PickupRing, PickupAmountGrowth;
+	internal static ConfigEntry<bool> HandCooking;
+	internal static ConfigEntry<float> PotZone, PotStirTurns, PotSpoonSize, PotSpoonLean, PotSpoonTurn, PotStirFollow, PotStirSwirl, PotStirThick, PotSoupTurn, PotFlickHelp, PotScoopWithin, PotSlotsUp, PotItemSize, PotItemDeep, PotCardHigh, PotCardSway, PotCloudAmount, PotCloudParts, PotCloudBright, PotHover, PotMealDelay, PotMealHigh, PotCrateSide, PotCrateForward, PotCrateUp, PotCrateWide, PotCrateThick, PotLeaveAt, PotCrateItem, PotCrateEach, PotCratePush, PotCrateDamp, PotCrateSpeed, PotBookSize, PotBookSide, PotBookForward, PotBookUp, PotBookTilt, PotBookGlow, PotBookPer;
+	internal static ConfigEntry<bool> PotCrateRoll, PotCrateFree, PotWalk, PotBook, PotAgain;
+	internal static ConfigEntry<string> PotItems, PotCrateLook;
 	internal static ConfigEntry<float> TabletWidth, TabletTilt3, TabletGripPalm2, TabletGripAlong2, TabletGripHeight, TabletGripTurn2, WatchSwipeStart, TabletButtonPictures, TabletGrabBelow, TabletGrabLeft, TabletGrabForward, TabletGrabSize;
 	internal static ConfigEntry<bool> ShowTabletZone, TabletBar, TabletAtHip;
 	internal static ConfigEntry<string> FlatHudInPlay;
@@ -226,6 +231,8 @@ public partial class Plugin
 
 		ToolGripDiag = diagnostics.Flag("ToolGripDiag", false,
 			"Test: show markers on a grabbed tool (white = its handle lines, red = where a hand holds / rests on it, blue = the hand's computed grip point, yellow = where the game's own hold puts the handle in the hand, green = the middle of the finger bones) and log the grip and finger distances (Grip diag: lines).");
+		PickupRecord = diagnostics.Flag("PickupRecord", false,
+			"Write purchases at Scrooge's store, cooking at stoves of new kinds and the items that could be a stirring spoon to BepInEx\\dreamlightvr_pickup_record.txt while you play. It only reads and changes nothing in the game. Takes effect after a restart.");
 
 		Section gestures = new Section(Config, "Gestures");
 		GesturesOn = gestures.Flag("Enabled", true,
@@ -427,6 +434,67 @@ public partial class Plugin
 		BackpackCompanionTilt = ui.Number("BackpackCompanionTilt", 0f, "The companion's slots tipped (degrees; + their top away from you).");
 		BackpackGainFlight = ui.Flag("BackpackGainFlight", true, "Items you gain (picked up, harvested, fished, given...) fly from your hand over your shoulder into the backpack, with a light buzz.");
 		PresentsInHands = ui.Flag("PresentsInHands", true, "Presents (clothing bags, chests, gifts) open in your hands instead of the game's present menu: the items come out in front of you; hold a piece against your chest to put it on, let go to put it away. Off: the game's menu.");
+		HandPickup = ui.Flag("HandPickup", true, "Pick up and shop by hand (first person): grip an item on the ground or on a shop shelf, or point an empty hand at it and grip; let go over your shoulder or over the open backpack to pick it up or buy it, anywhere else and it goes back. Off: the game's button and shop menu only.");
+		PickupNearReach = ui.Number("PickupNearReach", 0.1f, "How near an item on the ground or a shelf the hand takes it (metres).");
+		PickupFarRange = ui.Number("PickupFarRange", 2f, "How far away an item can be to take it by pointing at it (metres).");
+		PickupCone = ui.Number("PickupCone", 8f, "How far beside an item the hand may point and still mean it (degrees).");
+		PickupPullTime = ui.Number("PickupPullTime", 0.2f, "How long an item pointed at takes to fly into the hand (seconds).");
+		PickupStowZone = ui.Number("PickupStowZone", 0f, "How much larger the places to stow an item are than the backpack's own grab spots, on every side (metres).");
+		PickupFlyBack = ui.Number("PickupFlyBack", 0.3f, "How long an item let go of takes to fly back to its place (seconds).");
+		PickupHoldSide = ui.Number("PickupHoldSide", 0f, "An item from the ground or a shelf in the hand, moved from where the hand closes round it: to the right (metres).");
+		PickupHoldUp = ui.Number("PickupHoldUp", 0f, "The same as PickupHoldSide, up (metres).");
+		// (2: the hold starts from the item's surface now, not from its middle; the old one's 0.03 would push it out again)
+		PickupHoldForward = ui.Number("PickupHoldForward2", 0f, "The same as PickupHoldSide, forward (metres).");
+		PickupRing = ui.Number("PickupRing", 0.5f, "How strong the thin ring round an item on the ground or a shelf that your hand means is (0: none).");
+		PickupAmountGrowth = ui.Number("PickupAmountGrowth", 1f, "How fast the amount grows as your hands pull a shelf's item apart, after the first few (0: 3 cm for each).");
+		HandCooking = ui.Flag("HandCooking", true, "Cook with your hands (first person): at a stove the pot is the menu. Drop ingredients from the crate or the backpack into it, stir with the spoon to cook, take the meal. Off: the game's cooking menu.");
+		PotZone = ui.Number("PotZone", 0.1f, "How far beside the pot's opening something dropped still falls in (metres).");
+		PotStirTurns = ui.Number("PotStirTurns", 2.5f, "How many times round the pot the spoon goes to start the cook.");
+		PotSpoonSize = ui.Number("PotSpoonSize", 0.38f, "The spoon's length (metres).");
+		PotSpoonLean = ui.Number("PotSpoonLean", 20f, "How far the spoon leans in the pot (degrees).");
+		PotSpoonTurn = ui.Number("PotSpoonTurn", 0f, "How far the spoon is turned round its handle where it stands (degrees; 0: its bowl faces the pot's middle).");
+		PotStirFollow = ui.Number("PotStirFollow", 1f, "How much the ingredients are carried round while they go to the middle (1: a little, 0.1: hardly).");
+		PotStirSwirl = ui.Number("PotStirSwirl", 1f, "How many turns of the spoon until the ingredients are in the middle of the pot; from there they go under.");
+		PotStirThick = ui.Number("PotStirThick", 0.5f, "How thick the soup feels: how far the spoon stays behind your hand in it (0: not at all).");
+		PotSoupTurn = ui.Number("PotSoupTurn", 1f, "How fast the soup turns with the spoon (1: as fast as it, 0: it stays still).");
+		PotFlickHelp = ui.Number("PotFlickHelp", 0.5f, "How far beside the crate or the pot an ingredient flicked off the spoon may point and still land in it (0: no help, 0.5: 35 degrees, 1: 70 degrees).");
+		PotScoopWithin = ui.Number("PotScoopWithin", 0.09f, "How far beside the spoon's bowl an ingredient may float that it lifts out of the pot (metres).");
+		PotItems = ui.Choice("PotItems", "InPot", "The ingredients in the pot: InPot = they float in it, AbovePot = in slots over it.", "InPot", "AbovePot");
+		PotItemSize = ui.Number("PotItemSize", 0.1f, "How large an ingredient floating in the pot is (its longest side, metres; never so large that five don't fit).");
+		PotItemDeep = ui.Number("PotItemDeep", 0.45f, "How much of a floating ingredient is under the soup (0 to 1).");
+		PotSlotsUp = ui.Number("PotSlotsUp", 0.42f, "How high above the pot its ingredients show (metres).");
+		PotCardHigh = ui.Number("PotCardHigh", 0.42f, "How high above the pot the middle of its card hangs (metres).");
+		PotCardSway = ui.Number("PotCardSway", 1f, "How much the pot's card sways in the air (0: it hangs still, 2: twice as much).");
+		PotCloudAmount = ui.Number("PotCloudAmount", 0.25f, "How far out and how thick the clouds are that the crate and the cook book float on at the stove (0: none, 2: twice as much).");
+		PotCloudBright = ui.Number("PotCloudBright", 1f, "How bright those clouds are (1: as white paper is there).");
+		PotCloudParts = ui.Number("PotCloudParts", 1.5f, "How large the parts of those clouds are (1: many small ones, 3: a few big ones); the whole cloud stays as large.");
+		PotHover = ui.Number("PotHover", 0.75f, "How much the crate and the cook book bob in the air (0: they hold still, 2: twice as much).");
+		PotMealDelay = ui.Number("PotMealDelay", 5f, "How long a cooked meal floats over the pot before it flies into the backpack (seconds).");
+		PotMealHigh = ui.Number("PotMealHigh", 0.16f, "How high above the soup a cooked meal floats (metres, its underside).");
+		PotCrateSide = ui.Number("PotCrateSide", 0.45f, "How far to the left of the way to the pot the crate of ingredients is (metres; under 0: to the right).");
+		PotCrateForward = ui.Number("PotCrateForward", 0.3f, "How far in front of where you stand the crate is (metres).");
+		PotCrateUp = ui.Number("PotCrateUp", 0f, "How high the crate's rim is above the soup (metres).");
+		PotCrateWide = ui.Number("PotCrateWide", 0.45f, "How wide the crate is inside (metres); always that size, whatever lies in it.");
+		PotCrateThick = ui.Number("PotCrateThick", 0.02f, "How thick the boards of the game's boxes are at most (metres; 0.08: as the game has them).");
+		PotCrateFree = ui.Flag("PotCrateFree", true, "The crate looks for a free place when the one set is in a wall or in furniture: the other side, then closer to you. Off: always where PotCrateSide and PotCrateForward say.");
+		PotBook = ui.Flag("PotBook", true, "The cook book at the stove while you cook with your hands: touch a recipe to turn to its page; what it needs is ringed, and a button there puts it in the pot. Off: no book.");
+		PotAgain = ui.Flag("PotAgain", true, "After a meal cooked with your hands a button on the pot's card puts the same ingredients in again, while you have them.");
+		PotBookSize = ui.Number("PotBookSize", 0.55f, "How wide the open cook book is (metres).");
+		PotBookSide = ui.Number("PotBookSide", 0.6f, "How far to the side of the way to the pot the cook book is, away from the crate (metres).");
+		PotBookForward = ui.Number("PotBookForward", 0.35f, "How far in front of where you stand the cook book is (metres).");
+		PotBookUp = ui.Number("PotBookUp", 0.1f, "How high the cook book is above the soup (metres).");
+		PotBookTilt = ui.Number("PotBookTilt", 40f, "How far the cook book leans towards you (degrees; 0: lying flat).");
+		PotBookPer = ui.Number("PotBookPer", 3f, "How many recipes stand on a page of the cook book (1 to 4).");
+		PotBookGlow = ui.Number("PotBookGlow", 0.25f, "How much the cook book's pages can be read in the dark (0: only the light of the place).");
+		PotWalk = ui.Flag("PotWalk", true, "Walk and turn as usual while you cook with your hands. Off: you stand still at the stove, as in the flat game.");
+		PotLeaveAt = ui.Number("PotLeaveAt", 2f, "Cooking with your hands ends when you are this far from the pot (metres, 1.2 to 4).");
+		PotCrateItem = ui.Number("PotCrateItem", 0.11f, "How large the ingredients in the crate are (their longest side, metres).");
+		PotCrateRoll = ui.Flag("PotCrateRoll", true, "The ingredients in the crate roll and your hands push them; one that falls out flies back. Off: one of each kind, lying still.");
+		PotCrateLook = ui.Choice("PotCrateLook", "Game", "The crate by the pot: Game = the game's wooden toy box, Planks = the game's low plank box, Built = the mod's own slatted crate.", "Game", "Planks", "Built");
+		PotCrateEach = ui.Number("PotCrateEach", 3f, "How many of each ingredient lie in the crate at most (1 to 5; as many as you have, 45 in all).");
+		PotCratePush = ui.Number("PotCratePush", 1.5f, "How fast a hand pushes the ingredients at most (metres a second); a faster hand passes through them.");
+		PotCrateDamp = ui.Number("PotCrateDamp", 0.6f, "How soon rolling ingredients come to rest (0: they roll on for long).");
+		PotCrateSpeed = ui.Number("PotCrateSpeed", 2f, "How fast an ingredient in the crate moves at most (metres a second).");
 		PickupNote = ui.Flag("PickupNote", true, "A note where an item you gain came from: its icon, name and +amount, facing you for 1.5 s.");
 		BackpackFlyBack = ui.Choice("BackpackFlyBack", "Ball", "A bag left behind when you walk away goes back to your back: Ball = it shrinks to a small ball and flies over your shoulder, Bag = the whole bag flies back in an arc.", "Ball", "Bag");
 		BackpackCardOpacity = ui.Number("BackpackCardOpacity", 0.7f, "How solid the item card is (0 = see-through, 1 = solid); its texts and pictures stay solid.");

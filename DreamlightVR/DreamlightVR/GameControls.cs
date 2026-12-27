@@ -501,6 +501,14 @@ internal static class GameControls
 		Array.Clear(button, 0, button.Length);
 		Array.Clear(axis, 0, axis.Length);
 		ComputeInto();
+		// at the pot (Backpack.Pot.cs) the game's cooking menu is open but not shown: only the back button reaches it
+		if (Backpack.PotActive)
+		{
+			bool back = button[(int)Layouts.El.B];
+			Array.Clear(button, 0, button.Length);
+			Array.Clear(axis, 0, axis.Length);
+			button[(int)Layouts.El.B] = back;
+		}
 		// A button still held from a menu (e.g. the one that picked a tool on the wheel) must not reach the
 		// gameplay controls when the menu closes, or the other way round: it counts only after it is let go.
 		bool menuNow = VRRig.Ready && Game.InMenu;
@@ -697,7 +705,7 @@ internal static class GameControls
 
 	// First person: "forward" on the move stick is where you look (or where a hand points), turned into the game
 	// camera's frame
-	private static Vector2 TowardsView(Vector2 stick)
+	internal static Vector2 TowardsView(Vector2 stick)
 	{
 		VRRig rig = VRRig.I;
 		if (rig == null || !rig.TrackingValid || !Game.GameYawKnown || stick == Vector2.zero)

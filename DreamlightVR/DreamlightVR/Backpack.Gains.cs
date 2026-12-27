@@ -355,10 +355,20 @@ internal static partial class Backpack
 		{
 			Watch.PickedUp(g.Id, name, g.Amount, icon);
 		}
+		if (MealShownAtPot(g.Id))
+		{
+			// (cooked by hand: it comes out of the pot, under its card)
+			return;
+		}
 		if (Plugin.PickupNote.Value)
 		{
 			// over the item's spot, above where the flight starts
 			Watch.SpotNote(from + Vector3.up * (0.12f * VRRig.S), g.Id, name, g.Amount, icon);
+		}
+		if (StowedByHand(g.Id))
+		{
+			// (you put it in yourself)
+			return;
 		}
 		if (!Plugin.Backpack.Value || !Plugin.BackpackGainFlight.Value || string.IsNullOrEmpty(prefab) || flights.Count >= 8)
 		{

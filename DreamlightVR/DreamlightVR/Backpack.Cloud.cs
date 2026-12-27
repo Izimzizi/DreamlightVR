@@ -113,7 +113,6 @@ internal static partial class Backpack
 	// per hand: the slot its held item would go to on letting go
 	private static readonly Spot[] dropAt = new Spot[2];
 	private static readonly bool[] tabArmed = { true, true };
-	private static Material discMat;
 	private static IntPtr dispatcherHooked;
 
 	// spacing of the spots, in item sizes
@@ -252,6 +251,7 @@ internal static partial class Backpack
 	private static void Changed(string what, int id, int amount)
 	{
 		cloudDirty = true;
+		BookCounts(0.4f);
 		if (eventsLogged++ < 30)
 		{
 			Plugin.L.LogInfo("Backpack: inventory event: " + what + (id != 0 ? " (item " + id + " x " + amount + ")" : ""));
@@ -534,6 +534,10 @@ internal static partial class Backpack
 		// are in front of it, not over all of it: its see-through parts (rings, buttons, texts, markers) 500 queues on
 		AfterWorld(cloud);
 		markersBuilt = MarkerKey();
+		if (riseOpening)
+		{
+			Plugin.L.LogInfo("Backpack: opened: " + spots.Count + " slots made, bag model " + (loading ? "still loading, was " : "") + modelNow + ", kept disc material made " + UiLook.DiscsMade + " time(s)");
+		}
 		// the items come up out of the bag when it comes out and when the page changes (not when an item changes)
 		riseStart = riseArmed ? (riseOpening ? openedAt + RiseDelayOut : Time.unscaledTime) : -100f;
 		riseSlow = riseArmed && riseOpening;
@@ -759,7 +763,8 @@ internal static partial class Backpack
 		s.Shown = int.MinValue;
 	}
 
-	private static Transform ItemModel(GameObject prefab, Transform parent, float size, string addr)
+	// live: prefab is an object out in the world, drawn as it stands there now; size is then its scale
+	private static Transform ItemModel(GameObject prefab, Transform parent, float size, string addr, bool live = false)
 	{
 		GameObject inner = new GameObject("Model");
 		Transform t = inner.transform;
@@ -769,10 +774,10 @@ internal static partial class Backpack
 		Matrix4x4 toRoot = prefab.transform.worldToLocalMatrix;
 		Bounds b = default;
 		bool any = false;
-		var renderers = prefab.GetComponentsInChildren<MeshRenderer>(true);
+		var renderers = prefab.GetComponentsInChildren<MeshRenderer>(!live);
 		foreach (MeshRenderer mr in renderers)
 		{
-			if (mr == null || mr.name.IndexOf("Grass Mask", StringComparison.OrdinalIgnoreCase) >= 0 || IsLowerLod(mr))
+			if (mr == null || mr.name.IndexOf("Grass Mask", StringComparison.OrdinalIgnoreCase) >= 0 || IsLowerLod(mr) || live && !mr.enabled)
 			{
 				continue;
 			}
@@ -781,9 +786,22 @@ internal static partial class Backpack
 			{
 				continue;
 			}
-			AddMesh(body.transform, mf.sharedMesh, mr.sharedMaterials, toRoot * mr.transform.localToWorldMatrix, ref b, ref any);
+			AddMesh(body.transform, mf.sharedMesh, Still(mr.sharedMaterials), toRoot * mr.transform.localToWorldMatrix, ref b, ref any);
 		}
-		if (!any)
+		if (live)
+		{
+			foreach (SkinnedMeshRenderer sr in prefab.GetComponentsInChildren<SkinnedMeshRenderer>(false))
+			{
+				if (sr != null && sr.enabled && sr.sharedMesh != null && !IsLowerLod(sr))
+				{
+					Mesh baked = new Mesh();
+					sr.BakeMesh(baked, true);
+					baked.name = sr.sharedMesh.name;
+					AddMesh(body.transform, baked, sr.sharedMaterials, toRoot * sr.transform.localToWorldMatrix, ref b, ref any);
+				}
+			}
+		}
+		else if (!any)
 		{
 			// no plain meshes: skinned ones (clothing), baked in their bind pose from a hidden copy of the prefab (as
 			// the bag's own model: Backpack.Model.cs), with their own materials
@@ -824,7 +842,8 @@ internal static partial class Backpack
 		{
 			Plugin.L.LogInfo("Backpack: item " + prefab.name + " drawn size " + b.size.ToString("F3") + " (" + addr + ")");
 		}
-		float k = size / Mathf.Max(1e-4f, Mathf.Max(b.size.x, Mathf.Max(b.size.y, b.size.z)));
+		float k = live ? size : size / Mathf.Max(1e-4f, Mathf.Max(b.size.x, Mathf.Max(b.size.y, b.size.z)));
+		modelBox = b;
 		body.transform.localScale = new Vector3(k, k, k);
 		body.transform.localPosition = -b.center * k;
 		if (PanelLayer != 0)
@@ -833,6 +852,9 @@ internal static partial class Backpack
 		}
 		return t;
 	}
+
+	// the last model's own box, before its scale
+	private static Bounds modelBox;
 
 	// a "_LOD1" / "_LOD2" copy with an LOD0 next to it
 	private static bool IsLowerLod(Renderer mr)
@@ -1190,14 +1212,11 @@ internal static partial class Backpack
 	{
 		if (alphaFillMat == null)
 		{
-			Shader ui = Shader.Find("UI/Default");
-			if (ui == null)
+			alphaFillMat = NewFill();
+			if (alphaFillMat == null)
 			{
 				return;
 			}
-			alphaFillMat = new Material(ui) { color = Color.white, renderQueue = 2460 };
-			alphaFillMat.SetFloat("_ColorMask", (float)ColorWriteMask.Alpha);
-			alphaFillMat.SetFloat("unity_GUIZTestMode", (float)CompareFunction.LessEqual);
 		}
 		GameObject fill = new GameObject("AlphaFill");
 		fill.transform.SetParent(model, false);
@@ -1220,10 +1239,12 @@ internal static partial class Backpack
 			g.AddComponent<MeshFilter>().sharedMesh = mf.sharedMesh;
 			MeshRenderer r = g.AddComponent<MeshRenderer>();
 			int n = Mathf.Max(1, mf.sharedMesh.subMeshCount);
+			// (cut-out petals and leaves only where they are: Backpack.Cutout.cs)
+			var own = c.GetComponent<MeshRenderer>()?.sharedMaterials;
 			var mats = new Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppReferenceArray<Material>(n);
 			for (int k = 0; k < n; k++)
 			{
-				mats[k] = alphaFillMat;
+				mats[k] = FillFor(own != null && k < own.Length ? own[k] : null);
 			}
 			r.sharedMaterials = mats;
 			r.shadowCastingMode = ShadowCastingMode.Off;
@@ -1333,9 +1354,8 @@ internal static partial class Backpack
 		q.transform.SetParent(parent, false);
 		q.transform.localPosition = at;
 		q.transform.localScale = new Vector3(size.x, size.y, 1f);
-		discMat ??= new Material(Canvas.GetDefaultCanvasMaterial()) { mainTexture = Shapes.Circle.texture };
 		MeshRenderer r = q.GetComponent<MeshRenderer>();
-		r.material = new Material(discMat);
+		r.material = new Material(UiLook.Disc);
 		r.material.color = color;
 		r.shadowCastingMode = ShadowCastingMode.Off;
 		r.receiveShadows = false;

@@ -72,12 +72,37 @@ internal static class UiLook
 	public static Color Faded(Color c, float a) => new Color(c.r, c.g, c.b, c.a * a);
 
 	private static Shader uiShader;
+	private static Material discMat;
+
+	/// <summary>How often the kept disc material was made (more than once: the game had destroyed it).</summary>
+	public static int DiscsMade { get; private set; }
+
+	/// <summary>The white disc every slot, dot and button is a copy of.</summary>
+	public static Material Disc
+	{
+		get
+		{
+			if (discMat == null || discMat.WasCollected)
+			{
+				if (DiscsMade++ > 0)
+				{
+					Plugin.L.LogInfo("UI: the kept disc material was gone, made again (" + DiscsMade + ")");
+				}
+				discMat = Util.Keep(new Material(Canvas.GetDefaultCanvasMaterial()) { mainTexture = Shapes.Circle.texture });
+			}
+			return discMat;
+		}
+	}
+
 	private static TMP_FontAsset font;
 
 	/// <summary>A UI/Default material drawn over everything (no depth test) at that queue.</summary>
 	public static Material OnTopMaterial(int queue, Color color)
 	{
-		uiShader ??= Shader.Find("UI/Default");
+		if (uiShader == null)
+		{
+			uiShader = Shader.Find("UI/Default");
+		}
 		if (uiShader == null)
 		{
 			return null;
