@@ -141,6 +141,8 @@ internal static partial class Watch
 		return false;
 	}
 	private static bool worn;
+	// the model asked for is the very item your character wears
+	private static bool wearsIt;
 	private static string what = "";
 	private static string wornMesh;
 
@@ -274,7 +276,7 @@ internal static partial class Watch
 			SlowMark(11);
 			OnlineTick();
 			SlowMark(12);
-			if (watch)
+			if (watch && Plugin.Recorders.Value)
 			{
 				CheckPicture();
 			}
@@ -290,6 +292,10 @@ internal static partial class Watch
 
 	private static void Hide()
 	{
+		if (!Plugin.Watch.Value)
+		{
+			ShowGameWatch();
+		}
 		if (!Shown && pieces.Count == 0)
 		{
 			return;
@@ -431,8 +437,43 @@ internal static partial class Watch
 		dirty = true;
 	}
 
+	// Another model on your wrist than the wrist item your character wears: that item's mesh, so the drawn body's copy of it
+	// can be hidden too (both were drawn, one in the other). Only its name is read.
+	private static AsyncOperationHandle<GameObject> under;
+	private static bool underLoading;
+
+	private static void LoadUnder()
+	{
+		if (!underLoading || !under.IsDone)
+		{
+			return;
+		}
+		underLoading = false;
+		GameObject prefab = under.Status == AsyncOperationStatus.Succeeded ? under.Result : null;
+		SkinnedMeshRenderer smr = prefab != null ? prefab.GetComponentInChildren<SkinnedMeshRenderer>(true) : null;
+		if (smr != null && smr.sharedMesh != null && !worn)
+		{
+			HideMesh(smr.sharedMesh.name);
+		}
+		Release(under);
+	}
+
+	// the character's own wrist item, by its mesh: hidden while ours is drawn
+	private static void HideMesh(string mesh)
+	{
+		if (mesh != wornMesh)
+		{
+			ShowGameWatch();
+			wornMesh = mesh;
+		}
+	}
+
+	private static string PrefabOf(ClothingItemData d, bool male) =>
+		d == null ? null : male && !string.IsNullOrEmpty(d.MalePrefabAddress) ? d.MalePrefabAddress : d.PrefabAddress;
+
 	private static void Load()
 	{
+		LoadUnder();
 		if (loading)
 		{
 			if (!handle.IsDone)
@@ -453,6 +494,11 @@ internal static partial class Watch
 		{
 			return;
 		}
+		if (underLoading)
+		{
+			// (the last look first)
+			return;
+		}
 		dirty = false;
 		AvatarAppearance app = App();
 		bool male = app != null && app.IsMale;
@@ -470,8 +516,15 @@ internal static partial class Watch
 		{
 		}
 		int test = TestModel();
+		wearsIt = worn && item.ItemID == test;
 		if (test != 0)
 		{
+			string underAddr = worn && !wearsIt ? PrefabOf(ItemDatabase.Instance.GetItemData(item)?.TryCast<ClothingItemData>(), male) : null;
+			if (!string.IsNullOrEmpty(underAddr))
+			{
+				under = MdlAddressables.LoadAssetAsync<GameObject>((Il2CppSystem.Object)(Il2CppSystem.String)underAddr);
+				underLoading = true;
+			}
 			item = Item.New(test);
 			worn = false;
 		}
@@ -481,7 +534,7 @@ internal static partial class Watch
 		}
 		ClothingItemData d = ItemDatabase.Instance.GetItemData(item)?.TryCast<ClothingItemData>();
 		what = (test != 0 ? "test model " : worn ? "worn " : "plain ") + item.ItemID + " " + (d != null ? d.Name : "?") + (male ? " (male)" : " (female)");
-		string addr = d == null ? null : male && !string.IsNullOrEmpty(d.MalePrefabAddress) ? d.MalePrefabAddress : d.PrefabAddress;
+		string addr = PrefabOf(d, male);
 		if (string.IsNullOrEmpty(addr))
 		{
 			Plugin.L.LogWarning("Watch: no prefab for " + what);
@@ -513,7 +566,10 @@ internal static partial class Watch
 				Plugin.L.LogWarning("Watch: " + prefab.name + " has no skinned mesh: not drawn");
 				return;
 			}
-			wornMesh = worn ? src.name : null;
+			if (worn || wearsIt)
+			{
+				HideMesh(src.name);
+			}
 			Matrix4x4[] binds = src.bindposes;
 			Vector3[] v = src.vertices;
 			if (v == null || v.Length == 0 || binds == null || binds.Length < 1)
@@ -1693,7 +1749,8 @@ internal static partial class Watch
 			{
 				return;
 			}
-			pieces.Clear();
+			// (another HUD: the old one's pieces back to it, or away with it)
+			GiveBackAll();
 		}
 		BuildPages();
 		Take("quest", hud._questTracker, questHolder, false);
@@ -1836,6 +1893,11 @@ internal static partial class Watch
 					{
 						g.alpha = 1f;
 					}
+				}
+				else if (p.T != null && !p.T.WasCollected)
+				{
+					// the HUD it came from is gone (Return to title): left on our canvas it lay under the next one's
+					Object.Destroy(p.T.gameObject);
 				}
 			}
 			catch

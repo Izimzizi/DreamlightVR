@@ -75,8 +75,26 @@ internal static partial class Backpack
 	private static readonly Queue<(float t, Vector3 p)>[] trail = { new Queue<(float, Vector3)>(), new Queue<(float, Vector3)>() };
 
 	// a part of a stack moved to an empty slot, to be dropped once it is there
-	private static int dropSlot = -1, dropId, dropAmount;
-	private static float dropUntil;
+	private struct PartDrop
+	{
+		public int Slot, Id, Amount;
+		public float Until;
+	}
+
+	private static readonly List<PartDrop> partDrops = new List<PartDrop>();
+
+	// a thrown part is on its way to that slot
+	private static bool DropWaits(int slot)
+	{
+		foreach (PartDrop d in partDrops)
+		{
+			if (d.Slot == slot)
+			{
+				return true;
+			}
+		}
+		return false;
+	}
 
 	private const float FlyTime = 0.2f;
 
@@ -357,6 +375,11 @@ internal static partial class Backpack
 	private static string MoveTo(Hand h, Held hd, Spot sp)
 	{
 		SlotPeek from = Peek(hd.Slot);
+		if (from.Id != hd.Id)
+		{
+			FlyBack(h);
+			return SlotChanged;
+		}
 		bool whole = from.Amount == hd.Amount;
 		if (sp.Slot.Id != 0 && sp.Slot.Id != hd.Id && !whole)
 		{
@@ -383,8 +406,16 @@ internal static partial class Backpack
 		return "moved to slot " + sp.Slot.Index + (sp.Companion ? " (companion)" : "");
 	}
 
+	private const string SlotChanged = "nothing done: its slot holds something else by now";
+
 	private static string Drop(Hand h, Held hd)
 	{
+		// (the game drops by the slot, whatever is in it)
+		if (Peek(hd.Slot).Id != hd.Id)
+		{
+			FlyBack(h);
+			return SlotChanged;
+		}
 		if (Content() == null)
 		{
 			No(h, NotReady);
@@ -407,10 +438,7 @@ internal static partial class Backpack
 					return "not dropped: the game only drops whole slots (DropContainerInventoryStack has no amount), and part of a stack needs an empty slot to split into first; the bag is full; back to its slot";
 				}
 				MoveInBag(hd.Slot, e, hd.Amount);
-				dropSlot = e;
-				dropId = hd.Id;
-				dropAmount = hd.Amount;
-				dropUntil = Time.unscaledTime + 3f;
+				partDrops.Add(new PartDrop { Slot = e, Id = hd.Id, Amount = hd.Amount, Until = Time.unscaledTime + 3f });
 				Plugin.L.LogInfo("Backpack: dropping part of a stack: " + hd.Amount + " moved to slot " + e + " first");
 			}
 		}
@@ -425,32 +453,34 @@ internal static partial class Backpack
 		return "thrown: dropped on the ground";
 	}
 
-	// the part of a stack moved to an empty slot is there: drop it
+	// the parts of stacks moved to empty slots, each dropped once it is there (two quick throws wait for two slots)
 	private static void PendingDrop()
 	{
-		if (dropSlot < 0)
+		for (int i = partDrops.Count - 1; i >= 0; i--)
 		{
-			return;
-		}
-		SlotPeek s = Peek(dropSlot);
-		if (s.Id == dropId && s.Amount == dropAmount)
-		{
-			int at = dropSlot;
-			dropSlot = -1;
-			Plugin.L.LogInfo("Backpack: the split part is in slot " + at + ": dropping it");
+			PartDrop d = partDrops[i];
+			// (the time first: a part that came late was dropped minutes after the throw)
+			if (Time.unscaledTime > d.Until)
+			{
+				partDrops.RemoveAt(i);
+				Plugin.L.LogInfo("Backpack: the split part never reached slot " + d.Slot + "; not dropped");
+				continue;
+			}
+			SlotPeek s = Peek(d.Slot);
+			if (s.Id != d.Id || s.Amount != d.Amount)
+			{
+				continue;
+			}
+			partDrops.RemoveAt(i);
+			Plugin.L.LogInfo("Backpack: the split part is in slot " + d.Slot + ": dropping it");
 			try
 			{
-				DropStack(at);
+				DropStack(d.Slot);
 			}
 			catch (Exception ex)
 			{
 				Warn("drop", ex);
 			}
-		}
-		else if (Time.unscaledTime > dropUntil)
-		{
-			Plugin.L.LogInfo("Backpack: the split part never reached slot " + dropSlot + "; not dropped");
-			dropSlot = -1;
 		}
 	}
 
@@ -509,6 +539,13 @@ internal static partial class Backpack
 		bool done;
 		string what;
 		string how = mouth ? " to the mouth: " : " trigger: ";
+		// (the game uses what is in the slot, whatever it is)
+		if (Peek(hd.Slot).Id != hd.Id)
+		{
+			Plugin.L.LogInfo("Backpack: item " + hd.Id + how + SlotChanged);
+			FlyBack(h);
+			return;
+		}
 		try
 		{
 			done = UseItem(hd.Slot, mouth, out what);
@@ -805,6 +842,7 @@ internal static partial class Backpack
 		hd.T = g.transform;
 		if (sp.Inner != null && !sp.Inner.WasCollected)
 		{
+			Made.Copied(sp.Inner);
 			Transform copy = UnityEngine.Object.Instantiate(sp.Inner.gameObject).transform;
 			copy.SetParent(hd.T, false);
 			copy.localPosition = sp.InnerPos;
@@ -827,6 +865,7 @@ internal static partial class Backpack
 		hd.T = g.transform;
 		if (from.Model != null && !from.Model.WasCollected)
 		{
+			Made.Copied(from.Model);
 			Transform copy = UnityEngine.Object.Instantiate(from.Model.gameObject).transform;
 			copy.SetParent(hd.T, false);
 			copy.localPosition = from.Model.localPosition;
@@ -853,6 +892,7 @@ internal static partial class Backpack
 			{
 				continue;
 			}
+			Made.Copied(c);
 			Transform m = UnityEngine.Object.Instantiate(c.gameObject).transform;
 			m.name = "Marker";
 			m.SetParent(to, false);
@@ -880,10 +920,7 @@ internal static partial class Backpack
 	{
 		Held hd = held[(int)h];
 		held[(int)h] = null;
-		if (hd?.T != null && !hd.T.WasCollected)
-		{
-			UnityEngine.Object.Destroy(hd.T.gameObject);
-		}
+		Made.Destroy(hd?.T);
 	}
 
 	// the held item flies back to its slot
@@ -953,10 +990,7 @@ internal static partial class Backpack
 			}
 			if (t >= 1f || dest == null || f.T == null || f.T.WasCollected)
 			{
-				if (f.T != null && !f.T.WasCollected)
-				{
-					UnityEngine.Object.Destroy(f.T.gameObject);
-				}
+				Made.Destroy(f.T);
 				flying.RemoveAt(i);
 				continue;
 			}
@@ -1038,7 +1072,19 @@ internal static partial class Backpack
 		}
 		try
 		{
-			PendingDrop();
+			// the VR settings have the trigger; a grip let go meanwhile counts once they close
+			if (SettingsMenu.Open)
+			{
+				foreach (Held hd in held)
+				{
+					if (hd != null && hd.ChargeAt >= 0f)
+					{
+						hd.ChargeAt = -1f;
+						Ring(hd, 0f);
+					}
+				}
+				return;
+			}
 			float now = Time.unscaledTime;
 			foreach (Hand h in new[] { Hand.Main, Hand.Off })
 			{
@@ -1054,7 +1100,11 @@ internal static partial class Backpack
 					LetGo(h);
 					continue;
 				}
-				Mouth(h, hd);
+				// (one present at a time: the next bag waits until this one's items are taken)
+				if (!PresentActive)
+				{
+					Mouth(h, hd);
+				}
 			}
 		}
 		catch (Exception ex)
@@ -1097,10 +1147,7 @@ internal static partial class Backpack
 		}
 		foreach (Flying f in flying)
 		{
-			if (f.T != null && !f.T.WasCollected)
-			{
-				UnityEngine.Object.Destroy(f.T.gameObject);
-			}
+			Made.Destroy(f.T);
 		}
 		flying.Clear();
 	}

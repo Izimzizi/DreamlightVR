@@ -147,6 +147,7 @@ internal static partial class Backpack
 	}
 
 	private static int presentRehidden;
+	private static float presentCloseAt;
 
 	private static bool PresentUpdatePre(PresentPopUp __instance) => present == null || __instance == null || __instance.Pointer != present.Pointer;
 
@@ -181,17 +182,20 @@ internal static partial class Backpack
 				FlyBack();
 			}
 			int presentId = 0;
+			bool toOpen = false;
 			try
 			{
 				presentId = __instance._param != null ? __instance._param.LootPresentItem.ItemID : 0;
+				toOpen = presentId != 0 && __instance._param.IsLootbox;
 			}
 			catch
 			{
 			}
 			MakePresent(presentFromBag ? 0 : presentId, at);
 			Plugin.L.LogInfo("Backpack: the game's present menu, in your hands instead: present " + presentId + ", " + gifts.Count + " item(s)"
-				+ (presentFromBag ? ", opened from the backpack: the gift bag stays in your hand" : fromHand ? ", opened" : ", to open"));
-			if (fromHand || presentFromBag)
+				+ (presentFromBag ? ", opened from the backpack: the gift bag stays in your hand" : fromHand ? ", opened" : toOpen ? ", to open" : ", nothing to open: its items at once"));
+			// (a plain "new item" of the game has no box to open; the game shows its items at once too: PresentPopUp.OnFocusIn)
+			if (fromHand || presentFromBag || !toOpen)
 			{
 				OpenPresent();
 			}
@@ -429,6 +433,12 @@ internal static partial class Backpack
 			HidePresentMenu();
 			if (presentClosing)
 			{
+				// (both hands are the present's until it is gone)
+				if (Time.unscaledTime - presentCloseAt > 3f)
+				{
+					Plugin.L.LogInfo("Backpack: the game didn't close the present in 3 s");
+					PresentFallback();
+				}
 				return;
 			}
 			float s = VRRig.S;
@@ -439,7 +449,18 @@ internal static partial class Backpack
 			GarmentMaterials();
 			if (!presentOpen)
 			{
-				PresentCharge();
+				// a box that can't be seen, or left alone: it opens by itself
+				bool unseen = presentModel == null || !presentModel.Loading && presentModel.Model == null;
+				if (unseen || Time.unscaledTime - presentAt > 60f)
+				{
+					Plugin.L.LogInfo("Backpack: the present opens by itself (" + (unseen ? "no model to show" : "60 s untouched") + ")");
+					presentIdleAt = Time.unscaledTime;
+					OpenPresent();
+				}
+				else
+				{
+					PresentCharge();
+				}
 				return;
 			}
 			bool any = false;
@@ -640,6 +661,7 @@ internal static partial class Backpack
 		}
 		else
 		{
+			Made.Copied(hd.T);
 			t = Object.Instantiate(hd.T.gameObject).transform;
 		}
 		// no count, no ring
@@ -714,10 +736,7 @@ internal static partial class Backpack
 
 	private static void DropGiftBag()
 	{
-		if (giftBag != null && !giftBag.WasCollected)
-		{
-			Object.Destroy(giftBag.gameObject);
-		}
+		Made.Destroy(giftBag);
 		giftBag = null;
 		giftGoneAt = -1f;
 		giftHeld = false;
@@ -802,7 +821,7 @@ internal static partial class Backpack
 			if (t >= 1f)
 			{
 				Controls.Haptic(g.ToBag ? Hand.Main : Hand.Off, 0.2f, 0.04f);
-				Object.Destroy(g.T.gameObject);
+				Made.Destroy(g.T);
 				g.T = null;
 			}
 			return;
@@ -975,6 +994,7 @@ internal static partial class Backpack
 	private static void ClosePresent(string why)
 	{
 		presentClosing = true;
+		presentCloseAt = Time.unscaledTime;
 		Plugin.L.LogInfo("Backpack: the present closed (" + why + "): the game's Close");
 		try
 		{
@@ -1013,10 +1033,7 @@ internal static partial class Backpack
 			}
 			presentModel = null;
 		}
-		if (presentT != null && !presentT.WasCollected)
-		{
-			Object.Destroy(presentT.gameObject);
-		}
+		Made.Destroy(presentT);
 		presentT = null;
 		presentRing = null;
 		present = null;
@@ -1026,10 +1043,7 @@ internal static partial class Backpack
 	{
 		g.LabelBack?.Destroy();
 		g.LabelBack = null;
-		if (g.LabelT != null && !g.LabelT.WasCollected)
-		{
-			Object.Destroy(g.LabelT.gameObject);
-		}
+		Made.Destroy(g.LabelT);
 		g.LabelT = null;
 		// (null, not empty, for anything but a garment: the handle is a class here)
 		if (g.MatHandle != null && g.MatHandle.IsValid())
@@ -1042,10 +1056,7 @@ internal static partial class Backpack
 			{
 			}
 		}
-		if (g.T != null && !g.T.WasCollected)
-		{
-			Object.Destroy(g.T.gameObject);
-		}
+		Made.Destroy(g.T);
 		g.T = null;
 		if (!string.IsNullOrEmpty(g.Prefab))
 		{

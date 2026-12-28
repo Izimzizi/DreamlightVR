@@ -16,6 +16,11 @@ are taken over on the first start.
 Steam Frame controllers get their own layout (real d-pad, bumpers, Menu, View); Quest/Index-style
 controllers get a layout of their own. Both are detected automatically. See FRAME_LAYOUT.md in this zip.
 
+PLAYING
+The game opens as a table-top model of the valley (diorama) in front of you. To be the character yourself, click both
+sticks together for the VR settings menu and, on its View page, set View to FirstPerson. The backpack, watch, phone, tablet, picking
+things up and cooking by hand are all in first person.
+
 VR settings menu: click both sticks together (hold them to re-centre the view).
 Settings file (created on the first start): BepInEx\config\dreamlightvr.cfg
 Log for bug reports: BepInEx\LogOutput.log

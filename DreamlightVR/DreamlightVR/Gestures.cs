@@ -32,7 +32,7 @@ internal static class Gestures
 	public static void Update()
 	{
 		VRRig rig = VRRig.I;
-		if (!VRRig.Ready || rig == null || !rig.TrackingValid || !Plugin.GesturesOn.Value || SettingsMenu.Open || FingerEditor.Active)
+		if (!VRRig.Ready || rig == null || !rig.TrackingValid || SettingsMenu.Open || FingerEditor.Active)
 		{
 			WristLook = false;
 			wristSince = -1f;
@@ -55,12 +55,18 @@ internal static class Gestures
 		mainLocal /= scale;
 		offLocal /= scale;
 
+		// (looking at your wrist wakes the watch: that isn't one of the gestures the setting switches off)
 		Wrist(head, off, now);
+		if (!Plugin.GesturesOn.Value)
+		{
+			atMouth[0] = atMouth[1] = atShoulder[0] = atShoulder[1] = false;
+			return;
+		}
 		Shoulder(Hand.Main, mainLocal, now);
 		Shoulder(Hand.Off, offLocal, now);
 		Mouth(mainLocal, offLocal, now);
-		Wave(0, mainLocal, main, yawOnly, now);
-		Wave(1, offLocal, off, yawOnly, now);
+		Wave(Hand.Main, mainLocal, main, head, now);
+		Wave(Hand.Off, offLocal, off, head, now);
 	}
 
 	// The back of the off-hand wrist faces the eyes and the head looks at it.
@@ -196,6 +202,9 @@ internal static class Gestures
 
 		public Swing() => Reset();
 
+		/// <summary>Moving back and forth now.</summary>
+		public bool Going(float now) => dir != 0 && now - lastTurn < 1f;
+
 		// true when this sample completes the wave
 		public bool Feed(float v, float min, float now)
 		{
@@ -247,19 +256,41 @@ internal static class Gestures
 	private static readonly Swing[] waveSide = { new Swing(), new Swing() };
 	private static readonly Swing[] waveRoll = { new Swing(), new Swing() };
 
-	private static void Wave(int i, Vector3 local, Transform hand, Quaternion yawOnly, float now)
+	// The hand is measured in your room, across the way you faced when the move began: measured from the head, shaking
+	// your head beside a villager was a wave.
+	private static readonly Quaternion[] waveYaw = new Quaternion[2];
+	private static readonly Vector3[] waveFrom = new Vector3[2];
+	private static readonly bool[] waveSet = new bool[2];
+	private static readonly float[] waveAt = new float[2];
+
+	private static void Wave(Hand h, Vector3 local, Transform hand, Transform head, float now)
 	{
-		if (local.y < -0.35f || now < waveCooldown)
+		int i = (int)h;
+		// a hand holding something, or closed to grab, isn't waving (swinging a tool beside a villager was a wave)
+		bool full = Controls.Held(h, Btn.Grip) || HeldItem.HandHoldsTool(h) || Backpack.HandHolds(h) || Backpack.OwnsHand(h) || ChestPhone.HeldBy(h)
+			|| (h == Hand.Off && Tablet.Held);
+		if (local.y < -0.35f || now < waveCooldown || full)
 		{
 			waveSide[i].Reset();
 			waveRoll[i].Reset();
+			waveSet[i] = false;
 			return;
 		}
-		bool side = waveSide[i].Feed(local.x, 0.05f, now);
+		if (!waveSet[i] || (now - waveAt[i] > 1f && !waveSide[i].Going(now) && !waveRoll[i].Going(now)))
+		{
+			waveSide[i].Reset();
+			waveRoll[i].Reset();
+			waveSet[i] = true;
+			waveAt[i] = now;
+			waveYaw[i] = Quaternion.Euler(0f, head.localEulerAngles.y, 0f);
+			waveFrom[i] = hand.localPosition;
+		}
+		Quaternion yawOnly = waveYaw[i];
+		bool side = waveSide[i].Feed((Quaternion.Inverse(yawOnly) * (hand.localPosition - waveFrom[i])).x, 0.05f, now);
 		// the controller's roll around the way you face; not measured while it points steeply up or down (then
 		// the angle jumps around)
 		Vector3 fwd = yawOnly * Vector3.forward;
-		Vector3 up = Vector3.ProjectOnPlane(hand.up, fwd);
+		Vector3 up = Vector3.ProjectOnPlane(hand.localRotation * Vector3.up, fwd);
 		bool rock = false;
 		if (up.magnitude > 0.7f)
 		{

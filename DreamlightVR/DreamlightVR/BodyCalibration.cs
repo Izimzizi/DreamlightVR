@@ -153,7 +153,9 @@ internal static class BodyCalibration
 	private static bool hasSaved;
 
 	/// <summary>True while it runs (the game gets no input).</summary>
-	public static bool Active => st != St.Off;
+	public static bool Active => st != St.Off || letGo;
+
+	private static bool letGo;
 
 	public static void Start()
 	{
@@ -176,6 +178,7 @@ internal static class BodyCalibration
 	public static void Tick()
 	{
 		VRRig rig = VRRig.I;
+		letGo &= Controls.Held(Hand.Main, Btn.Secondary);
 		if (want)
 		{
 			want = false;
@@ -199,6 +202,16 @@ internal static class BodyCalibration
 			Panel(false);
 			return;
 		}
+		if (Controls.Pressed(Hand.Main, Btn.Secondary))
+		{
+			Plugin.L.LogInfo("Body calibration: stopped with B - nothing saved");
+			st = St.Off;
+			// (the game gets no input until B is let go)
+			letGo = true;
+			Panel(false);
+			Buzz(0.3f, 0.05f);
+			return;
+		}
 		bool both = Controls.Trigger(Hand.Main) > 0.8f && Controls.Trigger(Hand.Off) > 0.8f;
 		bool none = Controls.Trigger(Hand.Main) < 0.3f && Controls.Trigger(Hand.Off) < 0.3f;
 		// tracking space: real metres
@@ -209,7 +222,7 @@ internal static class BodyCalibration
 		switch (st)
 		{
 			case St.Wait:
-				Say("<b>Body calibration</b>\n\nStand up straight and look ahead.\nHold your arms straight out to the sides (a T), palms down.\n\nThen pull and <b>hold both triggers</b>\n(after 2 s you turn your palms up and down).");
+				Say("<b>Body calibration</b>\n\nStand up straight and look ahead.\nHold your arms straight out to the sides (a T), palms down.\n\nThen pull and <b>hold both triggers</b>\n(after 2 s you turn your palms up and down).\n\nB = stop, nothing is saved.");
 				if (both)
 				{
 					st = St.Measure;

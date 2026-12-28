@@ -44,7 +44,7 @@ internal static class GameControls
 	private static readonly bool[] button = new bool[34];
 	private static readonly bool[] prevButton = new bool[34];
 	private static readonly bool[] latched = new bool[34];
-	private static bool wasMenu;
+	private static int wasPlace;
 	private static readonly float[] axis = new float[4];
 	private static int computedFrame = -1;
 	private static bool anyDown;
@@ -511,10 +511,11 @@ internal static class GameControls
 		}
 		// A button still held from a menu (e.g. the one that picked a tool on the wheel) must not reach the
 		// gameplay controls when the menu closes, or the other way round: it counts only after it is let go.
-		bool menuNow = VRRig.Ready && Game.InMenu;
-		if (menuNow != wasMenu)
+		// (the pot is a place of its own: the B that leaves it swung a held tool on Quest / Index)
+		int placeNow = VRRig.Ready && Game.InMenu ? 1 : Backpack.PotActive ? 2 : 0;
+		if (placeNow != wasPlace)
 		{
-			wasMenu = menuNow;
+			wasPlace = placeNow;
 			Array.Copy(button, latched, button.Length);
 		}
 		for (int i = 0; i < button.Length; i++)
@@ -531,6 +532,10 @@ internal static class GameControls
 			anyDown |= button[i] && !prevButton[i];
 		}
 	}
+
+	// the map and the decal editor move something by the stick itself (MapMenu.Update, DecalLayerContent.Update read it
+	// every frame): in steps the map crawled and a decal could hardly be placed
+	private static bool AnalogMenu => ScreenPlace.MainMenuName == "MapMenu" || ContextOn("DecalCustomization") == true;
 
 	private static void ComputeInto()
 	{
@@ -550,7 +555,7 @@ internal static class GameControls
 		// sticks
 		Vector2 move = Controls.Stick(Hand.Off);
 		Vector2 look = Controls.Stick(Hand.Main);
-		if (menu && !Game.BuildMode && Plugin.MenuStickSteps.Value)
+		if (menu && !Game.BuildMode && Plugin.MenuStickSteps.Value && !AnalogMenu)
 		{
 			move = new Vector2(Step(move.x, ref stepX, ref stepNextX, now), Step(move.y, ref stepY, ref stepNextY, now));
 		}
@@ -584,6 +589,11 @@ internal static class GameControls
 		{
 			button[Tablet.BarEl] = true;
 		}
+		// a finger resting on a hint that wants a hold
+		if (HintTap.HoldEl >= 5 && HintTap.HoldEl < button.Length)
+		{
+			button[HintTap.HoldEl] = true;
+		}
 		if (calibrating)
 		{
 			return;
@@ -603,9 +613,10 @@ internal static class GameControls
 			TapOrHold(1, Controls.Held(Hand.Off, Btn.Secondary), Layouts.El.Y, Layouts.El.Menu, now);
 		}
 		// a hand holding the backpack keeps its trigger (it lets the bag float)
+		// (as does one holding an item with the bag away: its trigger uses the item)
 		// (and the hand holding the phone while its camera is open: its shutter)
-		Set(Layouts.El.LeftTrigger, Controls.Held(Hand.Off, Btn.Trigger) && !Backpack.OwnsHand(Hand.Off) && !PhoneCamera.OwnsTrigger(Hand.Off));
-		Set(Layouts.El.RightTrigger, Controls.Held(Hand.Main, Btn.Trigger) && !Backpack.OwnsHand(Hand.Main) && !PhoneCamera.OwnsTrigger(Hand.Main));
+		Set(Layouts.El.LeftTrigger, Controls.Held(Hand.Off, Btn.Trigger) && !Backpack.OwnsHand(Hand.Off) && !Backpack.HandHolds(Hand.Off) && !PhoneCamera.OwnsTrigger(Hand.Off));
+		Set(Layouts.El.RightTrigger, Controls.Held(Hand.Main, Btn.Trigger) && !Backpack.OwnsHand(Hand.Main) && !Backpack.HandHolds(Hand.Main) && !PhoneCamera.OwnsTrigger(Hand.Main));
 
 		// stick clicks: both together open the VR settings menu, main grip + main click switches the view
 		bool l3 = Controls.Held(Hand.Off, Btn.StickClick);

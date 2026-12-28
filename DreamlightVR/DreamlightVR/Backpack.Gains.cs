@@ -453,7 +453,7 @@ internal static partial class Backpack
 		Transform m = ItemModel(p, g.transform, FlightSize, f.Prefab);
 		if (m == null)
 		{
-			Object.Destroy(g);
+			Made.Destroy(g.transform);
 			return;
 		}
 		f.T = g.transform;
@@ -484,10 +484,7 @@ internal static partial class Backpack
 
 	private static void EndFlight(Flight f)
 	{
-		if (f.T != null && !f.T.WasCollected)
-		{
-			Object.Destroy(f.T.gameObject);
-		}
+		Made.Destroy(f.T);
 		f.T = null;
 		try
 		{

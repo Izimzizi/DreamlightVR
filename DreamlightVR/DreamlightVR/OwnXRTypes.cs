@@ -38,6 +38,7 @@ internal static class XrT
 	public const int TypeCompositionLayerProjectionView = 48;
 	public const int TypeInteractionProfileSuggestedBinding = 51;
 	public const int TypeEventInteractionProfileChanged = 52;
+	public const int TypeEventRefreshRateChanged = 1000101000;
 	public const int TypeInteractionProfileState = 53;
 	public const int TypeSwapchainImageAcquireInfo = 55;
 	public const int TypeSwapchainImageWaitInfo = 56;

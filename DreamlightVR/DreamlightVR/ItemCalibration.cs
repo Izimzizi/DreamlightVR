@@ -47,6 +47,13 @@ internal static class ItemCalibration
 		wantStart = leftController ? Mode.LeftHand : Mode.RightHand;
 	}
 
+	/// <summary>Why that hand can't be calibrated now (null: it can).</summary>
+	public static string CantStartHand(bool leftController) =>
+		!Game.FirstPerson ? "first person only (View page)"
+		: VRRig.I == null || !VRRig.I.TrackingValid ? "no tracking"
+		: !FullBody.HandsOn || HeldItem.BoneOn(leftController) == null ? "your hands are not shown now"
+		: null;
+
 	private static bool HandMode => mode == Mode.LeftHand || mode == Mode.RightHand;
 
 	// The placement used while calibrating (null = not calibrating that one).
@@ -147,13 +154,14 @@ internal static class ItemCalibration
 		}
 		else
 		{
-			Transform bone = FullBody.HandsOn ? HeldItem.BoneOn(m == Mode.LeftHand) : null;
-			if (bone == null)
+			string why = CantStartHand(m == Mode.LeftHand);
+			if (why != null)
 			{
-				Plugin.L.LogInfo("Calibration: switch on \"Character's own hands\" in first person first");
+				Plugin.L.LogInfo("Calibration: " + why);
 				Controls.Haptic(Hand.Main, 0.3f, 0.3f);
 				return;
 			}
+			Transform bone = HeldItem.BoneOn(m == Mode.LeftHand);
 			key = HeldItem.HandKey(bone);
 			current = (float[])HeldItem.HandOffset(bone).Clone();
 		}

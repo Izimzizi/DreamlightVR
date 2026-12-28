@@ -86,7 +86,7 @@ internal static partial class HeldItem
 		if (key != rodSideKey && (held || pickSettled))
 		{
 			Transform c = left ? rig.LeftHand : rig.RightHand;
-			Vector3 right = held && c != null ? c.right : HeadLevel(rig).R * Vector3.right;
+			Vector3 right = held && c != null ? c.right : (new Pose(rig.Root) * floatHead).R * Vector3.right;
 			// the reel's side with the rod as the game has it (unrolled, unmirrored)
 			Quaternion fr = held || !floatSavedOn ? hr : floatRightWorld.R;
 			Vector3 side = fr * (hg.R * mirrorN);
@@ -166,6 +166,18 @@ internal static partial class HeldItem
 	// the rod's axis and the reel's offset from it, in the handle's own space (from the model, once per grab)
 	private static Vector3 reelSideLocal;
 	private static Vector3 rodAxisLocal;
+
+	/// <summary>ToolCast: the way the held rod points now (world), from its handle, not from its bending tip.</summary>
+	internal static bool RodAxis(out Vector3 axis)
+	{
+		axis = Vector3.zero;
+		if (!GrabbedRod(out _, out Transform handle) || reelHandle != handle.Pointer || reelVersion != GrabVersion)
+		{
+			return false;
+		}
+		axis = handle.TransformVector(rodAxisLocal);
+		return axis.sqrMagnitude > 1e-6f;
+	}
 
 	private static void ReelTick(VRRig rig)
 	{

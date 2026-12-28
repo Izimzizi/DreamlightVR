@@ -33,7 +33,7 @@ internal static partial class HeldItem
 	// this pick's default place (DefaultFloatPoses), in your head's level frame at the pick
 	private static bool floatDefaultOn;
 	private static Pose floatDefault;
-	// your head's level frame at the pick, in the rig root's space
+	// your head's level frame at the pick, in the rig root's space (it follows you: HeldItem.FloatFollow.cs)
 	private static Pose floatHead;
 
 	private static Pose P(float x, float y, float z, float rx, float ry, float rz) => new Pose(new Vector3(x, y, z), Quaternion.Euler(rx, ry, rz));
@@ -67,6 +67,14 @@ internal static partial class HeldItem
 
 	/// <summary>Settings menu: start the float position editor.</summary>
 	internal static void StartFloatEdit() => floatEditWant = true;
+
+	/// <summary>Why it can't start now (null: it can).</summary>
+	internal static string CantFloatEdit() =>
+		!Game.FirstPerson ? "first person only (View page)"
+		: !Plugin.FloatTools.Value || !Plugin.GrabTools.Value ? "needs the two switches above on"
+		: VRRig.I == null || !VRRig.I.TrackingValid ? "no tracking"
+		: !Grabbing || grabState != GrabState.Float ? "choose a tool first, so it floats"
+		: null;
 
 	// your head's level frame: at your head, facing level forward
 	private static Pose HeadLevel(VRRig rig)
@@ -131,9 +139,10 @@ internal static partial class HeldItem
 		if (floatEditWant)
 		{
 			floatEditWant = false;
-			if (rig == null || !rig.TrackingValid || !Grabbing || grabState != GrabState.Float || !Plugin.FloatTools.Value)
+			string why = CantFloatEdit();
+			if (why != null)
 			{
-				Plugin.L.LogInfo("Float position: no tool is floating - pick one from the tool wheel first");
+				Plugin.L.LogInfo("Float position: " + why);
 				Controls.Haptic(global::DreamlightVR.Hand.Main, 0.3f, 0.3f);
 				return;
 			}

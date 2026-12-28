@@ -111,10 +111,7 @@ internal static partial class Backpack
 	// one replaced
 	private static CloudBack CoverTexts(CloudBack old, Transform parent, int queue, params TextMeshPro[] texts)
 	{
-		if (old?.T != null && !old.T.WasCollected)
-		{
-			Object.Destroy(old.T.gameObject);
-		}
+		Made.Destroy(old?.T);
 		Rect box = TextBox(0.012f, texts);
 		CloudBack c = MakeCloud(parent, new Vector3(box.center.x, box.center.y, 0.01f), new Vector2(box.width * 1.15f, box.height * 1.3f), queue, true, UiPass.Layer);
 		if (c != null)
@@ -245,6 +242,7 @@ internal static partial class Backpack
 				{
 					if (m != null)
 					{
+						Made.Add(m);
 						m.renderQueue = queue;
 						if (onTop)
 						{
@@ -586,10 +584,7 @@ internal static partial class Backpack
 
 	internal static void NoticeCloudDestroy(object c)
 	{
-		if (c is CloudBack k && k.T != null && !k.T.WasCollected)
-		{
-			Object.Destroy(k.T.gameObject);
-		}
+		Made.Destroy((c as CloudBack)?.T);
 	}
 
 	internal static Rect NoticeBox(TextMeshPro text) => TextBox(0f, text);

@@ -1112,7 +1112,10 @@ internal static partial class FullBody
 					bw[v] = w;
 				}
 				int fused = BlendFused(bw, (measured ?? m).triangles, slot);
-				DumpHands(p.Src.name, bones, before, bw, vpos, bpose, rt, cb, measured ?? m);
+				if (Plugin.Recorders.Value)
+				{
+					DumpHands(p.Src.name, bones, before, bw, vpos, bpose, rt, cb, measured ?? m);
+				}
 				if (fused > 0)
 				{
 					how += ", fingers fused past the knuckles: " + fused + " vertices blended";
@@ -2495,7 +2498,10 @@ internal static partial class FullBody
 			}
 			ReachArm(armL, lp, lr, up, fwd, -right);
 			ReachArm(armR, rp, rr, up, fwd, right);
-			RecordFingerPose();
+			if (Plugin.Recorders.Value)
+			{
+				RecordFingerPose();
+			}
 		}
 		catch (Exception ex)
 		{

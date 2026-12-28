@@ -8,7 +8,7 @@ using UnityEngine.EventSystems;
 
 namespace DreamlightVR;
 
-// Record only (watch36), toward a tablet worked by finger alone: while a game menu is up, one "Finger survey:" line
+// Record only (watch36, with [Diagnostics] Recorders), toward a tablet worked by finger alone: while a game menu is up, one "Finger survey:" line
 // each time the menu, the kind of the selected item or the game's button hints change: the menu, the selected item
 // (its object and the game's own component on it), and each active hint (the game's Shortcut: its label, its
 // actions and the control our layout puts each on). Read four times a second; it changes nothing.
@@ -54,7 +54,7 @@ internal static class FingerSurvey
 				Plugin.L.LogWarning("Finger tap to track: " + ex.Message);
 			}
 		}
-		if (Time.unscaledTime < readAt)
+		if (!Plugin.Recorders.Value || Time.unscaledTime < readAt)
 		{
 			return;
 		}
@@ -179,17 +179,9 @@ internal static class FingerSurvey
 			{
 				if (GameControls.ActionName(ia[i].Action) == "Track")
 				{
-					UiRoot root = BaseUiRoot.Instance?.TryCast<UiRoot>();
-					if (root != null && root.ShouldBlockShortcuts)
-					{
-						Plugin.L.LogInfo("Finger tap to track: " + clicked.name + ": the game blocks its hints now, nothing tracked");
-						return false;
-					}
-					Plugin.L.LogInfo("Finger tap to track: " + clicked.name + " in " + ScreenPlace.MainMenuName + ", the hint \"" + Label(sc) + "\" fired");
-					sc.TriggeredEvent?.Invoke();
-					sc.Triggered?.Invoke();
-					sc.SendCommands();
-					return true;
+					bool done = HintTap.Fire(sc, out string how);
+					Plugin.L.LogInfo("Finger tap to track: " + clicked.name + " in " + ScreenPlace.MainMenuName + ", the hint \"" + Label(sc) + "\": " + how);
+					return done;
 				}
 			}
 		}

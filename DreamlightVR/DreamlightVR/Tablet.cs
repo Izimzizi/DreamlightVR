@@ -49,7 +49,7 @@ internal static partial class Tablet
 	private static float backStart;
 	private static Vector3 backFrom;
 	private static Quaternion backRot;
-	private static bool nearBuzzed, closing;
+	private static bool nearBuzzed, closing, ownClose;
 	private static ScreenPlace.Spot lastSpot = ScreenPlace.Spot.Off;
 	private static float closeUntil;
 	private static IntPtr lastPopped;
@@ -57,8 +57,11 @@ internal static partial class Tablet
 	private static readonly HashSet<string> tabletMenus = new HashSet<string>
 	{
 		"MapMenu", "QuestLogMenu", "DreamlightMenu", "NewCollectionMenu", "NewEventsMenu", "PremiumShopMenu", "CommunityCenterMenu",
-		"SettingsMenu", "CatalogMenu", "WardrobeMenu", "MountsMenu"
+		"SettingsMenu", "WardrobeMenu", "MountsMenu"
 	};
+	// never the tablet's, whenever they come up: building needs both hands (its table is moved with the grips, and
+	// closing its menu ends it), and closing a conversation or a gift from outside would leave the game in the middle of it
+	private static readonly HashSet<string> neverMenus = new HashSet<string> { "CatalogMenu", "DialogueMenu", "GiftMenu" };
 	private static float openedAt = -10f;
 	private static readonly List<RectTransform> bigGlyphs = new List<RectTransform>();
 	private static float glyphsAt;
@@ -85,7 +88,7 @@ internal static partial class Tablet
 				return false;
 			}
 			// a menu that came up just after a tap on the tablet is one of its (the game's own class names learnt)
-			if (!tabletMenus.Contains(main) && Time.unscaledTime - openedAt < 3f && tabletMenus.Add(main))
+			if (!tabletMenus.Contains(main) && !neverMenus.Contains(main) && Time.unscaledTime - openedAt < 3f && tabletMenus.Add(main))
 			{
 				Plugin.L.LogInfo("Tablet: " + main + " opened from the tablet");
 			}
@@ -112,6 +115,7 @@ internal static partial class Tablet
 		{
 			Plugin.L.LogWarning("Tablet: " + ex);
 			state = State.Away;
+			LetGoTouch();
 			Show(false);
 		}
 	}
@@ -127,6 +131,7 @@ internal static partial class Tablet
 				Plugin.L.LogInfo("Tablet: put away (" + (Plugin.Tablet.Value ? "not in play" : "switched off") + ")");
 			}
 			state = State.Away;
+			LetGoTouch();
 			Show(false);
 			ShowModel(false);
 			Glyphs(false);
@@ -244,10 +249,23 @@ internal static partial class Tablet
 		}
 	}
 
+	// the tablet is gone with a finger on it: nothing stays pressed for the game
+	private static void LetGoTouch()
+	{
+		down = above = false;
+		ReleaseBar();
+	}
+
 	// a hand that holds something (an item from the backpack, the bag, a present, a tool) can't take it
 	private static bool Free()
 	{
 		if (Backpack.OwnsHand(Hand.Off) || Backpack.HandHolds(Hand.Off) || ToolRing.WheelOpen || SettingsMenu.Open || ChestPhone.OwnsHand(Hand.Off))
+		{
+			return false;
+		}
+		// (its grip on a tool, alone or as the second hand, or on the reel; without floating tools the tool is in the
+		// tools hand all the time, so there only a tool at work counts)
+		if (ToolReel.Held || Plugin.FloatTools.Value && HeldItem.HandHoldsTool(Hand.Off))
 		{
 			return false;
 		}
@@ -646,6 +664,14 @@ internal static partial class Tablet
 			Plugin.L.LogInfo("Tablet: " + it.Name + " isn't available now");
 			return;
 		}
+		// (the game opens the wardrobe, building and the mounts from here without asking whether something else is up:
+		// a conversation, a shop or a station would be closed under it)
+		if (ScreenPlace.MainMenuName.Length > 0 || ScreenPlace.TopMenuRef != null || Game.CutsceneOn || Backpack.PotActive)
+		{
+			Controls.Haptic(Hand.Main, 0.05f, 0.01f);
+			Plugin.L.LogInfo("Tablet: " + it.Name + " not opened: " + (ScreenPlace.MainMenuName.Length > 0 ? ScreenPlace.MainMenuName : "something else") + " is up");
+			return;
+		}
 		TouchStop.Fired(Hand.Main);
 		openedAt = Time.unscaledTime;
 		try
@@ -747,11 +773,13 @@ internal static partial class Tablet
 		}
 	}
 
-	// ---- closing the game's menu: its own pop, until play shows again ----
+	// ---- closing the game's menu: its own pop, until play shows again (the wardrobe and the mounts: their own Close,
+	// which saves the outfit and asks what it has to ask; a pop alone kept the outfit unsaved until the next area) ----
 
 	private static void StartClose()
 	{
 		closing = true;
+		ownClose = false;
 		closeUntil = Time.unscaledTime + 3f;
 		lastPopped = IntPtr.Zero;
 	}
@@ -768,6 +796,12 @@ internal static partial class Tablet
 			closing = false;
 			return;
 		}
+		// an alert of the game (yes / no) is answered, not closed; nor is a menu closed that isn't the tablet's
+		if (ScreenPlace.PopupOnTop ? ownClose || top.TryCast<GenericAlert>() != null : !tabletMenus.Contains(ScreenPlace.MainMenuName))
+		{
+			closing = false;
+			return;
+		}
 		if (top.Pointer == lastPopped)
 		{
 			return;
@@ -777,7 +811,24 @@ internal static partial class Tablet
 		{
 			MainMenuBar bar = Bar;
 			string name = top.GetIl2CppType().Name;
-			if (bar != null && bar.isActiveAndEnabled && name == ScreenPlace.MainMenuName)
+			WardrobeMenu wardrobe = top.TryCast<WardrobeMenu>();
+			MountsMenu mounts = top.TryCast<MountsMenu>();
+			ownClose = wardrobe != null || mounts != null;
+			if (ownClose)
+			{
+				// (it saves and fades first)
+				closeUntil = Time.unscaledTime + 8f;
+				if (wardrobe != null)
+				{
+					wardrobe.OnCloseClicked();
+				}
+				else
+				{
+					mounts.OnClose();
+				}
+				Plugin.L.LogInfo("Tablet: closed " + name + " (its own Close)");
+			}
+			else if (bar != null && bar.isActiveAndEnabled && name == ScreenPlace.MainMenuName)
 			{
 				bar.OnClickExit();
 				Plugin.L.LogInfo("Tablet: closed " + name + " (the menu bar's exit)");

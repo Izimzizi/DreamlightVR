@@ -351,10 +351,7 @@ internal static partial class Backpack
 		spots.Clear();
 		tabs.Clear();
 		hovered = null;
-		if (cloud != null && !cloud.WasCollected)
-		{
-			UnityEngine.Object.Destroy(cloud.gameObject);
-		}
+		Made.Destroy(cloud);
 		cloud = mainCloud = petCloud = tabRow = null;
 	}
 
@@ -404,7 +401,16 @@ internal static partial class Backpack
 		{
 			if (!s.HasModel && s.Slot.Id != 0)
 			{
-				TryModel(s);
+				try
+				{
+					TryModel(s);
+				}
+				catch (Exception ex)
+				{
+					// one item that can't be drawn doesn't close the bag
+					s.HasModel = true;
+					Warn("item " + s.Slot.Id, ex);
+				}
 			}
 		}
 		PendingIcons();
@@ -521,7 +527,7 @@ internal static partial class Backpack
 			TextMeshPro num = Text(t.T, (i + 1).ToString(), 0.15f, new Vector2(TabD, TabD), Vector3.back * 0.001f);
 			num.color = UiLook.BandInk;
 			num.fontStyle = FontStyles.Bold;
-			num.fontMaterial.renderQueue = t.Back.material.renderQueue + 1;
+			Made.Of(num).renderQueue = t.Back.sharedMaterial.renderQueue + 1;
 			tabs.Add(t);
 		}
 		for (int i = 0; i < spots.Count; i++)
@@ -686,7 +692,14 @@ internal static partial class Backpack
 			spot.Count = CountBadge(spot.T, size);
 			SetCount(spot.Count, s.Amount);
 			spot.Shown = s.Amount;
-			SpotMarks(spot, size);
+			try
+			{
+				SpotMarks(spot, size);
+			}
+			catch (Exception ex)
+			{
+				Warn("item marks", ex);
+			}
 			Request(s);
 		}
 		return spot;
@@ -794,7 +807,7 @@ internal static partial class Backpack
 			{
 				if (sr != null && sr.enabled && sr.sharedMesh != null && !IsLowerLod(sr))
 				{
-					Mesh baked = new Mesh();
+					Mesh baked = Made.Add(new Mesh());
 					sr.BakeMesh(baked, true);
 					baked.name = sr.sharedMesh.name;
 					AddMesh(body.transform, baked, sr.sharedMaterials, toRoot * sr.transform.localToWorldMatrix, ref b, ref any);
@@ -817,7 +830,7 @@ internal static partial class Backpack
 					{
 						continue;
 					}
-					Mesh baked = new Mesh();
+					Mesh baked = Made.Add(new Mesh());
 					sr.BakeMesh(baked, true);
 					baked.name = sr.sharedMesh.name;
 					Matrix4x4 rel = Matrix4x4.TRS(inv * (sr.transform.position - src.position), inv * sr.transform.rotation, Vector3.one);
@@ -831,7 +844,7 @@ internal static partial class Backpack
 		}
 		if (!any)
 		{
-			UnityEngine.Object.Destroy(inner);
+			Made.Destroy(t);
 			return null;
 		}
 		foreach (Transform c in body.GetComponentsInChildren<Transform>(true))
@@ -1065,7 +1078,7 @@ internal static partial class Backpack
 	{
 		foreach (TextMeshPro tm in t.GetComponentsInChildren<TextMeshPro>(true))
 		{
-			Material fm = tm != null ? tm.fontMaterial : null;
+			Material fm = Made.Of(tm);
 			if (fm != null && fm.renderQueue >= 2450 && fm.renderQueue < 3500)
 			{
 				fm.renderQueue += 500;
@@ -1078,7 +1091,7 @@ internal static partial class Backpack
 			{
 				continue;
 			}
-			foreach (Material m in r.materials)
+			foreach (Material m in Made.Of(r))
 			{
 				if (m != null && m.renderQueue >= 2450 && m.renderQueue < 3500)
 				{
@@ -1182,7 +1195,7 @@ internal static partial class Backpack
 		}
 		foreach (TextMeshPro tm in t.GetComponentsInChildren<TextMeshPro>(true))
 		{
-			Material m = tm != null ? tm.fontMaterial : null;
+			Material m = Made.Of(tm);
 			m?.SetFloat("unity_GUIZTestMode", (float)CompareFunction.LessEqual);
 		}
 		foreach (Renderer r in t.GetComponentsInChildren<Renderer>(true))
@@ -1338,7 +1351,7 @@ internal static partial class Backpack
 		{
 			if (t.Back != null && t.Page >= 0)
 			{
-				t.Back.material.color = new Color(1f, 1f, 1f, t.Page == page ? 0.92f : 0.55f);
+				t.Back.sharedMaterial.color = new Color(1f, 1f, 1f, t.Page == page ? 0.92f : 0.55f);
 			}
 		}
 	}
@@ -1355,8 +1368,7 @@ internal static partial class Backpack
 		q.transform.localPosition = at;
 		q.transform.localScale = new Vector3(size.x, size.y, 1f);
 		MeshRenderer r = q.GetComponent<MeshRenderer>();
-		r.material = new Material(UiLook.Disc);
-		r.material.color = color;
+		r.sharedMaterial = Made.Add(new Material(UiLook.Disc) { color = color });
 		r.shadowCastingMode = ShadowCastingMode.Off;
 		r.receiveShadows = false;
 		return r;
@@ -1372,8 +1384,7 @@ internal static partial class Backpack
 		q.transform.SetParent(parent, false);
 		q.transform.localScale = new Vector3(size, size, 1f);
 		MeshRenderer r = q.GetComponent<MeshRenderer>();
-		r.material = new Material(Canvas.GetDefaultCanvasMaterial());
-		r.material.color = new Color(1f, 1f, 1f, 0.9f);
+		r.sharedMaterial = Made.Add(new Material(Canvas.GetDefaultCanvasMaterial()) { color = new Color(1f, 1f, 1f, 0.9f) });
 		r.shadowCastingMode = ShadowCastingMode.Off;
 		r.receiveShadows = false;
 		return q.transform;
@@ -1406,7 +1417,7 @@ internal static partial class Backpack
 		{
 			return;
 		}
-		Material m = card.GetComponent<MeshRenderer>().material;
+		Material m = card.GetComponent<MeshRenderer>().sharedMaterial;
 		m.mainTexture = sp.texture;
 		Rect r = sp.textureRect;
 		float w = sp.texture.width, h = sp.texture.height;

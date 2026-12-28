@@ -16,7 +16,7 @@ public partial class Plugin
 	// [General]
 	internal static ConfigEntry<bool> MirrorToDesktop, SnapTurn, SkipIntros, VerboseLogging, Haptics;
 	internal static ConfigEntry<float> SnapTurnAngle, SmoothTurnSpeed;
-	internal static ConfigEntry<float> WeightPickaxe, WeightShovel, WeightCan, WeightRod, ReelAngle;
+	internal static ConfigEntry<float> WeightPickaxe, WeightShovel, WeightCan, WeightRod, ReelAngle, FloatFollowAngle, FloatFollowTime;
 	internal static ConfigEntry<string> FloatPoses;
 	internal static ConfigEntry<string> MoveDirection;
 
@@ -28,7 +28,7 @@ public partial class Plugin
 	internal static ConfigEntry<float> GrassDistance, DetailDistance;
 
 	// [Diagnostics]
-	internal static ConfigEntry<bool> PerfLog, ToolDiag, ToolGripDiag, PickupRecord;
+	internal static ConfigEntry<bool> PerfLog, ToolDiag, ToolGripDiag, PickupRecord, Recorders;
 
 	// [Gestures]
 	internal static ConfigEntry<bool> GesturesOn /* Enabled */;
@@ -158,7 +158,7 @@ public partial class Plugin
 		Section general = new Section(Config, "General");
 		MirrorToDesktop = general.Flag("MirrorToDesktop", true, "The desktop window shows what the left eye sees.");
 		SnapTurn = general.Flag("SnapTurn", false,
-			"First person: the right stick turns in steps (off = it turns smoothly). Applies with AimWithHand on and RightStickInGameplay off.");
+			"First person: the right stick turns in steps (off = it turns smoothly). Not while RightStickInGameplay is on.");
 		SnapTurnAngle = general.Number("SnapTurnAngle", 30f, "Snap turn: degrees per step.");
 		SmoothTurnSpeed = general.Number("SmoothTurnSpeed", 120f, "Smooth turn: degrees per second.");
 		MoveDirection = general.Choice("MovementDirection", "Head",
@@ -234,6 +234,9 @@ public partial class Plugin
 		PickupRecord = diagnostics.Flag("PickupRecord", false,
 			"Write purchases at Scrooge's store, cooking at stoves of new kinds and the items that could be a stirring spoon to BepInEx\\dreamlightvr_pickup_record.txt while you play. It only reads and changes nothing in the game. Takes effect after a restart.");
 
+		Recorders = diagnostics.Flag("Recorders", false,
+			"Write what the mod's development recorders see while you play: the game's menus and their button hints, how each tool sits in the hand, your body's hands and fingers, a picture of the watch (to the log and to files in BepInEx). It costs a dropped frame when a menu, tool or fist is first used.");
+
 		Section gestures = new Section(Config, "Gestures");
 		GesturesOn = gestures.Flag("Enabled", true,
 			"Body gestures: grip with a hand reached over your shoulder = inventory; wave a raised hand at a villager = talk to them (like A).");
@@ -298,6 +301,9 @@ public partial class Plugin
 			"Hands: a tool you choose floats in front of you (FloatTools); grip close to it to take it: the tool stays where it is and your hand closes on its handle there, in either hand alike, while the grip is held (let go: it floats back). The other hand can hold it too at its own point (the tool aims between your hands); with the fishing rod it takes the reel's crank. Off = it appears in the character's hand.");
 		FloatTools = hands.Flag("FloatTools", true,
 			"GrabTools: a tool you choose floats in front of you until you grip it. Off = it goes straight into the tools hand (ToolsHand) at the game's grip and stays there until the other hand takes it (grip with the other hand while the first lets go).");
+		FloatFollowAngle = hands.Number("FloatFollowAngle", 45f,
+			"FloatTools: turn this far away from a floating tool (degrees) for half a second and it follows you slowly, until it floats in front of you again; it holds still while a hand is near it. 180 = only when you step away from it.");
+		FloatFollowTime = hands.Number("FloatFollowTime", 0.7f, "FloatTools: how slowly a floating tool follows you (seconds, bigger = slower).");
 		ToolWeight = hands.Flag("ToolWeight", true,
 			"GrabTools: a tool held in one hand has weight: the watering can dangles from its handle, the other tools lag your hand a little and droop a few degrees. In both hands it is held still.");
 		// new keys: 1 is now what 3 was under the old WeightPickaxe / ... keys
@@ -320,7 +326,7 @@ public partial class Plugin
 		YankSpeed = hands.Number("YankSpeed", 2f, "PhysicalCast: the upward speed the rod tip needs to hook or reel (metres per second, relative to your head).");
 		TwoHandedReel = hands.Flag("TwoHandedReel", true,
 			"GrabTools: with the rod in one hand, gripping near its reel with the other takes the reel instead of the rod; keep the grip and wind it round to reel once a fish bites.");
-		ReelCrankDegrees = hands.Number("ReelCrankDegrees", 120f,
+		ReelCrankDegrees = hands.Number("ReelCrankDegrees", 270f,
 			"TwoHandedReel: how far to wind the reel (degrees, either direction) after a bite to answer it; with nothing biting, to pull the line in and cancel.");
 		ToolHeadEnds = hands.Text("ToolHeadEnds", "",
 			"Which end of each tool is the head (A or B), learned from the game's animation the first time the tool is used. Empty = learn it again.");
@@ -371,7 +377,7 @@ public partial class Plugin
 			"A watch on your left wrist: your energy and a quest mark on its screen, bright while you look at it; tap it with your right index finger for the quest you track, slide across it for the active effects.");
 		WatchNotes = ui.Flag("WatchNotes", true, "Notes from the watch: the game's pop-ups (notifications, currency gained, new items) buzz your wrist and rise from the watch when you look at it (a badge counts the ones waiting) instead of showing on the flat screen. Off: the flat pop-ups are back.");
 		Tablet = ui.Flag("Tablet", true, "A tablet at your left hip: grip there with the off hand to take it out, let go and it goes back. Its home screen opens the game's menus (map, quests, duties, collection, events, shop, wardrobe, furniture, mounts, settings), shown on it while you hold it.");
-		TabletWidth = ui.Number("TabletWidth", 0.35f, "The tablet's width (metres; its screen has the game window's shape).");
+		TabletWidth = ui.Number("TabletWidth", 0.4f, "The tablet's width (metres; its screen has the game window's shape).");
 		TabletAtHip = ui.Flag("TabletAtHip", true, "The tablet shows at your left hip while you aren't holding it (grip there to take it).");
 		PhoneTrackerText = ui.Number("PhoneTrackerText", 1.5f, "The phone's tracker page: the game's quest or duty tracker is scaled whole onto the screen unless its smallest text would get smaller than this (mm, capitals); then it keeps that size and slides up and down a screen at a time.");
 		PhoneEffectFit = ui.Number("PhoneEffectFit", 100f, "The phone's effects page: one of the game's effect entries, scaled whole to this share of the screen (%).");
@@ -379,12 +385,12 @@ public partial class Plugin
 		TabletTilt3 = ui.Number("TabletTilt4", 0f, "The held tablet tipped back, more than your own tuning built in (60 degrees, watch40) in your hand (degrees, round its grip point; + its top away from you).");
 		TabletGripPalm2 = ui.Number("TabletGripPalm2", 0f, "Where your hand holds the tablet: its edge moved out of the fist, the way the tablet runs (cm).");
 		TabletGripAlong2 = ui.Number("TabletGripAlong2", 0f, "Where your hand holds the tablet: moved the knuckles' way (cm; + toward its back, away from you).");
-		TabletGripHeight = ui.Number("TabletGripHeight2", 0f, "Where your hand holds the tablet's edge: moved up from your own tuning built in (0.2 of its height below the middle, watch40; share of its height).");
-		TabletGripTurn2 = ui.Number("TabletGripTurn2", 0f, "The held tablet turned round the edge in your hand (degrees).");
-		TabletButtonPictures = ui.Number("TabletButtonPictures", 1.5f, "Our controller button pictures in a menu on the tablet, this much bigger.");
-		TabletGrabBelow = ui.Number("TabletGrabBelow", 0.55f, "Where you grip to take the tablet: this far below your head (metres), so it works seated and standing.");
+		TabletGripHeight = ui.Number("TabletGripHeight2", 0.08f, "Where your hand holds the tablet's edge: moved up from your own tuning built in (0.2 of its height below the middle, watch40; share of its height).");
+		TabletGripTurn2 = ui.Number("TabletGripTurn2", -20f, "The held tablet turned round the edge in your hand (degrees).");
+		TabletButtonPictures = ui.Number("TabletButtonPictures", 1.6f, "Our controller button pictures in a menu on the tablet, this much bigger.");
+		TabletGrabBelow = ui.Number("TabletGrabBelow", 0.6f, "Where you grip to take the tablet: this far below your head (metres), so it works seated and standing.");
 		TabletGrabLeft = ui.Number("TabletGrabLeft", 0.20f, "Where you grip to take the tablet: this far left of your head (metres, across the way your body faces).");
-		TabletGrabForward = ui.Number("TabletGrabForward", 0.12f, "Where you grip to take the tablet: this far in front of your head (metres, the way your body faces).");
+		TabletGrabForward = ui.Number("TabletGrabForward", -0.18f, "Where you grip to take the tablet: this far in front of your head (metres, the way your body faces).");
 		TabletGrabSize = ui.Number("TabletGrabSize", 0.20f, "How near that spot your hand must be to take the tablet (metres).");
 		TabletBar = ui.Flag("TabletBar", true, "Finger buttons on the tablet: under a menu on it, Back, Home and a button for each of the menu's button hints (and the map's zoom), so it needs no controller buttons.");
 		ShowTabletZone = ui.Flag("ShowTabletZone", false, "(Testing) A ring where you grip to take the tablet, gold when your hand is in it.");
@@ -415,7 +421,7 @@ public partial class Plugin
 		PhoneHologram = ui.Flag("PhoneHologram", false, "The phone camera's bigger view: the live picture as a hologram over the phone (also its button on the screen).");
 		PhoneHologramSize = ui.Number("PhoneHologramSize", 2.5f, "The phone camera's hologram: its size against the picture on the phone's screen.");
 		WatchTwistFollow = ui.Number("WatchTwistFollow", 100f, "How much of the forearm's twist the watch turns with (%: 0 = none, 100 = as the drawn forearm, up to 200 = more).");
-		WatchAlong = ui.Number("WatchAlong2", 1f, "The watch moved along the forearm (cm; + towards the hand).");
+		WatchAlong = ui.Number("WatchAlong2", 0f, "The watch moved along the forearm (cm; + towards the hand).");
 		WatchOut = ui.Number("WatchOut", 0f, "The watch moved out from the forearm (cm; + away from the skin).");
 		WatchRound = ui.Number("WatchRound", 0f, "The watch moved round the forearm (cm; + towards its 12 o'clock).");
 		WatchRoll = ui.Number("WatchRoll", 0f, "The watch turned round the forearm (degrees), to bring its face towards you.");
@@ -426,10 +432,10 @@ public partial class Plugin
 		WatchTapDwell = ui.Number("WatchTapDwell", 0.12f, "A finger resting this long on the face is a tap, fired while it is still there; a quicker one fires as it lifts (seconds).");
 		NoticeLook = ui.Choice("NoticeLook", "Toast", "What notices (the backpack's \"no\") sit on: Toast = the game's own notice band (blue, gold lines), Cloud = the tool wheel's purple cloud.", "Toast", "Cloud");
 		BackpackCardStyle = ui.Choice("BackpackCardStyle", "Collectible", "The item card's look: Collectible = a band with the item's kind over a deep blue face, Art = a window with the item's inventory picture over it.", "Collectible", "Art");
-		BackpackCompanionPlace = ui.Choice("BackpackCompanionPlace", "Lower", "Where the companion's slots are: Lower = under the items with a gap around the bag's handle (to grab it), Handle = at the handle's height, Left / Right = a column beside the items.", "Lower", "Handle", "Left", "Right");
-		BackpackCompanionX = ui.Number("BackpackCompanionX", 0f, "The companion's slots moved to your right (cm; - to your left), from where BackpackCompanionPlace puts them.");
-		BackpackCompanionY = ui.Number("BackpackCompanionY", 0f, "The companion's slots moved up (cm; - down).");
-		BackpackCompanionZ = ui.Number("BackpackCompanionZ", 0f, "The companion's slots moved towards you (cm; - away).");
+		BackpackCompanionPlace = ui.Choice("BackpackCompanionPlace", "Right", "Where the companion's slots are: Lower = under the items with a gap around the bag's handle (to grab it), Handle = at the handle's height, Left / Right = a column beside the items.", "Lower", "Handle", "Left", "Right");
+		BackpackCompanionX = ui.Number("BackpackCompanionX", -7f, "The companion's slots moved to your right (cm; - to your left), from where BackpackCompanionPlace puts them.");
+		BackpackCompanionY = ui.Number("BackpackCompanionY", -30f, "The companion's slots moved up (cm; - down).");
+		BackpackCompanionZ = ui.Number("BackpackCompanionZ", -5f, "The companion's slots moved towards you (cm; - away).");
 		BackpackCompanionTurn = ui.Number("BackpackCompanionTurn", 0f, "The companion's slots face you, then turned this much more (degrees; + to your right).");
 		BackpackCompanionTilt = ui.Number("BackpackCompanionTilt", 0f, "The companion's slots tipped (degrees; + their top away from you).");
 		BackpackGainFlight = ui.Flag("BackpackGainFlight", true, "Items you gain (picked up, harvested, fished, given...) fly from your hand over your shoulder into the backpack, with a light buzz.");
@@ -448,7 +454,7 @@ public partial class Plugin
 		PickupRing = ui.Number("PickupRing", 0.5f, "How strong the thin ring round an item on the ground or a shelf that your hand means is (0: none).");
 		PickupAmountGrowth = ui.Number("PickupAmountGrowth", 1f, "How fast the amount grows as your hands pull a shelf's item apart, after the first few (0: 3 cm for each).");
 		HandCooking = ui.Flag("HandCooking", true, "Cook with your hands (first person): at a stove the pot is the menu. Drop ingredients from the crate or the backpack into it, stir with the spoon to cook, take the meal. Off: the game's cooking menu.");
-		PotZone = ui.Number("PotZone", 0.1f, "How far beside the pot's opening something dropped still falls in (metres).");
+		PotZone = ui.Number("PotZone", 0f, "How far beside the pot's opening something dropped still falls in (metres).");
 		PotStirTurns = ui.Number("PotStirTurns", 2.5f, "How many times round the pot the spoon goes to start the cook.");
 		PotSpoonSize = ui.Number("PotSpoonSize", 0.38f, "The spoon's length (metres).");
 		PotSpoonLean = ui.Number("PotSpoonLean", 20f, "How far the spoon leans in the pot (degrees).");
@@ -462,17 +468,17 @@ public partial class Plugin
 		PotItems = ui.Choice("PotItems", "InPot", "The ingredients in the pot: InPot = they float in it, AbovePot = in slots over it.", "InPot", "AbovePot");
 		PotItemSize = ui.Number("PotItemSize", 0.1f, "How large an ingredient floating in the pot is (its longest side, metres; never so large that five don't fit).");
 		PotItemDeep = ui.Number("PotItemDeep", 0.45f, "How much of a floating ingredient is under the soup (0 to 1).");
-		PotSlotsUp = ui.Number("PotSlotsUp", 0.42f, "How high above the pot its ingredients show (metres).");
+		PotSlotsUp = ui.Number("PotSlotsUp", 0.4f, "How high above the pot its ingredients show (metres).");
 		PotCardHigh = ui.Number("PotCardHigh", 0.42f, "How high above the pot the middle of its card hangs (metres).");
-		PotCardSway = ui.Number("PotCardSway", 1f, "How much the pot's card sways in the air (0: it hangs still, 2: twice as much).");
+		PotCardSway = ui.Number("PotCardSway", 0.5f, "How much the pot's card sways in the air (0: it hangs still, 2: twice as much).");
 		PotCloudAmount = ui.Number("PotCloudAmount", 0.25f, "How far out and how thick the clouds are that the crate and the cook book float on at the stove (0: none, 2: twice as much).");
 		PotCloudBright = ui.Number("PotCloudBright", 1f, "How bright those clouds are (1: as white paper is there).");
 		PotCloudParts = ui.Number("PotCloudParts", 1.5f, "How large the parts of those clouds are (1: many small ones, 3: a few big ones); the whole cloud stays as large.");
 		PotHover = ui.Number("PotHover", 0.75f, "How much the crate and the cook book bob in the air (0: they hold still, 2: twice as much).");
 		PotMealDelay = ui.Number("PotMealDelay", 5f, "How long a cooked meal floats over the pot before it flies into the backpack (seconds).");
 		PotMealHigh = ui.Number("PotMealHigh", 0.16f, "How high above the soup a cooked meal floats (metres, its underside).");
-		PotCrateSide = ui.Number("PotCrateSide", 0.45f, "How far to the left of the way to the pot the crate of ingredients is (metres; under 0: to the right).");
-		PotCrateForward = ui.Number("PotCrateForward", 0.3f, "How far in front of where you stand the crate is (metres).");
+		PotCrateSide = ui.Number("PotCrateSide", -0.65f, "How far to the left of the way to the pot the crate of ingredients is (metres; under 0: to the right).");
+		PotCrateForward = ui.Number("PotCrateForward", 0.65f, "How far in front of where you stand the crate is (metres).");
 		PotCrateUp = ui.Number("PotCrateUp", 0f, "How high the crate's rim is above the soup (metres).");
 		PotCrateWide = ui.Number("PotCrateWide", 0.45f, "How wide the crate is inside (metres); always that size, whatever lies in it.");
 		PotCrateThick = ui.Number("PotCrateThick", 0.02f, "How thick the boards of the game's boxes are at most (metres; 0.08: as the game has them).");
@@ -488,7 +494,7 @@ public partial class Plugin
 		PotBookGlow = ui.Number("PotBookGlow", 0.25f, "How much the cook book's pages can be read in the dark (0: only the light of the place).");
 		PotWalk = ui.Flag("PotWalk", true, "Walk and turn as usual while you cook with your hands. Off: you stand still at the stove, as in the flat game.");
 		PotLeaveAt = ui.Number("PotLeaveAt", 2f, "Cooking with your hands ends when you are this far from the pot (metres, 1.2 to 4).");
-		PotCrateItem = ui.Number("PotCrateItem", 0.11f, "How large the ingredients in the crate are (their longest side, metres).");
+		PotCrateItem = ui.Number("PotCrateItem", 0.15f, "How large the ingredients in the crate are (their longest side, metres).");
 		PotCrateRoll = ui.Flag("PotCrateRoll", true, "The ingredients in the crate roll and your hands push them; one that falls out flies back. Off: one of each kind, lying still.");
 		PotCrateLook = ui.Choice("PotCrateLook", "Game", "The crate by the pot: Game = the game's wooden toy box, Planks = the game's low plank box, Built = the mod's own slatted crate.", "Game", "Planks", "Built");
 		PotCrateEach = ui.Number("PotCrateEach", 3f, "How many of each ingredient lie in the crate at most (1 to 5; as many as you have, 45 in all).");
@@ -514,7 +520,7 @@ public partial class Plugin
 		BackpackLayout = ui.Choice("BackpackLayout2", "Rows", "How a page of slots is laid out: Blocks = two of the game's sets of 7, each a block of 4 over 3; Rows = rows of BackpackSlotsPerRow3, BackpackSlotsPerPage4 a page.", "Blocks", "Rows");
 		BackpackSlotsPerPage = ui.Number("BackpackSlotsPerPage4", 14f, "Rows layout: how many slots show at a time; more slots go on further pages (14: two of the game's sets of 7).");
 		BackpackSlotsPerRow = ui.Number("BackpackSlotsPerRow3", 5f, "Rows layout: how many slots side by side in a row.");
-		BackpackPanelGap = ui.Number("BackpackPanelGap", 0.15f, "How far the items float in front of the bag's front face (metres).");
+		BackpackPanelGap = ui.Number("BackpackPanelGap", 0.02f, "How far the items float in front of the bag's front face (metres).");
 		BackpackTakeAllHold = ui.Number("BackpackTakeAllHold", 0.5f, "Keep your hand on an item this long after gripping it and you hold the whole stack (seconds); pull away sooner and you hold one.");
 		BackpackEatHold = ui.Number("BackpackEatHold", 0.4f, "Keep food or an elixir at your mouth this long to eat or drink it (seconds); move it away sooner and nothing is used.");
 		BackpackUseHold = ui.Number("BackpackUseHold", 0.8f, "Hold the trigger this long to use or open the item in your hand (seconds); let go sooner and nothing is used.");
@@ -530,9 +536,9 @@ public partial class Plugin
 		ScreenOnlyPrompts = ui.Text("ScreenOnlyPrompts",
 			"ItemSelector,GardeningTaskInfo,ItemAmount,HudLimit,AddressablesHud,FishingReel,StallShelf,HourglassMaterialization",
 			"Game pop-ups, by type name and comma-separated, kept on the VR screen rather than floating in the world: item pickers (seeds...), items gained or given.");
-		WorldPromptSize = ui.Number("WorldPromptSize", 0.0006f, "Size of prompts in the world (they scale with distance, so they always look the same size).");
+		WorldPromptSize = ui.Number("WorldPromptSize", 0.001f, "Size of prompts in the world (they scale with distance, so they always look the same size).");
 		WorldPromptHeight = ui.Number("WorldPromptHeight", 0.3f, "How far above the top of their object prompts float (game units).");
-		PromptNear = ui.Number("PromptNear", 4f, "Prompts appear for things within this distance of your character (game units)...");
+		PromptNear = ui.Number("PromptNear", 4.5f, "Prompts appear for things within this distance of your character (game units)...");
 		PromptLookAngle = ui.Number("PromptLookAngle", 10f, "...or when your gaze is within this angle of them (degrees).");
 		PromptPictureSize = ui.Number("PromptPictureSize", 1.8f,
 			"How much bigger the button pictures on prompts in the world are drawn than the game draws them (1 = the game's size).");
@@ -542,15 +548,15 @@ public partial class Plugin
 		VRButtonPictures = ui.Flag("VRButtonPictures", true,
 			"Button prompts show the VR controller's own buttons (Steam Frame, or Quest / Index) that do the action right now. Off = the game's Xbox pictures.");
 		FlatHudInPlay = ui.Choice("FlatHudInPlay2", "Hidden",
-			"The flat HUD screen in front of you during play (no menu open). Hidden: not drawn; the watch, hints, notes and timer still work, menus and pop-ups still come up within reach, and the screen comes back for a tutorial or message the game puts up.",
+			"The flat HUD screen in front of you during play (no menu open). Hidden: not drawn; the watch, hints, notes and timer still work, menus and pop-ups still come up within reach, and the screen comes back for a tutorial or message the game puts up, in the diorama view, and while the watch, its notes or its timer are switched off.",
 			"Shown", "Hidden");
 		UIDistance = ui.Number("Distance", 1.6f, "Distance of the HUD screen shown when no menu is open (metres).");
 		UIWidth = ui.Number("Width", 1.6f, "Width of the HUD screen (metres).");
 		UIHeightOffset = ui.Number("HeightOffset", -0.1f, "Height of the HUD screen relative to your eyes (metres).");
 		UIFollowAngle = ui.Number("FollowAngle", 40f, "The HUD screen (no menu open) turns to follow you once you look this far away from it (degrees).");
-		PanelDistance = ui.Number("PanelDistance", 0.5f, "Menus open on a panel this far in front of you (metres), within reach of your fingers.");
+		PanelDistance = ui.Number("PanelDistance", 0.7f, "Menus open on a panel this far in front of you (metres), within reach of your fingers.");
 		PanelHeight = ui.Number("PanelHeight", -0.25f, "Height of the menu panel relative to your eyes (metres).");
-		PanelWidth = ui.Number("PanelWidth", 0.7f, "Width of the menu panel (metres).");
+		PanelWidth = ui.Number("PanelWidth", 0.75f, "Width of the menu panel (metres).");
 		BubbleHeight = ui.Number("BubbleHeight", 0.1f, "Conversations: space between the speaker's head and the bottom of their text bubble (metres).");
 		BubbleScale = ui.Number("BubbleScale", 1f, "Conversations: size of the speaker's text bubble (1 = the text size of the menu panel).");
 		TouchMenus = ui.Flag("TouchMenus", true, "Press the menu panel with a fingertip of either hand; the stick and buttons still work too.");
@@ -575,6 +581,9 @@ public partial class Plugin
 
 	// A new anti-aliasing mode needs new eye textures, the right URP asset, the eye cameras' AA set again and a
 	// fresh DLSS state.
+	/// <summary>The eyes' anti-aliasing set up again (Dlss: the chosen one can't run here).</summary>
+	internal static void AntiAliasingAgain() => AntiAliasingChanged(null, null);
+
 	private static void AntiAliasingChanged(object sender, EventArgs e)
 	{
 		VRRig.I?.ApplyEyeTextures();

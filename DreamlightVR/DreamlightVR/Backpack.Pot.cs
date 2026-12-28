@@ -434,13 +434,7 @@ internal static partial class Backpack
 		TuneOff();
 	}
 
-	private static void Destroy(Transform t)
-	{
-		if (!Gone(t))
-		{
-			Object.Destroy(t.gameObject);
-		}
-	}
+	private static void Destroy(Transform t) => Made.Destroy(t);
 
 	// once nothing drawn from them is left (a meal on its way, an ingredient still in a hand)
 	private static void FreeLoads()
@@ -676,6 +670,9 @@ internal static partial class Backpack
 			}
 			CountOut();
 			potRebuild = true;
+			// a full stir from here (an item thrown into a pot being stirred cooked at once)
+			circling.Again();
+			spoonSweep = 0f;
 			Plugin.L.LogInfo("Cooking: in the pot: " + (n == 0 ? "nothing" : string.Join(", ", potIn.Select(NameOf))));
 			potCardAt = 0f;
 			CrateCount(true);
@@ -953,6 +950,7 @@ internal static partial class Backpack
 		d.T.localScale = hd.T.localScale;
 		if (!Gone(hd.Model))
 		{
+			Made.Copied(hd.Model);
 			Transform copy = Object.Instantiate(hd.Model.gameObject).transform;
 			copy.SetParent(d.T, false);
 			copy.localPosition = hd.Model.localPosition;
@@ -1247,6 +1245,7 @@ internal static partial class Backpack
 		hd.T = g.transform;
 		if (!Gone(look))
 		{
+			Made.Copied(look);
 			hd.Model = Object.Instantiate(look.gameObject).transform;
 			hd.Model.SetParent(hd.T, false);
 			hd.Model.localPosition = look.localPosition;

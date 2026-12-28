@@ -75,7 +75,13 @@ internal static partial class SettingsMenu
 			Shows = () => VRRig.MeasureResult,
 			Press = () => VRRig.I?.MeasureHeight(),
 		});
-		Slider("Your eye height (m)", Plugin.YourEyeHeight, 0.01f, 0f, 2.3f, "0.00", "Standing, above the floor (0 = not measured: 1.60).");
+		Add(new Row
+		{
+			Label = "Your eye height (m)",
+			Help = "Standing, above the floor. 1.60 until it is measured or set here.",
+			Shows = () => VRRig.UserEyeHeight.ToString("0.00", CultureInfo.InvariantCulture) + (VRRig.EyeHeightKnown ? "" : " (not measured)"),
+			Step = dir => Apply(() => Plugin.YourEyeHeight.Value = Mathf.Clamp(OnGrid(VRRig.UserEyeHeight + dir * 0.01f, 0.01f), 0.51f, 2.3f)),
+		});
 		Toggle("Seated", Plugin.Seated, "You play sitting: you are lifted to your standing eye height (taken when you switch this on or re-centre).");
 		Toggle("Match the character's size", Plugin.MatchCharacterSize,
 			"The world is scaled so your eyes are at the character's eyes (your floor on its feet). Off = life size.");
@@ -105,6 +111,9 @@ internal static partial class SettingsMenu
 			"Grip near a tool's handle to hold it there, with either or both hands. Off = the tool sits in the character's hand as in the game.");
 		Toggle("  tools float in front - grip to take", Plugin.FloatTools,
 			"A tool you pick floats in front of you until you grip it; let go and it floats back. Off = it goes straight into your tools hand and stays there.");
+		Slider("    follow you after a turn of (degrees)", Plugin.FloatFollowAngle, 5f, 20f, 180f, "0",
+			"Turn this far away from a floating tool and it follows you slowly. It holds still while a hand is near it.");
+		Slider("    follow slowness (s)", Plugin.FloatFollowTime, 0.1f, 0.1f, 3f, "0.0");
 		Toggle("  tools have weight", Plugin.ToolWeight,
 			"Held in one hand, the watering can dangles from its handle and the other tools feel heavy (a little lag and droop). In both hands they are held still.");
 		Slider("    pickaxe weight", Plugin.WeightPickaxe, 0.25f, 0f, 3f, "0.00", "0 = no weight, 1 = normal.");
@@ -113,14 +122,14 @@ internal static partial class SettingsMenu
 		Slider("    fishing rod weight", Plugin.WeightRod, 0.25f, 0f, 3f, "0.00", "0 = no weight, 1 = normal.");
 		Slider("  fishing rod: reel angle", Plugin.ReelAngle, 5f, -90f, 90f, "0",
 			"Turns the rod round its grip in your hand, so the reel sits where you like it (mirrored for the left hand).");
-		Button("  Set float position ...", LeaveFor(HeldItem.StartFloatEdit),
+		Editor("  Set float position ...", HeldItem.StartFloatEdit, HeldItem.CantFloatEdit,
 			"With a tool floating: grip it with either hand to move and turn it, A = save for that tool, B = default, right stick click = cancel.");
 		Options("  tools in which hand", Plugin.ToolsHand);
-		Button("  Calibrate left hand ...", LeaveFor(() => ItemCalibration.StartHand(leftController: true)),
+		Editor("  Calibrate left hand ...", () => ItemCalibration.StartHand(leftController: true), () => ItemCalibration.CantStartHand(leftController: true),
 			"Right grip = grab and move it, A = save, B = default, right stick click = cancel.");
-		Button("  Calibrate right hand ...", LeaveFor(() => ItemCalibration.StartHand(leftController: false)),
+		Editor("  Calibrate right hand ...", () => ItemCalibration.StartHand(leftController: false), () => ItemCalibration.CantStartHand(leftController: false),
 			"Left grip = grab and move it, A = save, B = default, right stick click = cancel.");
-		Button("  Adjust finger poses ...", LeaveFor(FingerEditor.Start),
+		Editor("  Adjust finger poses ...", FingerEditor.Start, FingerEditor.CantStart,
 			"Make the pose with your other hand. Tools-hand stick = bend / sideways, grip + stick = roll, trigger + stick = move the joint "
 			+ "(up / down along the finger, left / right toward the palm), A / B = next / previous joint, trigger + A = reset joint, "
 			+ "stick click = save, trigger + B = cancel.");
@@ -330,7 +339,7 @@ internal static partial class SettingsMenu
 		Slider("  panel height", Plugin.PanelHeight, 0.05f, -1f, 0.5f);
 		Heading("HUD screen (no menu open)");
 		Options("Flat HUD during play", Plugin.FlatHudInPlay,
-			"Hidden: no flat screen in front of you during play; the watch, hints, notes and timer carry its information. Menus and pop-ups still come up within reach.");
+			"Hidden: no flat screen in front of you during play; the watch, hints, notes and timer carry its information. Shown all the same in the diorama view and with the watch, its notes or its timer off. Menus and pop-ups still come up within reach.");
 		Slider("  distance (m)", Plugin.UIDistance, 0.1f, 0.5f, 4f);
 		Slider("  width (m)", Plugin.UIWidth, 0.1f, 0.4f, 4f);
 		Slider("  height", Plugin.UIHeightOffset, 0.05f, -1f, 1f);
@@ -510,6 +519,30 @@ internal static partial class SettingsMenu
 			Close();
 			start();
 		};
+	}
+
+	/// <summary>Such an action that can't always start: cant gives the reason, shown in the row, and the menu stays open
+	/// (null: it can).</summary>
+	private static void Editor(string label, Action start, Func<string> cant, string help)
+	{
+		Action leave = LeaveFor(start);
+		Add(new Row
+		{
+			Label = label,
+			Help = help,
+			Shows = () => cant() ?? "",
+			Press = () =>
+			{
+				if (cant() == null)
+				{
+					leave();
+				}
+				else
+				{
+					Controls.Haptic(Hand.Main, 0.3f, 0.3f);
+				}
+			},
+		});
 	}
 
 	private static float OnGrid(float value, float step)

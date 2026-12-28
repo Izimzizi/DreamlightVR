@@ -22,8 +22,10 @@ internal static partial class Backpack
 {
 	private const int MaskSize = 1024;
 
-	// per maps texture: its cut-out shape as a texture; per material of an item: its fill
-	private static readonly Dictionary<IntPtr, Texture2D> masks = new Dictionary<IntPtr, Texture2D>();
+	// per maps texture (by name and size: the game lets go of it and loads it again, as another object, and each time
+	// left another shape of up to 5.6 MB in video memory): its cut-out shape as a texture; per material of an item: its fill
+	private static readonly Dictionary<string, Texture2D> masks = new Dictionary<string, Texture2D>();
+	private static string MaskKey(Texture maps) => maps.name + " " + maps.width + "x" + maps.height;
 	private static readonly Dictionary<int, Material> maskFills = new Dictionary<int, Material>();
 	// per material that the wind bends: its copy without wind
 	private static readonly Dictionary<int, Material> stills = new Dictionary<int, Material>();
@@ -97,14 +99,14 @@ internal static partial class Backpack
 			else
 			{
 				fill = NewFill();
-				if (masks.TryGetValue(maps.Pointer, out Texture2D mask) && !Gone(mask))
+				if (masks.TryGetValue(MaskKey(maps), out Texture2D mask) && !Gone(mask))
 				{
 					fill.mainTexture = mask;
 				}
 				else
 				{
 					fill.mainTexture = MaskNone();
-					MaskJob job = maskJobs.Find(j => !Gone(j.Maps) && j.Maps.Pointer == maps.Pointer);
+					MaskJob job = maskJobs.Find(j => !Gone(j.Maps) && MaskKey(j.Maps) == MaskKey(maps));
 					if (job == null)
 					{
 						maskJobs.Add(job = new MaskJob { Maps = maps });
@@ -185,7 +187,7 @@ internal static partial class Backpack
 				j.Most = Math.Max(j.Most, w.Elapsed.TotalMilliseconds);
 				return;
 			}
-			masks[j.Maps.Pointer] = j.T;
+			masks[MaskKey(j.Maps)] = j.T;
 			foreach (Material m in j.Fills)
 			{
 				if (!Gone(m))

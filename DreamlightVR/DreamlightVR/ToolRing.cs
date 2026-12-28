@@ -231,10 +231,7 @@ internal static class ToolRing
 	private static void Clear()
 	{
 		models.Clear();
-		if (ring != null && !ring.WasCollected)
-		{
-			UnityEngine.Object.Destroy(ring.gameObject);
-		}
+		Made.Destroy(ring);
 		ring = null;
 	}
 
@@ -289,7 +286,7 @@ internal static class ToolRing
 				}
 				if (m.Disc != null)
 				{
-					m.Disc.material.color = new Color(1f, 1f, 1f, 0.15f + 0.35f * m.Grow);
+					m.Disc.sharedMaterial.color = new Color(1f, 1f, 1f, 0.15f + 0.35f * m.Grow);
 				}
 			}
 		}
@@ -314,9 +311,9 @@ internal static class ToolRing
 		q.transform.localPosition = new Vector3(0f, 0f, size * 0.3f);
 		q.transform.localScale = new Vector3(size, size, 1f);
 		MeshRenderer r = q.GetComponent<MeshRenderer>();
-		r.material = new Material(UiLook.Disc);
-		r.material.color = new Color(1f, 1f, 1f, 0.15f);
-		UiPass.DepthTested(r.material);
+		Material m = Made.Add(new Material(UiLook.Disc) { color = new Color(1f, 1f, 1f, 0.15f) });
+		UiPass.DepthTested(m);
+		r.sharedMaterial = m;
 		r.shadowCastingMode = ShadowCastingMode.Off;
 		r.receiveShadows = false;
 		return r;
@@ -335,8 +332,9 @@ internal static class ToolRing
 		q.transform.SetParent(parent, false);
 		q.transform.localScale = new Vector3(size, size, 1f);
 		MeshRenderer r = q.GetComponent<MeshRenderer>();
-		r.material = new Material(Canvas.GetDefaultCanvasMaterial()) { mainTexture = tex };
-		UiPass.DepthTested(r.material);
+		Material m = Made.Add(new Material(Canvas.GetDefaultCanvasMaterial()) { mainTexture = tex });
+		UiPass.DepthTested(m);
+		r.sharedMaterial = m;
 		r.shadowCastingMode = ShadowCastingMode.Off;
 		return q.transform;
 	}
@@ -367,13 +365,13 @@ internal static class ToolRing
 			{
 				continue;
 			}
-			Mesh baked = new Mesh();
+			Mesh baked = Made.Add(new Mesh());
 			sr.BakeMesh(baked, true);
 			Add(body.transform, baked, sr.sharedMaterials, toTool * Matrix4x4.TRS(sr.transform.position, sr.transform.rotation, Vector3.one), ref bounds, ref any);
 		}
 		if (!any)
 		{
-			UnityEngine.Object.Destroy(inner);
+			Made.Destroy(t);
 			return null;
 		}
 		float k = size / Mathf.Max(1e-4f, Mathf.Max(bounds.size.x, Mathf.Max(bounds.size.y, bounds.size.z)));

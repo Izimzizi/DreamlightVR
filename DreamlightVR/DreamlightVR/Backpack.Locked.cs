@@ -258,7 +258,7 @@ internal static partial class Backpack
 		q.transform.localPosition = at;
 		q.transform.localScale = new Vector3(size.x, size.y, 1f);
 		MeshRenderer r = q.GetComponent<MeshRenderer>();
-		r.material = new Material(Canvas.GetDefaultCanvasMaterial()) { mainTexture = sp.texture, color = color };
+		r.sharedMaterial = Made.Add(new Material(Canvas.GetDefaultCanvasMaterial()) { mainTexture = sp.texture, color = color });
 		r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
 		r.receiveShadows = false;
 		return r;

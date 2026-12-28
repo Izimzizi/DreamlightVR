@@ -24,10 +24,15 @@ internal static class FlatHud
 
 	public static bool Hidden => Plugin.FlatHudInPlay.Value == "Hidden";
 
+	// Something the flat HUD tells has no VR form with these settings, so hiding it would lose it: the watch, its notes
+	// and its timer are worn on the drawn arm, which the diorama doesn't have; the prompts float in the world only with
+	// their setting on. (By the settings, not by what is drawn just now: that comes and goes with the tracking.)
+	private static bool NoVrForm => Game.DioramaView || !Plugin.WorldPrompts.Value || !Plugin.Watch.Value || !Plugin.WatchNotes.Value || !Plugin.WatchTimer.Value;
+
 	/// <summary>ScreenPlace, HUD spot: the flat screen is drawn (Shown, or something on it needs you).</summary>
 	public static bool Draw()
 	{
-		if (!Hidden)
+		if (!Hidden || NoVrForm)
 		{
 			return true;
 		}

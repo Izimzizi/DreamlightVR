@@ -10,7 +10,7 @@ using UnityEngine.UI;
 
 namespace DreamlightVR;
 
-// Record only, for the tablet (docs/TABLET_RESEARCH.md): what the game's menus are made of, written to
+// Record only, with [Diagnostics] Recorders, for the tablet (docs/TABLET_RESEARCH.md): what the game's menus are made of, written to
 // BepInEx/dreamlightvr_tablet_record.txt; nothing is changed or activated. Once per menu class per session, a second
 // after it is on top of the menu or pop-up stack (its opening animation done): its texts' sizes on the UI texture
 // (smallest five, median, and the degrees they would cover on tablets of three sizes at 40 cm), its smallest
@@ -44,7 +44,7 @@ internal static class TabletRecord
 	/// <summary>ScreenPlace.ReadTop: a new menu on top.</summary>
 	public static void Top(Menu top, string name)
 	{
-		if (top == null || done.Contains(name))
+		if (top == null || !Plugin.Recorders.Value || done.Contains(name))
 		{
 			pending = null;
 			return;
@@ -56,6 +56,10 @@ internal static class TabletRecord
 
 	public static void Tick()
 	{
+		if (!Plugin.Recorders.Value)
+		{
+			return;
+		}
 		try
 		{
 			HudMenu hud = Watch.Hud;

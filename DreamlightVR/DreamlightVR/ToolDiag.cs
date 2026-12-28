@@ -14,7 +14,7 @@ namespace DreamlightVR;
 // fishing rod that doesn't follow the hand. Off unless [Diagnostics] ToolDiag = true.
 //  - LogOutput.log: "ToolDiag:" lines - tool use calls, animation events (the game's hit moments), fishing rod
 //    and minigame state changes, and where the rod's objects and renderers are compared with the hand.
-//  - BepInEx\ddvvr_tooldiag.csv: controller / head motion at frame rate around every tool use and fishing step,
+//  - BepInEx\dreamlightvr_tooldiag.csv: controller / head motion at frame rate around every tool use and fishing step,
 //    with the events above in the same rows, so swing speed and tilt can be matched to the game's actions.
 internal static class ToolDiag
 {

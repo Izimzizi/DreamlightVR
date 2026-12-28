@@ -102,6 +102,8 @@ internal static partial class Backpack
 		{
 			swingSet = false;
 		}
+		// (taken over the shoulder while it was flying there: it is in your hand now)
+		flyStart = -1f;
 		holder = h;
 		state = State.InHand;
 	}
@@ -251,6 +253,8 @@ internal static partial class Backpack
 			HookPlace();
 		}
 		PotTick();
+		// (whatever the bag does meanwhile: the split part was thrown)
+		PendingDrop();
 		if (state == State.Away)
 		{
 			ModelTick();

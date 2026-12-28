@@ -485,8 +485,9 @@ internal static partial class HeldItem
 				}
 				else
 				{
-					// let go: back to floating where it appeared
+					// let go: back to floating where it appeared, or before you now
 					grabState = GrabState.Float;
+					FloatFromHere(rig);
 					holds[0].On = holds[1].On = false;
 					GrabVersion++;
 					// an action you started holding it doesn't play on in the air once let go
@@ -499,13 +500,7 @@ internal static partial class HeldItem
 			{
 				if (HeldName == "FishingRod")
 				{
-					Transform ob = OtherHandBone;
-					Vector3 from = o.position;
-					if (ob != null && HandTarget(ob, out Vector3 op, out Quaternion or) && FistIn(ob, out Vector3 ofp, out _, out _))
-					{
-						from = op + or * ofp;
-					}
-					ToolReel.TryTake(o, !heldLeft, o == rig.MainHand, from);
+					ToolReel.TryTake(o, !heldLeft, o == rig.MainHand, OtherFist(o));
 				}
 				else if (toolLines.Count > 0 && TakePoint(OtherHandBone, toolX, tryHold, out float d) && d < TakeReach)
 				{
@@ -547,10 +542,40 @@ internal static partial class HeldItem
 		}
 	}
 
+	// the middle of the other hand's fist (its controller's place without a drawn hand)
+	private static Vector3 OtherFist(Transform o)
+	{
+		Transform ob = OtherHandBone;
+		return ob != null && HandTarget(ob, out Vector3 op, out Quaternion or) && FistIn(ob, out Vector3 ofp, out _, out _) ? op + or * ofp : o.position;
+	}
+
+	/// <summary>Backpack.GrabFree: a grip of that hand now takes the second hold on the tool in the other hand, or the
+	/// rod's reel (GrabTick, later in the frame), so it takes nothing from the world.</summary>
+	internal static bool SecondTakes(global::DreamlightVR.Hand h)
+	{
+		VRRig rig = VRRig.I;
+		bool left = h == global::DreamlightVR.Hand.Off;
+		if (!Grabbing || grabState != GrabState.Held || TwoHanded || heldLeft == left || rig == null || ToolHidden)
+		{
+			return false;
+		}
+		Transform c = heldLeft ? rig.LeftHand : rig.RightHand, o = left ? rig.LeftHand : rig.RightHand;
+		if (c == null || o == null || !Controls.Held(HandOf(rig, c), Btn.Grip))
+		{
+			return false;
+		}
+		if (HeldName == "FishingRod")
+		{
+			return ToolReel.InReach(o, OtherFist(o));
+		}
+		return toolLines.Count > 0 && TakePoint(OtherHandBone, toolX, tryHold, out float d) && d < TakeReach;
+	}
+
 	/// <summary>ChestPhone: that hand holds the game's tool now (alone or as its second hand).</summary>
 	internal static bool HandHoldsTool(global::DreamlightVR.Hand h)
 	{
-		if (grabState != GrabState.Held)
+		// (Grabbing off: the last grab is only remembered)
+		if (!Grabbing || grabState != GrabState.Held)
 		{
 			return false;
 		}
