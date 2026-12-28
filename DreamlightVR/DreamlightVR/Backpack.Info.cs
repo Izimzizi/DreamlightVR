@@ -212,7 +212,7 @@ internal static partial class Backpack
 			TextMeshPro t = Text(parent, fallback, 0.16f, new Vector2(size, size), at);
 			t.name = "Marker";
 			t.color = color;
-			MarkerLook(t.fontMaterial, MarkerQueue);
+			MarkerLook(Made.Of(t), MarkerQueue);
 			return;
 		}
 		GameObject g = new GameObject("Marker");
@@ -241,7 +241,7 @@ internal static partial class Backpack
 		}
 	}
 
-	private static Material MarkerMaterial(int queue) => Util.MakeUnlitMaterial(Color.white, queue);
+	private static Material MarkerMaterial(int queue) => Made.Add(Util.MakeUnlitMaterial(Color.white, queue));
 
 	private static SpriteRenderer MarkerSprite(Transform parent, string name, Sprite sprite, Color color, Vector3 pos, Vector3 scale, int queue)
 	{
@@ -326,7 +326,7 @@ internal static partial class Backpack
 		t.enableAutoSizing = true;
 		t.fontSizeMin = 0.02f;
 		t.fontSizeMax = 0.09f;
-		MarkerLook(t.fontMaterial, MarkerQueue + 11);
+		MarkerLook(Made.Of(t), MarkerQueue + 11);
 		return t;
 	}
 
@@ -383,11 +383,24 @@ internal static partial class Backpack
 	private static bool iconsWhyLogged;
 	private static float iconsWhyAt = float.MaxValue;
 
-	// the name, values and description of the item in that slot (kept by item id)
+	// the name, values and description of the item in that slot (kept by item id; the energy and the price depend on
+	// the slot's own state, a meal's ingredients, and on your buffs: read each time)
 	private static ItemText TextsOf(int slot, int id)
 	{
 		if (itemTexts.TryGetValue(id, out ItemText t))
 		{
+			try
+			{
+				ContainerInventory.Types.Slot s = SlotAt(slot);
+				if (s != null && s.Amount > 0 && s.Item.ItemID == id)
+				{
+					FillValues(t, s.Item, s.State);
+				}
+			}
+			catch (Exception ex)
+			{
+				Warn("item values " + id, ex);
+			}
 			return t;
 		}
 		t = new ItemText();
@@ -425,12 +438,14 @@ internal static partial class Backpack
 		t.Name = Localized(d.DisplayName);
 		t.Icon = d.IconAddress;
 		t.Description = Localized(d.TryCast<IBackpackItem>()?.Description);
-		if (ManaRecovered.TryGetManaRecovered(item, state, out int mana) && mana > 0)
-		{
-			t.Energy = mana;
-		}
 		MealItemData meal = d.TryCast<MealItemData>();
 		t.Stars = meal != null ? meal.StarRating : 0;
+		FillValues(t, item, state);
+	}
+
+	private static void FillValues(ItemText t, Item item, ItemState state)
+	{
+		t.Energy = ManaRecovered.TryGetManaRecovered(item, state, out int mana) && mana > 0 ? mana : 0;
 		// what the inventory shows: the price with your sell buff (thousandths) on top
 		t.Price = ItemPriceDatabases.GetSoftCurrencySellPrice(item, state, 1);
 		ProfilePlayer pl = BackpackContent.FullProfile?.Player;
@@ -808,10 +823,7 @@ internal static partial class Backpack
 	// the card's parts, top down, then lifted so its bottom is at the card's origin
 	private static void BuildCard(ItemText t, string kind)
 	{
-		if (infoBody != null && !infoBody.WasCollected)
-		{
-			UnityEngine.Object.Destroy(infoBody.gameObject);
-		}
+		Made.Destroy(infoBody);
 		GameObject g = new GameObject("Body");
 		g.layer = UiPass.Layer;
 		infoBody = g.transform;

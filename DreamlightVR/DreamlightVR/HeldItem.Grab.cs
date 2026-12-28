@@ -197,18 +197,9 @@ internal static partial class HeldItem
 			GrabVersion++;
 			NewPick();
 			NewPickAppear();
-			Transform head = rig.Head;
-			Vector3 fwd = head.forward;
-			fwd.y = 0f;
-			if (fwd.sqrMagnitude < 1e-4f)
-			{
-				fwd = rig.Root.forward;
-			}
-			fwd.Normalize();
-			Vector3 at = head.position + fwd * FloatAhead + Vector3.down * FloatBelow;
-			floatP = rig.Root.InverseTransformPoint(at);
-			floatR = Quaternion.Inverse(rig.Root.rotation) * Quaternion.LookRotation(fwd);
 			FloatSavedForPick(rig);
+			FloatSpot();
+			FollowStop();
 			Plugin.L.LogInfo("Grab: " + HeldName + " floats in front of you - grip near it to take it");
 		}
 		// who takes, holds and lets go of it this frame (HeldItem.Handles.cs)
@@ -230,6 +221,11 @@ internal static partial class HeldItem
 			}
 			else
 			{
+				if (!FloatEditing)
+				{
+					// after you when you turn or step away (HeldItem.FloatFollow.cs)
+					FloatFollow(rig);
+				}
 				// where an (unmirrored) hand holding it upright at that spot would be, the tool turned to stand right
 				// (FloatTurns)
 				Quaternion fr = rig.Root.rotation * floatR;

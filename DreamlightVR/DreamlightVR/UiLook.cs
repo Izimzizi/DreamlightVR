@@ -96,7 +96,7 @@ internal static class UiLook
 
 	private static TMP_FontAsset font;
 
-	/// <summary>A UI/Default material drawn over everything (no depth test) at that queue.</summary>
+	/// <summary>A UI/Default material drawn over everything (no depth test) at that queue, for one object (Made.cs).</summary>
 	public static Material OnTopMaterial(int queue, Color color)
 	{
 		if (uiShader == null)
@@ -107,7 +107,7 @@ internal static class UiLook
 		{
 			return null;
 		}
-		Material m = new Material(uiShader) { renderQueue = queue, color = color };
+		Material m = Made.Add(new Material(uiShader) { renderQueue = queue, color = color });
 		m.SetFloat("unity_GUIZTestMode", (float)CompareFunction.Always);
 		return m;
 	}
@@ -115,7 +115,7 @@ internal static class UiLook
 	/// <summary>A text drawn over everything (TextMeshPro reads unity_GUIZTestMode).</summary>
 	public static void OnTop(TextMeshPro t, int queue)
 	{
-		Material tm = t.fontMaterial;
+		Material tm = Made.Of(t);
 		tm.SetFloat("unity_GUIZTestMode", (float)CompareFunction.Always);
 		tm.renderQueue = queue;
 	}

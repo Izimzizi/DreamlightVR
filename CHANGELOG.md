@@ -239,7 +239,7 @@ becomes that version's section, and the release notes on GitHub are taken from i
   circle and the thrown hook stay where they are when the rod moves, and the line is drawn from the rod
   tip. (#7)
 - Tool and fishing diagnostic for developers: `[Diagnostics] ToolDiag` (off by default) logs tool use and
-  fishing steps, and records controller motion to `BepInEx\ddvvr_tooldiag.csv`. (#7)
+  fishing steps, and records controller motion to `BepInEx\dreamlightvr_tooldiag.csv`. (#7)
 - **The character's own hands** in first person, instead of separate VR hand models (always on). They line up
   with the controllers by themselves, are mirrored like the VR hands, show the game's finger animation and leave
   armour out. `[Hands] ToolsHand` (Right by default) picks which of your hands
@@ -257,10 +257,10 @@ becomes that version's section, and the release notes on GitHub are taken from i
   `[Hands] PhysicalCast` (on), `CastSpeed` and `YankSpeed` (2 m/s). (#10)
 - **Two-handed fishing:** while one hand holds the rod, grip anywhere on the reel with the other hand to take
   the reel (not the rod), and crank it round. The fist closes round the crank handle and the reel turns with
-  your hand around the spool's own axis. Cranking 120 degrees while a fish bites answers it, like the pull; the
+  your hand around the spool's own axis. Cranking 270 degrees while a fish bites answers it, like the pull; the
   same crank with nothing biting reels the line in, and once a fish is on, a crank outside the zone misses it,
   so cranks have to be timed. The held rod is drawn as a copy with the reel as its own turning piece (the
-  game's rod model has no reel part). `[Hands] TwoHandedReel` (on) and `ReelCrankDegrees` (120), also in the
+  game's rod model has no reel part). `[Hands] TwoHandedReel` (on) and `ReelCrankDegrees` (270), also in the
   VR settings menu. (#13)
 - The character faces where your headset faces, also when walking sideways or backwards: `[View] BodyFacesHead`
   (on by default). (#10)
@@ -300,6 +300,16 @@ becomes that version's section, and the release notes on GitHub are taken from i
 
 ### Changed
 
+- **New places by default** (#43), as tuned in play: the tablet's size, hold and grab spot at the hip, the crate beside
+  the stove, the pot's opening and card, the companion's slots beside the backpack's items (which float closer to the
+  bag), the watch, menu panels and prompts a little further off and larger, and the reel's 270 degrees. A config file
+  made before keeps its own values.
+- A **floating tool follows you** slowly when you turn round or step away from it (#43): `[Hands] FloatFollowAngle` (45
+  degrees) and `FloatFollowTime`. It holds still while a hand is near it, and a tool you let go of floats before you as
+  you stand then.
+- The stick turns you also while the left grip is held, so with the backpack, the tablet or the phone in that hand (#43).
+- The mod's development recorders are behind one switch, `[Diagnostics] Recorders`, off by default (#43): they cost a
+  dropped frame at the first menu, tool or fist, and wrote files into the game folder.
 - Start of the native VR UI: the watch, the backpack / paper map / book held in the off hand and menus turning
   towards crafting stations are taken out (never released), so the HUD and all menus show on the VR screen as in
   the flat game while their VR versions are built. Conversations, the title screen room, the tool ring, VR button
@@ -329,8 +339,8 @@ becomes that version's section, and the release notes on GitHub are taken from i
   the middle of an action doesn't play that action on in the air, and while a tool's action plays the full body
   keeps standing as you are (it doesn't bend down to dig). Held in one hand a tool has weight (`[Hands] ToolWeight`): the watering
   can dangles from its handle and swings as you move, the other tools lag your hand a little and droop a few
-  degrees; in both hands they are held still. Each tool's weight has its own slider (`[Hands] WeightPickaxe`,
-  `WeightShovel`, `WeightCan`, `WeightRod`). "Set float position ..." on the Hands page lets you grab a floating
+  degrees; in both hands they are held still. Each tool's weight has its own slider (`[Hands] PickaxeWeight`,
+  `ShovelWeight`, `CanWeight`, `RodWeight`). "Set float position ..." on the Hands page lets you grab a floating
   tool, move and turn it where you like and save that as its float place (`[Hands] FloatPoses`); the
   built-in places were set that way. A floating tool faces the hand that reaches for it: as your left hand
   comes nearer than your right it turns into the mirror image of its place (and back for the right), so either
@@ -484,6 +494,22 @@ becomes that version's section, and the release notes on GitHub are taken from i
     on a PC that can't run them trembled; they become TAA.
   - The headset or SteamVR may come on up to five minutes after the game's title. The seated height is taken again once the
     headset is worn.
+  - Less memory: the tool ring, notices, item cards, the backpack's slots and each visit to a stove left small materials
+    and models behind. The UI drawn on its own keeps one copy of the world's depth for both eyes, not two (at MSAA 8x
+    about 590 MB less).
+  - A change of the headset's refresh rate in play is taken over. While the headset is off (its VR session stopped) the
+    game runs at 30 fps, not as fast as it can.
+  - The T-pose calibration can be stopped with B. The stick doesn't turn you while the VR settings are open.
+  - Shaking your head or swinging a tool beside a villager isn't a wave any more, and a shaking finger doesn't press twice.
+  - Backpack: two quick throws of part of a stack both land. An item card shows the energy and price of the meal it is on.
+  - Cooking: the pot works at once after backing out of the full-bag menu. A new dish keeps its "New recipe" card and
+    "Cook again" with a recipe page open. An ingredient put back with the spoon doesn't stay under the soup. The button
+    that leaves the pot doesn't also use a tool.
+  - Phone camera: a picture still wanted as the camera closed is not taken at the next opening.
+  - "Prompts float in the world" switched off in play gives the current prompt back to the flat screen.
+  - The watch your character wears isn't drawn twice, and comes back when the mod's watch is switched off.
+  - VR settings: "Set float position", the two hand calibrations and the finger poses say why they can't start in the
+    diorama, where they closed the menu and did nothing. The eye height starts at the 1.60 m in use, not at 0.
 
 - Backpack: it stopped opening after a while. The game's clean-up of unused assets (as at an area change) could destroy
   a material the mod keeps for the slots; kept ones are now protected and made again if they are gone.

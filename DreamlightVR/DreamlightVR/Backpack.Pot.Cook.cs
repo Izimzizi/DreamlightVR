@@ -138,7 +138,7 @@ internal static partial class Backpack
 		{
 			spoonHollow = Vector3.forward;
 			spoonBent = false;
-			Material wood = Util.MakeUnlitMaterial(new Color(0.55f, 0.36f, 0.2f), 2450);
+			Material wood = Made.Add(Util.MakeUnlitMaterial(new Color(0.55f, 0.36f, 0.2f), 2450));
 			WoodPart(PrimitiveType.Cylinder, new Vector3(0f, size * 0.55f, 0f), new Vector3(0.014f, size * 0.45f, 0.014f), wood);
 			WoodPart(PrimitiveType.Sphere, new Vector3(0f, 0.03f, 0f), new Vector3(0.05f, 0.07f, 0.018f), wood);
 		}
@@ -283,6 +283,7 @@ internal static partial class Backpack
 		cookAt = Time.unscaledTime;
 		cookLeft = false;
 		cookBackAt = -1f;
+		cookOverAt = -1f;
 		sceneLeftOut = false;
 		Controls.Haptic(h, 0.7f, 0.12f);
 		SkipOn();
@@ -369,6 +370,10 @@ internal static partial class Backpack
 		}
 	}
 
+	// since when the game's cooking is over with everything still in the pot, and how long until that counts
+	private static float cookOverAt = -1f;
+	private const float CookOverWait = 0.6f;
+
 	// the answer: the meal is in the bag
 	private static void CookTick()
 	{
@@ -382,6 +387,16 @@ internal static partial class Backpack
 		else if (cookLeft && cookBackAt < 0f)
 		{
 			cookBackAt = Time.unscaledTime;
+		}
+		// the game's cooking is over, refused or cancelled in the full-bag menu, with everything still in the pot (its
+		// StartCookingTask clears this flag on every way out): the pot works again at once
+		if (!PotActive || potIn.Count == 0 || pot._mcCookingStation.IsInCookingAnimation)
+		{
+			cookOverAt = -1f;
+		}
+		else if (cookOverAt < 0f)
+		{
+			cookOverAt = Time.unscaledTime;
 		}
 		float since = Time.unscaledTime - cookAt;
 		if (cookMeal != 0 && CountInBag(cookMeal) > cookHad)
@@ -411,12 +426,13 @@ internal static partial class Backpack
 		// a full bag: the game asks what to throw away and then sends the same cook again (its InventoryFullInterceptor),
 		// so the meal comes after that menu is closed; or you cancelled it, and the ingredients are still in
 		bool back = cookBackAt > 0f && Time.unscaledTime - cookBackAt > 5f, kept = !cookLeft && since > 5f && potIn.Count > 0 && PotActive;
-		if (back || kept || since > CookWait)
+		bool over = cookOverAt > 0f && Time.unscaledTime - cookOverAt > CookOverWait;
+		if (back || kept || over || since > CookWait)
 		{
 			cookAt = -1f;
 			potCardAt = 0f;
 			SkipBack();
-			Plugin.L.LogInfo("Cooking: no new meal in the bag, " + since.ToString("F1") + " s after the start: " + (back ? "the game's pop-up came and went" : kept ? "the ingredients are still in the pot" : "no answer seen"));
+			Plugin.L.LogInfo("Cooking: no new meal in the bag, " + since.ToString("F1") + " s after the start: " + (over ? "the game ended it, the ingredients are still in the pot" : back ? "the game's pop-up came and went" : kept ? "the ingredients are still in the pot" : "no answer seen"));
 		}
 	}
 

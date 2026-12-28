@@ -743,10 +743,7 @@ internal static partial class Backpack
 	private static void EndGrab(Grab g)
 	{
 		Draw(g.Hidden);
-		if (!Gone(g.T))
-		{
-			Object.Destroy(g.T.gameObject);
-		}
+		Made.Destroy(g.T);
 	}
 
 	// ---- what you see

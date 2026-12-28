@@ -496,7 +496,12 @@ internal static partial class Backpack
 		bookLastTab = bookTabs.Count > 0 ? bookTabs[bookTab].Key : null;
 		bookLastPage = bookView.Page;
 		bookLastRecipe = bookView.Recipe != null ? bookView.Recipe.Id : 0;
-		if (markOf != bookView.Recipe)
+		if (markOf != null && bookView.Recipe != null && markOf.Id == bookView.Recipe.Id)
+		{
+			// (the same page, the list only read again after a new recipe: "Cook again" and its card stay)
+			markOf = bookView.Recipe;
+		}
+		else if (markOf != bookView.Recipe)
 		{
 			markOf = bookView.Recipe;
 			markPlan = null;

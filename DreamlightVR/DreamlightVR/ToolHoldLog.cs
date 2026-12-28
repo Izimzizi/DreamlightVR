@@ -9,7 +9,7 @@ namespace DreamlightVR;
 
 /// <summary>
 /// Records how each tool sits in the fist once grabbed, to turn tools into a ready-to-use pose and to find their
-/// handles from data instead of guesses. Once per tool and game session, a second after it is taken:
+/// handles from data instead of guesses ([Diagnostics] Recorders). Once per tool and game session, a second after it is taken:
 ///  - LogOutput.log: "Tool hold:" lines - the held objects, the tool's long axis and head end, and each drawn part's
 ///    box, all in the grip frame.
 ///  - BepInEx\dreamlightvr_tool_holds\&lt;tool&gt;.obj: the drawn meshes in the grip frame, where they can be read.
@@ -32,6 +32,10 @@ internal static class ToolHoldLog
 	/// <summary>HeldItem.GrabTick, every frame a tool is held, right after it is placed (before any mirroring).</summary>
 	internal static void Held(List<Transform> objs, List<Transform> loose, Vector3 hp, Quaternion hr)
 	{
+		if (!Plugin.Recorders.Value)
+		{
+			return;
+		}
 		if (version != HeldItem.GrabVersion)
 		{
 			version = HeldItem.GrabVersion;

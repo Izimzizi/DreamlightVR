@@ -57,7 +57,9 @@ internal class VRRig
 	public float HeadYaw => Head.eulerAngles.y;
 
 	/// <summary>Your standing eye height above the real floor (metres): [View] YourEyeHeight, 1.60 until measured.</summary>
-	public static float UserEyeHeight => Plugin.YourEyeHeight.Value > 0.5f ? Plugin.YourEyeHeight.Value : 1.6f;
+	public static float UserEyeHeight => EyeHeightKnown ? Plugin.YourEyeHeight.Value : 1.6f;
+
+	public static bool EyeHeightKnown => Plugin.YourEyeHeight.Value > 0.5f;
 
 	/// <summary>Game metres per real metre right now (1 = life size; the diorama is much bigger).</summary>
 	public static float S => I != null && I.Holder != null ? I.Holder.localScale.x : 1f;
@@ -230,7 +232,10 @@ internal class VRRig
 	/// <summary>Once a frame: snap / smooth turning with the main stick in first person.</summary>
 	public void Turn()
 	{
-		bool allowed = Ready && Game.FirstPerson && Game.Driving && !Game.InMenu && !Plugin.RightStickInGameplay.Value && !Controls.Held(Hand.Off, Btn.Grip);
+		// (the VR settings and the editors opened from them use the sticks themselves)
+		bool own = SettingsMenu.Open || SettingsMenu.HoldUntilRelease || ItemCalibration.Active || ItemCalibration.HoldUntilRelease
+			|| FingerEditor.Active || FingerEditor.HoldUntilRelease || HeldItem.FloatEditing;
+		bool allowed = Ready && Game.FirstPerson && Game.Driving && !Game.InMenu && !own && !Plugin.RightStickInGameplay.Value;
 		float x = allowed ? Controls.Stick(Hand.Main).x : 0f;
 		if (!Plugin.SnapTurn.Value)
 		{
@@ -282,6 +287,10 @@ internal class VRRig
 			PerfDiag.Named("pose: eye cameras", t);
 			t = PerfDiag.Now;
 			ReadPoses();
+			if (XR.TakePaceChange())
+			{
+				FrameSubmit.ApplyFrameRate();
+			}
 			TestRig.Pose(this);
 			Place();
 			Eyes.UpdateProjection(S);

@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
-using Object = UnityEngine.Object;
 
 namespace DreamlightVR;
 
@@ -89,10 +88,7 @@ internal sealed class Toast
 
 	public void Destroy()
 	{
-		if (t != null && !t.WasCollected)
-		{
-			Object.Destroy(t.gameObject);
-		}
+		Made.Destroy(t);
 		t = null;
 	}
 

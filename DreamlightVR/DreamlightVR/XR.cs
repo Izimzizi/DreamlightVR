@@ -19,6 +19,12 @@ internal static class XR
 
 	public static float DisplayRefreshRate => OwnXR.DisplayRefreshRate;
 
+	/// <summary>The runtime shows our frames and paces them (not with the headset off, once it stops the session).</summary>
+	public static bool Running => OwnXR.Running;
+
+	/// <summary>True once after the session or the refresh rate changed.</summary>
+	public static bool TakePaceChange() => OwnXR.TakePaceChange();
+
 	/// <summary>Poses are measured from the real floor (y = 0 there).</summary>
 	public static bool HasFloor => OwnXR.HasFloor;
 

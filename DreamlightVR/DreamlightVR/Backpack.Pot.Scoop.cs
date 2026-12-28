@@ -234,6 +234,9 @@ internal static partial class Backpack
 		x.V = Vector2.zero;
 		x.Y = off.y;
 		x.Vy = 0f;
+		// (lifted while it still came up from a stir, it stayed under the soup)
+		x.Sink = x.Hid = 0f;
+		x.Homed = false;
 		x.From = x.T.rotation;
 		x.FromAt = Time.unscaledTime;
 	}

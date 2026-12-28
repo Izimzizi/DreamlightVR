@@ -59,6 +59,7 @@ internal static class Shapes
 				tex.Apply(true, true);
 				tex.hideFlags = HideFlags.HideAndDontSave;
 				roundRect = Sprite.Create(tex, new Rect(0, 0, res, res), new Vector2(0.5f, 0.5f), 4000f, 0, SpriteMeshType.FullRect, new Vector4(44, 44, 44, 44));
+				roundRect.hideFlags = HideFlags.HideAndDontSave;
 			}
 			return roundRect;
 		}

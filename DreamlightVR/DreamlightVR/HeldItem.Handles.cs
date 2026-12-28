@@ -485,8 +485,9 @@ internal static partial class HeldItem
 				}
 				else
 				{
-					// let go: back to floating where it appeared
+					// let go: back to floating where it appeared, or before you now
 					grabState = GrabState.Float;
+					FloatFromHere(rig);
 					holds[0].On = holds[1].On = false;
 					GrabVersion++;
 					// an action you started holding it doesn't play on in the air once let go

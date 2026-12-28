@@ -642,7 +642,6 @@ internal static partial class Backpack
 			Object.Destroy(m);
 		}
 		crateMeshes.Clear();
-		// (their one-pixel pictures are kept by Util.Keep: few, only when it is built anew)
 		if (!Gone(woodLight))
 		{
 			Object.Destroy(woodLight);

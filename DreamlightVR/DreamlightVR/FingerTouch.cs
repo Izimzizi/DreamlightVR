@@ -32,6 +32,10 @@ internal static class FingerTouch
 		// a hint of the game's under the press (HintTap): fired on letting go, or its button held meanwhile
 		public Shortcut Hint;
 		public Layouts.El HintHold = Layouts.El.None;
+		// what the last press that did something was on, and when it ended
+		public GameObject LastOn;
+		public GameObject PressOn;
+		public float LastAt = -10f;
 		public Transform Dot;
 		public Material DotMat;
 	}
@@ -43,6 +47,10 @@ internal static class FingerTouch
 	private const float LetGoAt = 0.004f;
 	// a finger pushing in at an angle slides along the surface: only this much sliding (real metres) is a drag
 	private const float DragAfter = 0.03f;
+
+	// a hand that shakes at the surface touches twice: a touch this soon after a click (s) is no press, and on something
+	// else, which the click just opened under the finger, not within the longer time
+	private const float AgainSame = 0.1f, AgainOther = 0.25f;
 
 	private static readonly Finger[] fingers = { new Finger { Hand = Hand.Main, Id = 11 }, new Finger { Hand = Hand.Off, Id = 12 } };
 	private static bool hooked;
@@ -162,8 +170,17 @@ internal static class FingerTouch
 		Hover(f, front <= Plugin.TouchHover.Value * 0.01f || f.Down ? target : null);
 
 		Vector3 normal = -VrScreen.Quad.forward;
+		if (!f.Down && front <= PressDepth && Time.unscaledTime - f.LastAt < (Same(target, f.LastOn) ? AgainSame : AgainOther))
+		{
+			// (it has to lift off and touch again)
+			f.Behind = true;
+			Plugin.L.LogInfo("Finger touch: a touch " + ((Time.unscaledTime - f.LastAt) * 1000f).ToString("F0") + " ms after a click: not a press");
+			ShowDot(f, false, Vector3.zero, false);
+			return;
+		}
 		if (!f.Down && front <= PressDepth)
 		{
+			f.PressOn = target;
 			f.PressAt = onSurface;
 			f.PressPx = px;
 			TouchStop.Contact(f.Hand, onSurface, normal);
@@ -512,6 +529,8 @@ internal static class FingerTouch
 			if (fired)
 			{
 				TouchStop.Fired(f.Hand);
+				f.LastOn = f.PressOn;
+				f.LastAt = Time.unscaledTime;
 			}
 		}
 		GameObject pressed = d.pointerPress;
@@ -525,6 +544,8 @@ internal static class FingerTouch
 			Click(pressed, d);
 			TouchStop.Fired(f.Hand);
 			FingerSurvey.Clicked(pressed);
+			f.LastOn = f.PressOn;
+			f.LastAt = Time.unscaledTime;
 		}
 		if (pressLogs < 60)
 		{

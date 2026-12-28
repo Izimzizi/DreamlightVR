@@ -13,12 +13,15 @@ namespace DreamlightVR;
 ///    upright for OpenXR, into the output textures (from DLSS's upscaled picture when it made one), the VR UI is laid
 ///    over them, and XR.Submit hands them to the render thread;
 ///  - [Camera] MirrorToDesktop shows the left eye in the game window;
-///  - the frame limiter: Unity's at the headset's refresh rate ([Camera] UnityFrameLimiter) or none. Set again
-///    whenever the game applies its own frame rate or v-sync (SettingScope), and when the setting changes.
+///  - the frame limiter: Unity's at the headset's refresh rate ([Camera] UnityFrameLimiter) or none; 30 fps while the
+///    runtime has stopped the session (headset off), where nothing else would hold the frames back. Set again whenever
+///    the game applies its own frame rate or v-sync (SettingScope), when the setting, the headset's refresh rate or the
+///    session changes.
 /// </summary>
 internal static class FrameSubmit
 {
 	private static UnityAction beforeRender;
+	private const int NobodyLooksFps = 30;
 	private static int headsetHz;
 	private static readonly System.IntPtr[] outPtr = new System.IntPtr[2];
 
@@ -44,32 +47,33 @@ internal static class FrameSubmit
 		XR.SetD3D11Device(probe.GetNativeTexturePtr());
 	}
 
-	/// <summary>Unity's frame limiter at the headset rate, or off; v-sync always off (the headset paces the frames).</summary>
+	/// <summary>Unity's frame limiter at the headset rate, or off, or low while the headset shows nothing; v-sync always off
+	/// (the headset paces the frames).</summary>
 	public static void ApplyFrameRate()
 	{
 		if (!VRRig.Ready)
 		{
 			return;
 		}
-		if (headsetHz == 0)
+		float hz = 0f;
+		try
 		{
-			float hz = 0f;
-			try
-			{
-				hz = XR.DisplayRefreshRate;
-			}
-			catch (System.Exception ex)
-			{
-				Plugin.L.LogWarning("No refresh rate from the headset: " + ex.Message);
-			}
-			if (hz <= 30f || hz >= 240f)
-			{
-				return;
-			}
+			hz = XR.DisplayRefreshRate;
+		}
+		catch (System.Exception ex)
+		{
+			Plugin.L.LogWarning("No refresh rate from the headset: " + ex.Message);
+		}
+		if (hz > 30f && hz < 240f && Mathf.RoundToInt(hz) != headsetHz)
+		{
 			headsetHz = Mathf.RoundToInt(hz);
 			Plugin.L.LogInfo("Headset refresh rate " + hz + " Hz");
 		}
-		int want = Plugin.UnityFrameLimiter.Value ? headsetHz : -1;
+		if (headsetHz == 0)
+		{
+			return;
+		}
+		int want = !XR.Running ? NobodyLooksFps : Plugin.UnityFrameLimiter.Value ? headsetHz : -1;
 		if (QualitySettings.vSyncCount != 0)
 		{
 			QualitySettings.vSyncCount = 0;
@@ -77,7 +81,7 @@ internal static class FrameSubmit
 		if (Application.targetFrameRate != want)
 		{
 			Application.targetFrameRate = want;
-			Plugin.L.LogInfo("Frame limiter: " + (want > 0 ? "Unity, " + want + " fps" : "off (the VR runtime paces the frames)"));
+			Plugin.L.LogInfo("Frame limiter: " + (!XR.Running ? "Unity, " + want + " fps while the headset shows nothing" : want > 0 ? "Unity, " + want + " fps" : "off (the VR runtime paces the frames)"));
 		}
 	}
 

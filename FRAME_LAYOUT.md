@@ -10,25 +10,25 @@ Game actions come from the game's Rewired map (logged as "Game actions (Rewired)
 |---|---|---|---|---|---|
 | Left stick | LS | Move (follows the head/hand direction in first person) | Navigate | Move cursor | Swim, boat |
 | Left stick click | L3 | - | - | Center cursor | - |
-| Right stick | RS | Turn (snap/smooth, mod) | Previous / next tab | Rotate / zoom camera | Fishing camera |
+| Right stick | RS | Turn (snap/smooth, mod) | Scroll, turn models | Rotate / zoom camera | Fishing camera |
 | Right stick click | R3 | Reset camera | - | Find similar | Reset filters (cooking) |
 | A | A | Interact | Submit | Place | Reel in fish |
 | B | B | Cancel / dismount | Back | Cancel | - |
 | X | X | Use tool | Sort | Remove / duplicate | Reel in fish, photo |
 | Y | Y | Secondary interact | Mark item / recipe | Replace / quick save | Smart transfer |
 | D-pad | D-pad | Boat cabin (up) | Navigate | Precision pan | - |
-| LB (left bumper) | LB | Sprint | Mark recipe (cooking) | Rotate counter-clockwise, undo | Photo undo |
-| RB (right bumper) | RB | - | Filters (cooking) | Rotate clockwise | Send to team feed |
+| LB (left bumper) | LB | Sprint | Previous tab; mark recipe (cooking) | Rotate counter-clockwise, undo | Photo undo |
+| RB (right bumper) | RB | - | Next tab; filters (cooking) | Rotate clockwise | Send to team feed |
 | LT (left trigger) | LT | Emote wheel | Sort (cooking) | Camera mode 1 | Swim down, selfie zoom |
 | RT (right trigger) | RT | Tool wheel | Request item | Camera mode 2 | Swim up, crane |
 | Menu | Start | Game menu | Show filters | Group / diagonal mode | - |
-| View | Back | Inventory | Track / reset filters | - | Show/hide UI (photo) |
+| View | Back | Inventory | Track / reset filters; autofill recipe (cooking) | - | Show/hide UI (photo) |
 | Right grip | - (VR) | First person: grab (tools, the reel, items on the ground and on shop shelves), close the fingers. Diorama: drag / zoom the table | - (press menus with a finger) | Drag / zoom the table | - |
 | Left grip | - (VR) | First person: grab (tools, the reel, items on the ground and on shop shelves), close the fingers. Diorama: drag / zoom the table | - (press menus with a finger) | Drag / zoom the table | - |
 | Both stick clicks | - (VR) | VR settings menu (click), re-centre (hold 0.8 s) | | | |
 
 VR settings menu: either stick or the d-pad moves (up/down chooses, left/right changes a value),
-A or the trigger selects, B closes.
+A or the trigger selects, B goes back from a page to the list of pages, and from there closes.
 
 **Controllers are detected automatically** (from the OpenXR interaction profile the runtime reports):
 - **Steam Frame**: the layout above. The d-pad, LB/RB, Start and Back come from the real buttons; the grips send

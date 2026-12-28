@@ -666,9 +666,16 @@ internal static unsafe partial class OwnXR
 					case XrT.TypeEventInstanceLossPending:
 						Warn("the OpenXR runtime is going away (instance loss pending)");
 						running = false;
+						paceChanged = true;
 						break;
 					case XrT.TypeEventReferenceSpaceChangePending:
 						SpaceChanged((byte*)e);
+						break;
+					case XrT.TypeEventRefreshRateChanged:
+						// XrEventDataDisplayRefreshRateChangedFB: the rate before at 16, the new one at 20
+						refreshRate = *(float*)((byte*)e + 20);
+						paceChanged = true;
+						Log("display refresh rate now " + refreshRate + " Hz");
 						break;
 				}
 			}
@@ -701,6 +708,23 @@ internal static unsafe partial class OwnXR
 		return true;
 	}
 
+	private static bool paceChanged;
+
+	/// <summary>Frames are asked for by the runtime (the session runs): xrWaitFrame paces them.</summary>
+	public static bool Running => running;
+
+	/// <summary>The session started or stopped, or the headset's refresh rate changed, since the last call (VRRig: the
+	/// frame limiter again).</summary>
+	public static bool TakePaceChange()
+	{
+		if (!paceChanged)
+		{
+			return false;
+		}
+		paceChanged = false;
+		return true;
+	}
+
 	// 0: never focused yet, 1: just now, 2: taken
 	private static int firstFocus;
 
@@ -719,6 +743,7 @@ internal static unsafe partial class OwnXR
 	private static void OnSessionState(int state)
 	{
 		sessionState = state;
+		paceChanged = true;
 		if (state == XrT.StateFocused && firstFocus == 0)
 		{
 			firstFocus = 1;

@@ -24,6 +24,9 @@ internal static class WorldPrompts
 		public CanvasGroup Group;
 		public float Alpha;
 		public float Top = float.NaN;
+		// how the game had it on its own canvas
+		public Vector2 AnchorMin, AnchorMax;
+		public Vector3 At, Scale;
 	}
 
 	private static Canvas canvas;
@@ -58,6 +61,10 @@ internal static class WorldPrompts
 		if (!Active)
 		{
 			PickerUp = false;
+			if (prompts.Count > 0 && !Plugin.WorldPrompts.Value)
+			{
+				GiveBack();
+			}
 			return;
 		}
 		if (Time.unscaledTime < scanAt)
@@ -76,6 +83,48 @@ internal static class WorldPrompts
 				Plugin.L.LogWarning("World prompts: " + ex.Message);
 			}
 		}
+	}
+
+	// the setting switched off: the prompts that are up go back to the game's canvas (they stayed on ours, hidden)
+	private static void GiveBack()
+	{
+		Canvas w = World();
+		int n = 0;
+		foreach (Prompt p in prompts.Values)
+		{
+			try
+			{
+				if (w != null && p.G != null && !p.G.WasCollected && p.Holder != null && !p.Holder.WasCollected
+					&& p.G.transform.parent != null && p.G.transform.parent.Pointer == p.Holder.Pointer)
+				{
+					foreach (RectTransform t in p.G.GetComponentsInChildren<RectTransform>(true))
+					{
+						if (t.name == "VR_Glyph")
+						{
+							t.localScale = Vector3.one;
+						}
+					}
+					RectTransform rt = p.G.GetComponent<RectTransform>();
+					rt.SetParent(w.transform, false);
+					rt.anchorMin = p.AnchorMin;
+					rt.anchorMax = p.AnchorMax;
+					rt.anchoredPosition3D = p.At;
+					rt.localRotation = Quaternion.identity;
+					rt.localScale = p.Scale;
+					n++;
+				}
+				if (p.Holder != null && !p.Holder.WasCollected)
+				{
+					UnityEngine.Object.Destroy(p.Holder.gameObject);
+				}
+			}
+			catch (Exception ex)
+			{
+				Plugin.L.LogWarning("World prompts: one not given back: " + ex.Message);
+			}
+		}
+		prompts.Clear();
+		Plugin.L.LogInfo("World prompts: off, " + n + " given back to the game's screen");
 	}
 
 	private static void Ensure()
@@ -224,12 +273,13 @@ internal static class WorldPrompts
 		group.blocksRaycasts = false;
 		group.alpha = 0f;
 		RectTransform rt = g.GetComponent<RectTransform>();
+		Prompt p = new Prompt { G = g, Holder = holder, Group = group, AnchorMin = rt.anchorMin, AnchorMax = rt.anchorMax, At = rt.anchoredPosition3D, Scale = rt.localScale };
 		rt.SetParent(holder, false);
 		rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.5f);
 		rt.anchoredPosition3D = Vector3.zero;
 		rt.localRotation = Quaternion.identity;
 		rt.localScale = Vector3.one;
-		prompts[g.Pointer] = new Prompt { G = g, Holder = holder, Group = group };
+		prompts[g.Pointer] = p;
 		if (logged.Add(type))
 		{
 			Plugin.L.LogInfo("World prompt: " + type + " placed in the world (over " + target.name + ")");

@@ -661,6 +661,7 @@ internal static partial class Backpack
 		}
 		else
 		{
+			Made.Copied(hd.T);
 			t = Object.Instantiate(hd.T.gameObject).transform;
 		}
 		// no count, no ring
@@ -735,10 +736,7 @@ internal static partial class Backpack
 
 	private static void DropGiftBag()
 	{
-		if (giftBag != null && !giftBag.WasCollected)
-		{
-			Object.Destroy(giftBag.gameObject);
-		}
+		Made.Destroy(giftBag);
 		giftBag = null;
 		giftGoneAt = -1f;
 		giftHeld = false;
@@ -823,7 +821,7 @@ internal static partial class Backpack
 			if (t >= 1f)
 			{
 				Controls.Haptic(g.ToBag ? Hand.Main : Hand.Off, 0.2f, 0.04f);
-				Object.Destroy(g.T.gameObject);
+				Made.Destroy(g.T);
 				g.T = null;
 			}
 			return;
@@ -1035,10 +1033,7 @@ internal static partial class Backpack
 			}
 			presentModel = null;
 		}
-		if (presentT != null && !presentT.WasCollected)
-		{
-			Object.Destroy(presentT.gameObject);
-		}
+		Made.Destroy(presentT);
 		presentT = null;
 		presentRing = null;
 		present = null;
@@ -1048,10 +1043,7 @@ internal static partial class Backpack
 	{
 		g.LabelBack?.Destroy();
 		g.LabelBack = null;
-		if (g.LabelT != null && !g.LabelT.WasCollected)
-		{
-			Object.Destroy(g.LabelT.gameObject);
-		}
+		Made.Destroy(g.LabelT);
 		g.LabelT = null;
 		// (null, not empty, for anything but a garment: the handle is a class here)
 		if (g.MatHandle != null && g.MatHandle.IsValid())
@@ -1064,10 +1056,7 @@ internal static partial class Backpack
 			{
 			}
 		}
-		if (g.T != null && !g.T.WasCollected)
-		{
-			Object.Destroy(g.T.gameObject);
-		}
+		Made.Destroy(g.T);
 		g.T = null;
 		if (!string.IsNullOrEmpty(g.Prefab))
 		{

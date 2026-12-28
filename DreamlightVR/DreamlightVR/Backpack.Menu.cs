@@ -310,7 +310,7 @@ internal static partial class Backpack
 		for (int i = 0; i < inv.Size; i++)
 		{
 			ContainerInventory.Types.Slot s = inv.GetSlot(i);
-			if (i != except && (s == null || s.Amount <= 0))
+			if (i != except && !DropWaits(i) && (s == null || s.Amount <= 0))
 			{
 				return i;
 			}

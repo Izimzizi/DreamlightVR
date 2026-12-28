@@ -86,7 +86,7 @@ internal static partial class HeldItem
 		if (key != rodSideKey && (held || pickSettled))
 		{
 			Transform c = left ? rig.LeftHand : rig.RightHand;
-			Vector3 right = held && c != null ? c.right : HeadLevel(rig).R * Vector3.right;
+			Vector3 right = held && c != null ? c.right : (new Pose(rig.Root) * floatHead).R * Vector3.right;
 			// the reel's side with the rod as the game has it (unrolled, unmirrored)
 			Quaternion fr = held || !floatSavedOn ? hr : floatRightWorld.R;
 			Vector3 side = fr * (hg.R * mirrorN);

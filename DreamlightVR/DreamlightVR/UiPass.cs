@@ -63,8 +63,12 @@ internal static class UiPass
 	// undefined.
 	public static bool WantsDepth => Active;
 
+	// one copy for both eyes (the left eye's UI is drawn before the right eye: MakeCamera's depths), about 590 MB
+	// each at MSAA 8x; a second one only for eyes of different sizes
 	private static readonly RenderTexture[] keptDepth = new RenderTexture[2];
 	private static readonly int[] keptFrame = { -1, -1 };
+	// which of them that eye's depth is in
+	private static readonly int[] keptIn = { 0, 1 };
 	private static readonly MeshRenderer[] fill = new MeshRenderer[2];
 	private static MeshRenderer wipe;
 	private static CommandBuffer depthCmd;
@@ -83,6 +87,9 @@ internal static class UiPass
 	// variant (_DEPTH_MSAA_2/4/8), as URP's own copy does.
 	private static readonly string[] keptFrom = new string[2];
 
+	private static bool Fits(RenderTexture k, RenderTexture depth) => k != null && k.width == depth.width && k.height == depth.height
+		&& k.graphicsFormat == depth.graphicsFormat && k.depthStencilFormat == depth.depthStencilFormat && k.antiAliasing == Mathf.Max(1, depth.antiAliasing);
+
 	public static void KeepDepth(int eye, RenderTexture depth, string from)
 	{
 		if (!WantsDepth || depthFailed)
@@ -99,8 +106,9 @@ internal static class UiPass
 			return;
 		}
 		int samples = Mathf.Max(1, depth.antiAliasing);
-		RenderTexture k = keptDepth[eye];
-		if (k == null || k.width != depth.width || k.height != depth.height || k.graphicsFormat != depth.graphicsFormat || k.depthStencilFormat != depth.depthStencilFormat || k.antiAliasing != samples)
+		int at = keptIn[eye] = eye == 1 && Fits(keptDepth[0], depth) ? 0 : eye;
+		RenderTexture k = keptDepth[at];
+		if (!Fits(k, depth))
 		{
 			if (k != null)
 			{
@@ -109,7 +117,7 @@ internal static class UiPass
 			}
 			if (samples != 1 && samples != 2 && samples != 4 && samples != 8)
 			{
-				keptDepth[eye] = null;
+				keptDepth[at] = null;
 				Plugin.L.LogWarning("VR UI depth: MSAA " + samples + "x can't be read - the UI is on top");
 				return;
 			}
@@ -119,14 +127,14 @@ internal static class UiPass
 			desc.msaaSamples = samples;
 			desc.bindMS = samples > 1;
 			desc.enableRandomWrite = false;
-			k = new RenderTexture(desc) { name = eye == 0 ? "VR_LeftWorldDepth" : "VR_RightWorldDepth", hideFlags = HideFlags.DontSave, filterMode = FilterMode.Point };
+			k = new RenderTexture(desc) { name = at == 0 ? "VR_WorldDepth" : "VR_RightWorldDepth", hideFlags = HideFlags.DontSave, filterMode = FilterMode.Point };
 			k.Create();
-			keptDepth[eye] = k;
-			if (fill[eye] != null)
+			keptDepth[at] = k;
+			if (fill[at] != null)
 			{
-				FillLook(fill[eye].sharedMaterial, eye);
+				FillLook(fill[at].sharedMaterial, at);
 			}
-			Plugin.L.LogInfo("VR UI depth: keeping eye " + eye + "'s world depth (" + depth.width + "x" + depth.height + ", " + depth.graphicsFormat + " / " + depth.depthStencilFormat
+			Plugin.L.LogInfo("VR UI depth: keeping the eyes' world depth (from eye " + eye + ", " + depth.width + "x" + depth.height + ", " + depth.graphicsFormat + " / " + depth.depthStencilFormat
 				+ (samples > 1 ? ", MSAA " + samples + "x, the eye's bound as multisampled " + depth.bindTextureMS : "") + ")");
 		}
 		depthCmd ??= new CommandBuffer { name = "DreamlightVR UI depth" };
@@ -136,10 +144,10 @@ internal static class UiPass
 		keptFrame[eye] = Time.frameCount;
 	}
 
-	// the depth quad's material reads its eye's kept depth, with the MSAA variant matching its samples
-	private static void FillLook(Material m, int eye)
+	// the depth quad's material reads its kept depth, with the MSAA variant matching its samples
+	private static void FillLook(Material m, int at)
 	{
-		RenderTexture k = keptDepth[eye];
+		RenderTexture k = keptDepth[at];
 		int samples = k != null ? Mathf.Max(1, k.antiAliasing) : 1;
 		foreach (int n in new[] { 2, 4, 8 })
 		{
@@ -158,8 +166,8 @@ internal static class UiPass
 		}
 	}
 
-	// Dlss begin-camera hook: a UI camera draws its eye's world depth first when it was kept this frame (only that
-	// eye's quad on: culling happens inside the camera's own rendering, after this).
+	// Dlss begin-camera hook: a UI camera draws its eye's world depth first when it was kept this frame (only the quad
+	// it is in on: culling happens inside the camera's own rendering, after this).
 	public static void BeforeCamera(Camera cam)
 	{
 		if (cam == null || !Active)
@@ -174,9 +182,9 @@ internal static class UiPass
 		bool on = WantsDepth && keptFrame[eye] == Time.frameCount && MakeFill();
 		for (int e = 0; e < 2; e++)
 		{
-			if (fill[e] != null && fill[e].enabled != (on && e == eye))
+			if (fill[e] != null && fill[e].enabled != (on && e == keptIn[eye]))
 			{
-				fill[e].enabled = on && e == eye;
+				fill[e].enabled = on && e == keptIn[eye];
 			}
 		}
 		if (wipe != null && wipe.enabled != on)
@@ -288,7 +296,7 @@ internal static class UiPass
 				m.SetVector("_BlitScaleBias", new Vector4(1f, 1f, 0f, 0f));
 				m.SetFloat("_GlobalMipBias", 0f);
 				FillLook(m, e);
-				fill[e] = Quad(e == 0 ? "VR_UIDepthLeft" : "VR_UIDepthRight", m, 0.1f);
+				fill[e] = Quad(e == 0 ? "VR_UIDepth" : "VR_UIDepthRight", m, 0.1f);
 			}
 			Material w = new Material(Canvas.GetDefaultCanvasMaterial()) { name = "VR_UIDepthWipe", renderQueue = 1001, color = new Color(0f, 0f, 0f, 1f) };
 			w.SetFloat("_ColorMask", (float)(ColorWriteMask.Red | ColorWriteMask.Green | ColorWriteMask.Blue));

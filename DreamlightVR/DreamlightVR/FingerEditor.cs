@@ -42,6 +42,25 @@ internal static class FingerEditor
 
 	public static void Start() => wantStart = true;
 
+	/// <summary>Why it can't start now (null: it can).</summary>
+	public static string CantStart()
+	{
+		if (!Game.FirstPerson)
+		{
+			return "first person only (View page)";
+		}
+		if (!Plugin.FingerTouch.Value)
+		{
+			return "needs [Hands] FingerTouch on";
+		}
+		if (VRRig.I == null || !VRRig.I.TrackingValid)
+		{
+			return "no tracking";
+		}
+		Transform bone = HeldItem.BoneOn(Controls.Index(Hand.Off) == 0);
+		return bone == null || Fingers.Joint(bone, 0, out _) == null ? "your other hand is not shown now" : null;
+	}
+
 	public static void Tick()
 	{
 		if (HoldUntilRelease && !Controls.Held(Hand.Main, Btn.Primary) && !Controls.Held(Hand.Main, Btn.Secondary) && !Controls.Held(Hand.Main, Btn.StickClick) && Controls.Stick(Hand.Main).sqrMagnitude < 0.01f)
@@ -128,11 +147,10 @@ internal static class FingerEditor
 
 	private static void Begin()
 	{
-		VRRig rig = VRRig.I;
-		Transform bone = HeldItem.BoneOn(Controls.Index(Hand.Off) == 0);
-		if (rig == null || !rig.TrackingValid || !Plugin.FingerTouch.Value || bone == null || Fingers.Joint(bone, 0, out _) == null)
+		string why = CantStart();
+		if (why != null)
 		{
-			Plugin.L.LogInfo("Finger editor: needs [Hands] FingerTouch on, first person, and the other hand free");
+			Plugin.L.LogInfo("Finger editor: " + why);
 			Controls.Haptic(Hand.Main, 0.3f, 0.3f);
 			return;
 		}

@@ -7,9 +7,9 @@ namespace DreamlightVR;
 
 /// <summary>
 /// The game's flat camera (the one that draws to the window) must not draw the scene a third time: the VR eyes do.
-///  - The game camera is made a URP Overlay camera, which draws nothing outside a camera stack.
-///  - Cameras the game stacks on it (except the VR screen's camera) get an empty culling mask.
-/// The layers they drew are remembered: together they are what the eyes draw (SceneMask).
+/// The game camera is made a URP Overlay camera, which draws nothing outside a camera stack (so neither do cameras the
+/// game stacks on it; asking an overlay camera for its stack only makes URP log a warning, each time). The layers it drew
+/// are remembered: what the eyes draw (SceneMask).
 /// </summary>
 internal static class FlatCamera
 {
@@ -21,7 +21,7 @@ internal static class FlatCamera
 
 	private static bool logged;
 
-	/// <summary>Before the eyes draw, every frame (the game may put things back or stack new cameras).</summary>
+	/// <summary>Before the eyes draw, every frame (the game may put things back).</summary>
 	public static void Silence(Camera game)
 	{
 		if (game == null || game.WasCollected)
@@ -43,19 +43,6 @@ internal static class FlatCamera
 					Plugin.L.LogInfo("Flat game camera switched off (the VR eyes draw the scene)");
 				}
 			}
-			Il2CppSystem.Collections.Generic.List<Camera> stack = data.cameraStack;
-			if (stack == null)
-			{
-				return;
-			}
-			for (int i = 0; i < stack.Count; i++)
-			{
-				Camera c = stack[i];
-				if (c != null && (VrScreen.Cam == null || c.Pointer != VrScreen.Cam.Pointer))
-				{
-					Empty(c);
-				}
-			}
 		}
 		catch (Exception ex)
 		{
@@ -64,25 +51,6 @@ internal static class FlatCamera
 				logged = true;
 				Plugin.L.LogWarning("Could not switch the flat camera off: " + ex.Message);
 			}
-		}
-	}
-
-	private static void Empty(Camera c)
-	{
-		int mask = c.cullingMask;
-		bool known = silenced.ContainsKey(c.Pointer);
-		if (mask != 0)
-		{
-			if (!known)
-			{
-				Plugin.L.LogInfo("Camera " + Util.Path(c.transform) + " (stacked on the game camera, mask 0x" + mask.ToString("X8") + ") is drawn by the VR eyes");
-			}
-			silenced[c.Pointer] = (c, mask);
-			c.cullingMask = 0;
-		}
-		else if (!known)
-		{
-			silenced[c.Pointer] = (c, 0);
 		}
 	}
 

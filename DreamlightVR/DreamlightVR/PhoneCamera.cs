@@ -141,6 +141,8 @@ internal static class PhoneCamera
 			return;
 		}
 		open = true;
+		// (a picture wanted as the camera closed was taken by itself at the next opening)
+		shotWanted = false;
 		front = false;
 		holo = Plugin.PhoneHologram.Value;
 		openedAt = Time.unscaledTime;
@@ -162,6 +164,7 @@ internal static class PhoneCamera
 			return;
 		}
 		open = false;
+		shotWanted = false;
 		Plugin.L.LogInfo("Phone camera: closed (" + why + ")" + (Busy ? ", the picture on its way is still handed to the game" : ""));
 		Show(false);
 		if (lens != null && !lens.WasCollected)

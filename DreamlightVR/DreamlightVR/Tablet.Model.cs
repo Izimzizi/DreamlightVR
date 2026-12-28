@@ -403,6 +403,22 @@ internal static partial class Tablet
 		return sh;
 	}
 
+	// one-pixel pictures, kept: the same few colours each time the pot's card, the crate and the book are made
+	private static readonly Dictionary<(float, float, float, float, bool), Texture2D> onePixels = new Dictionary<(float, float, float, float, bool), Texture2D>();
+
+	private static Texture2D One(Color c, bool linear)
+	{
+		var key = (c.r, c.g, c.b, c.a, linear);
+		if (!onePixels.TryGetValue(key, out Texture2D t) || t == null)
+		{
+			t = Util.Keep(new Texture2D(1, 1, TextureFormat.RGBA32, false, linear));
+			t.SetPixel(0, 0, c);
+			t.Apply();
+			onePixels[key] = t;
+		}
+		return t;
+	}
+
 	/// <summary>One plain matt colour with the game's lit clothing shader (unlit while that isn't loaded).</summary>
 	internal static Material PlainLit(Color colour, string name)
 	{
@@ -410,13 +426,6 @@ internal static partial class Tablet
 		if (sh == null)
 		{
 			return Util.MakeUnlitMaterial(colour, 2000);
-		}
-		Texture2D One(Color c, bool linear)
-		{
-			Texture2D t = Util.Keep(new Texture2D(1, 1, TextureFormat.RGBA32, false, linear));
-			t.SetPixel(0, 0, c);
-			t.Apply();
-			return t;
 		}
 		Material m = new Material(sh) { name = name };
 		m.SetTexture("_MainTex", One(colour, false));

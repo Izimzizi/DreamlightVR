@@ -44,7 +44,7 @@ internal static class GameControls
 	private static readonly bool[] button = new bool[34];
 	private static readonly bool[] prevButton = new bool[34];
 	private static readonly bool[] latched = new bool[34];
-	private static bool wasMenu;
+	private static int wasPlace;
 	private static readonly float[] axis = new float[4];
 	private static int computedFrame = -1;
 	private static bool anyDown;
@@ -511,10 +511,11 @@ internal static class GameControls
 		}
 		// A button still held from a menu (e.g. the one that picked a tool on the wheel) must not reach the
 		// gameplay controls when the menu closes, or the other way round: it counts only after it is let go.
-		bool menuNow = VRRig.Ready && Game.InMenu;
-		if (menuNow != wasMenu)
+		// (the pot is a place of its own: the B that leaves it swung a held tool on Quest / Index)
+		int placeNow = VRRig.Ready && Game.InMenu ? 1 : Backpack.PotActive ? 2 : 0;
+		if (placeNow != wasPlace)
 		{
-			wasMenu = menuNow;
+			wasPlace = placeNow;
 			Array.Copy(button, latched, button.Length);
 		}
 		for (int i = 0; i < button.Length; i++)

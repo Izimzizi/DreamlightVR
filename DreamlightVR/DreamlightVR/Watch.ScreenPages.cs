@@ -32,6 +32,9 @@ internal static partial class Watch
 		{
 			gameWatch.enabled = true;
 		}
+		// (looked for again when ours is drawn)
+		gameWatch = null;
+		gameWatchLookAt = 0f;
 	}
 
 	// the corner radius and where the bar may reach (shares of the width): the phone's screen sets its own (Watch.Screens)
